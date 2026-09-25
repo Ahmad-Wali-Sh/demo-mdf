@@ -334,7 +334,21 @@ def sell(offset, kind):
         doc |= {"goods_taken": False, "paid_now": round(total * 0.5, -2), "note": "Customer collects tomorrow"}
     if total > 60000 and rng.random() < 0.5:
         doc["discount_amount"] = round(total * 0.02, -2)
-    s = create("/sales", doc)
+    # The local count does not follow the sheets a half or third cuts, so the
+    # server can still say "not enough": drop the last line and try again.
+    while True:
+        try:
+            s = create("/sales", doc)
+            break
+        except SystemExit as e:
+            if "does not hold enough" not in str(e):
+                raise
+            doc["sale_lines"] = doc["sale_lines"][:-1]
+            if not doc["sale_lines"]:
+                return None
+            total = sum(l["quantity"] * l["price"] for l in doc["sale_lines"])
+            doc["paid_now"] = total if kind == "walkin" else min(doc.get("paid_now", 0), total)
+            doc.pop("discount_amount", None)
     invoices += 1
     s = move("/sales", s["id"], "posted")
     if kind == "delivery":
