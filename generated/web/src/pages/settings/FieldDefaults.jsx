@@ -208,7 +208,7 @@ const TABLES = [
       { key: "paid_advance", labelKey: "payroll_lines.paid_advance", label: "Paid Advance", kind: "decimal" },
       { key: "paid_amount", labelKey: "payroll_lines.paid_amount", label: "Paid Amount", kind: "decimal" },
       { key: "pay_status", labelKey: "payroll_lines.pay_status", label: "Pay Status", kind: "enum", values: ["draft", "unpaid", "partly_paid", "paid"] },
-      { key: "payroll_id", labelKey: "payroll_lines.payroll", label: "Payroll", kind: "relation", table: "payrolls", targetLabel: "payroll_no" },
+      { key: "payroll_id", labelKey: "payroll_lines.payroll", label: "Payroll", kind: "relation", table: "payrolls", targetLabel: "period" },
       { key: "employee_id", labelKey: "payroll_lines.employee", label: "Employee", kind: "relation", table: "employees", targetLabel: "name" },
     ],
   },

@@ -1557,6 +1557,7 @@ tables:
           table: products
           set:
             name:                 "concat(new.name, ' ½')"
+            code:                 "concat(new.code, '/2')"
             cut:                  "'half'"
             sheet_id:             "new.id"
             sale_price:           "new.half_price"
@@ -1593,6 +1594,7 @@ tables:
           table: products
           set:
             name:                 "concat(new.name, ' ⅓')"
+            code:                 "concat(new.code, '/3')"
             cut:                  "'third'"
             sheet_id:             "new.id"
             sale_price:           "new.third_price"
@@ -1661,6 +1663,7 @@ tables:
           table: products
           set:
             name:                 "concat(new.name, ' ½')"
+            code:                 "concat(new.code, '/2')"
             cut:                  "'half'"
             sheet_id:             "new.id"
             sale_price:           "new.half_price"
@@ -1696,6 +1699,7 @@ tables:
           table: products
           set:
             name:                 "concat(new.name, ' ⅓')"
+            code:                 "concat(new.code, '/3')"
             cut:                  "'third'"
             sheet_id:             "new.id"
             sale_price:           "new.third_price"
@@ -3124,13 +3128,13 @@ tables:
           set:
             product_id: "stock_item.product_id"
             cost_price: "stock_item.unit_cost"
-            sheets_cut: "sale.goods_taken && stock_item.pieces > 1 && new.quantity > stock_item.quantity ? (new.quantity - stock_item.quantity + stock_item.pieces - 1 - (new.quantity - stock_item.quantity + stock_item.pieces - 1) % stock_item.pieces) / stock_item.pieces : 0"
+            sheets_cut: "sale.goods_taken && stock_item.pieces > 1 && new.quantity > stock_item.quantity ? round((new.quantity - stock_item.quantity) / stock_item.pieces + 0.49, 0) : 0"
         - when: "sale.goods_taken && stock_item.pieces > 1 && new.quantity > stock_item.quantity"
           do: update
           table: stock_items
           where: "id == stock_item.sheet_item_id"
           set:
-            quantity: "quantity - (new.quantity - stock_item.quantity + stock_item.pieces - 1 - (new.quantity - stock_item.quantity + stock_item.pieces - 1) % stock_item.pieces) / stock_item.pieces"
+            quantity: "quantity - round((new.quantity - stock_item.quantity) / stock_item.pieces + 0.49, 0)"
         - when: "sale.goods_taken && stock_item.pieces > 1 && new.quantity > stock_item.quantity"
           do: insert
           table: stock_moves
@@ -3143,7 +3147,7 @@ tables:
             doc_no:        "sale.sale_no"
             memo:          "stock_item.pieces == 2 ? 'Cut into halves' : 'Cut into thirds'"
             in_qty:        "0"
-            out_qty:       "(new.quantity - stock_item.quantity + stock_item.pieces - 1 - (new.quantity - stock_item.quantity + stock_item.pieces - 1) % stock_item.pieces) / stock_item.pieces"
+            out_qty:       "round((new.quantity - stock_item.quantity) / stock_item.pieces + 0.49, 0)"
             rate:          "stock_item.unit_cost * stock_item.pieces"
         - when: "sale.goods_taken && stock_item.pieces > 1 && new.quantity > stock_item.quantity"
           do: insert
@@ -3156,7 +3160,7 @@ tables:
             doc_type:      "'cut'"
             doc_no:        "sale.sale_no"
             memo:          "'Cut from sheets'"
-            in_qty:        "new.quantity - stock_item.quantity + stock_item.pieces - 1 - (new.quantity - stock_item.quantity + stock_item.pieces - 1) % stock_item.pieces"
+            in_qty:        "round((new.quantity - stock_item.quantity) / stock_item.pieces + 0.49, 0) * stock_item.pieces"
             out_qty:       "0"
             rate:          "stock_item.unit_cost"
         - when: "sale.goods_taken"
@@ -3164,7 +3168,7 @@ tables:
           table: stock_items
           where: "id == new.stock_item_id"
           set:
-            quantity: "quantity - new.quantity + (stock_item.pieces > 1 && new.quantity > stock_item.quantity ? new.quantity - stock_item.quantity + stock_item.pieces - 1 - (new.quantity - stock_item.quantity + stock_item.pieces - 1) % stock_item.pieces : 0)"
+            quantity: "quantity - new.quantity + (stock_item.pieces > 1 && new.quantity > stock_item.quantity ? round((new.quantity - stock_item.quantity) / stock_item.pieces + 0.49, 0) * stock_item.pieces : 0)"
         - when: "sale.goods_taken"
           do: insert
           table: stock_moves
@@ -3191,13 +3195,13 @@ tables:
           table: sale_lines
           where: "id == new.id"
           set:
-            sheets_cut: "sheets_cut + (new.quantity - old.quantity - stock_item.quantity + stock_item.pieces - 1 - (new.quantity - old.quantity - stock_item.quantity + stock_item.pieces - 1) % stock_item.pieces) / stock_item.pieces"
+            sheets_cut: "sheets_cut + round((new.quantity - old.quantity - stock_item.quantity) / stock_item.pieces + 0.49, 0)"
         - when: "sale.goods_taken && stock_item.pieces > 1 && new.quantity - old.quantity > stock_item.quantity"
           do: update
           table: stock_items
           where: "id == stock_item.sheet_item_id"
           set:
-            quantity: "quantity - (new.quantity - old.quantity - stock_item.quantity + stock_item.pieces - 1 - (new.quantity - old.quantity - stock_item.quantity + stock_item.pieces - 1) % stock_item.pieces) / stock_item.pieces"
+            quantity: "quantity - round((new.quantity - old.quantity - stock_item.quantity) / stock_item.pieces + 0.49, 0)"
         - when: "sale.goods_taken && stock_item.pieces > 1 && new.quantity - old.quantity > stock_item.quantity"
           do: insert
           table: stock_moves
@@ -3210,7 +3214,7 @@ tables:
             doc_no:        "sale.sale_no"
             memo:          "stock_item.pieces == 2 ? 'Cut into halves' : 'Cut into thirds'"
             in_qty:        "0"
-            out_qty:       "(new.quantity - old.quantity - stock_item.quantity + stock_item.pieces - 1 - (new.quantity - old.quantity - stock_item.quantity + stock_item.pieces - 1) % stock_item.pieces) / stock_item.pieces"
+            out_qty:       "round((new.quantity - old.quantity - stock_item.quantity) / stock_item.pieces + 0.49, 0)"
             rate:          "stock_item.unit_cost * stock_item.pieces"
         - when: "sale.goods_taken && stock_item.pieces > 1 && new.quantity - old.quantity > stock_item.quantity"
           do: insert
@@ -3223,7 +3227,7 @@ tables:
             doc_type:      "'cut'"
             doc_no:        "sale.sale_no"
             memo:          "'Cut from sheets'"
-            in_qty:        "new.quantity - old.quantity - stock_item.quantity + stock_item.pieces - 1 - (new.quantity - old.quantity - stock_item.quantity + stock_item.pieces - 1) % stock_item.pieces"
+            in_qty:        "round((new.quantity - old.quantity - stock_item.quantity) / stock_item.pieces + 0.49, 0) * stock_item.pieces"
             out_qty:       "0"
             rate:          "stock_item.unit_cost"
         - when: "sale.goods_taken"
@@ -3231,7 +3235,7 @@ tables:
           table: stock_items
           where: "id == new.stock_item_id"
           set:
-            quantity: "quantity + old.quantity - new.quantity + (stock_item.pieces > 1 && new.quantity - old.quantity > stock_item.quantity ? new.quantity - old.quantity - stock_item.quantity + stock_item.pieces - 1 - (new.quantity - old.quantity - stock_item.quantity + stock_item.pieces - 1) % stock_item.pieces : 0)"
+            quantity: "quantity + old.quantity - new.quantity + (stock_item.pieces > 1 && new.quantity - old.quantity > stock_item.quantity ? round((new.quantity - old.quantity - stock_item.quantity) / stock_item.pieces + 0.49, 0) * stock_item.pieces : 0)"
         - when: "sale.goods_taken && new.quantity != old.quantity"
           do: insert
           table: stock_moves
@@ -3543,13 +3547,13 @@ tables:
           where: "id == new.id"
           set:
             sale_id:    "sale_delivery.sale_id"
-            sheets_cut: "stock_item.pieces > 1 && new.quantity > stock_item.quantity ? (new.quantity - stock_item.quantity + stock_item.pieces - 1 - (new.quantity - stock_item.quantity + stock_item.pieces - 1) % stock_item.pieces) / stock_item.pieces : 0"
+            sheets_cut: "stock_item.pieces > 1 && new.quantity > stock_item.quantity ? round((new.quantity - stock_item.quantity) / stock_item.pieces + 0.49, 0) : 0"
         - when: "stock_item.pieces > 1 && new.quantity > stock_item.quantity"
           do: update
           table: stock_items
           where: "id == stock_item.sheet_item_id"
           set:
-            quantity: "quantity - (new.quantity - stock_item.quantity + stock_item.pieces - 1 - (new.quantity - stock_item.quantity + stock_item.pieces - 1) % stock_item.pieces) / stock_item.pieces"
+            quantity: "quantity - round((new.quantity - stock_item.quantity) / stock_item.pieces + 0.49, 0)"
         - when: "stock_item.pieces > 1 && new.quantity > stock_item.quantity"
           do: insert
           table: stock_moves
@@ -3562,7 +3566,7 @@ tables:
             doc_no:        "sale_delivery.delivery_no"
             memo:          "stock_item.pieces == 2 ? 'Cut into halves' : 'Cut into thirds'"
             in_qty:        "0"
-            out_qty:       "(new.quantity - stock_item.quantity + stock_item.pieces - 1 - (new.quantity - stock_item.quantity + stock_item.pieces - 1) % stock_item.pieces) / stock_item.pieces"
+            out_qty:       "round((new.quantity - stock_item.quantity) / stock_item.pieces + 0.49, 0)"
             rate:          "stock_item.unit_cost * stock_item.pieces"
         - when: "stock_item.pieces > 1 && new.quantity > stock_item.quantity"
           do: insert
@@ -3575,14 +3579,14 @@ tables:
             doc_type:      "'cut'"
             doc_no:        "sale_delivery.delivery_no"
             memo:          "'Cut from sheets'"
-            in_qty:        "new.quantity - stock_item.quantity + stock_item.pieces - 1 - (new.quantity - stock_item.quantity + stock_item.pieces - 1) % stock_item.pieces"
+            in_qty:        "round((new.quantity - stock_item.quantity) / stock_item.pieces + 0.49, 0) * stock_item.pieces"
             out_qty:       "0"
             rate:          "stock_item.unit_cost"
         - do: update
           table: stock_items
           where: "id == new.stock_item_id"
           set:
-            quantity: "quantity - new.quantity + (stock_item.pieces > 1 && new.quantity > stock_item.quantity ? new.quantity - stock_item.quantity + stock_item.pieces - 1 - (new.quantity - stock_item.quantity + stock_item.pieces - 1) % stock_item.pieces : 0)"
+            quantity: "quantity - new.quantity + (stock_item.pieces > 1 && new.quantity > stock_item.quantity ? round((new.quantity - stock_item.quantity) / stock_item.pieces + 0.49, 0) * stock_item.pieces : 0)"
         - do: insert
           table: stock_moves
           set:
@@ -3608,13 +3612,13 @@ tables:
           table: sale_delivery_lines
           where: "id == new.id"
           set:
-            sheets_cut: "sheets_cut + (new.quantity - old.quantity - stock_item.quantity + stock_item.pieces - 1 - (new.quantity - old.quantity - stock_item.quantity + stock_item.pieces - 1) % stock_item.pieces) / stock_item.pieces"
+            sheets_cut: "sheets_cut + round((new.quantity - old.quantity - stock_item.quantity) / stock_item.pieces + 0.49, 0)"
         - when: "stock_item.pieces > 1 && new.quantity - old.quantity > stock_item.quantity"
           do: update
           table: stock_items
           where: "id == stock_item.sheet_item_id"
           set:
-            quantity: "quantity - (new.quantity - old.quantity - stock_item.quantity + stock_item.pieces - 1 - (new.quantity - old.quantity - stock_item.quantity + stock_item.pieces - 1) % stock_item.pieces) / stock_item.pieces"
+            quantity: "quantity - round((new.quantity - old.quantity - stock_item.quantity) / stock_item.pieces + 0.49, 0)"
         - when: "stock_item.pieces > 1 && new.quantity - old.quantity > stock_item.quantity"
           do: insert
           table: stock_moves
@@ -3627,7 +3631,7 @@ tables:
             doc_no:        "sale_delivery.delivery_no"
             memo:          "stock_item.pieces == 2 ? 'Cut into halves' : 'Cut into thirds'"
             in_qty:        "0"
-            out_qty:       "(new.quantity - old.quantity - stock_item.quantity + stock_item.pieces - 1 - (new.quantity - old.quantity - stock_item.quantity + stock_item.pieces - 1) % stock_item.pieces) / stock_item.pieces"
+            out_qty:       "round((new.quantity - old.quantity - stock_item.quantity) / stock_item.pieces + 0.49, 0)"
             rate:          "stock_item.unit_cost * stock_item.pieces"
         - when: "stock_item.pieces > 1 && new.quantity - old.quantity > stock_item.quantity"
           do: insert
@@ -3640,14 +3644,14 @@ tables:
             doc_type:      "'cut'"
             doc_no:        "sale_delivery.delivery_no"
             memo:          "'Cut from sheets'"
-            in_qty:        "new.quantity - old.quantity - stock_item.quantity + stock_item.pieces - 1 - (new.quantity - old.quantity - stock_item.quantity + stock_item.pieces - 1) % stock_item.pieces"
+            in_qty:        "round((new.quantity - old.quantity - stock_item.quantity) / stock_item.pieces + 0.49, 0) * stock_item.pieces"
             out_qty:       "0"
             rate:          "stock_item.unit_cost"
         - do: update
           table: stock_items
           where: "id == new.stock_item_id"
           set:
-            quantity: "quantity + old.quantity - new.quantity + (stock_item.pieces > 1 && new.quantity - old.quantity > stock_item.quantity ? new.quantity - old.quantity - stock_item.quantity + stock_item.pieces - 1 - (new.quantity - old.quantity - stock_item.quantity + stock_item.pieces - 1) % stock_item.pieces : 0)"
+            quantity: "quantity + old.quantity - new.quantity + (stock_item.pieces > 1 && new.quantity - old.quantity > stock_item.quantity ? round((new.quantity - old.quantity - stock_item.quantity) / stock_item.pieces + 0.49, 0) * stock_item.pieces : 0)"
         - when: "new.quantity != old.quantity"
           do: insert
           table: stock_moves
@@ -4704,7 +4708,7 @@ tables:
     ui:
       icon: receipt
       color: grape
-      label: payroll_no
+      label: period
       list: [payroll_no, period, pay_basis, sheet_date, employee_count, net_total, paid_total, owed_total, unpaid_count, status]
       search: [payroll_no, period]
       sort: sheet_date

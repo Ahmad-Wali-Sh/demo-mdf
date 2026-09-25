@@ -875,7 +875,7 @@ function PayLinesSection({ parentId }) {
           />
           <RelationSelect
             table="payrolls"
-            labelKey="payroll_no"
+            labelKey="period"
             label={t("payroll_lines.payroll", "Payroll")}
             required={ false }
             value={addForm.values.payroll_id}

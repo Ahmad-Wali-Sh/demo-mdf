@@ -127,7 +127,7 @@ const FILTERS = [
     label: "Payroll",
     type: "select",
     optionsTable: "payrolls",
-    optionsLabelKey: "payroll_no",
+    optionsLabelKey: "period",
   },
   {
     field: "employee",
@@ -196,7 +196,7 @@ const IMPORT_FIELDS = [
   { key: "paid_advance", label: "Paid Advance", labelKey: "payroll_lines.paid_advance", kind: "decimal", required: false },
   { key: "paid_amount", label: "Paid Amount", labelKey: "payroll_lines.paid_amount", kind: "decimal", required: false },
   { key: "pay_status", label: "Pay Status", labelKey: "payroll_lines.pay_status", kind: "enum", required: true, values: ["draft", "unpaid", "partly_paid", "paid"] },
-  { key: "payroll_id", label: "Payroll", labelKey: "payroll_lines.payroll", kind: "relation", required: false, table: "payrolls", targetLabel: "payroll_no" },
+  { key: "payroll_id", label: "Payroll", labelKey: "payroll_lines.payroll", kind: "relation", required: false, table: "payrolls", targetLabel: "period" },
   { key: "employee_id", label: "Employee", labelKey: "payroll_lines.employee", kind: "relation", required: false, table: "employees", targetLabel: "name" },
 ];
 

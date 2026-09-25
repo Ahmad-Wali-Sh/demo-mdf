@@ -146,15 +146,15 @@ const TARGETS = [
     title: "Payroll Lines",
     labelExpr: "((COALESCE(CAST((SELECT employees.name FROM employees WHERE employees.id = payroll_lines.employee_id) AS TEXT), '') || COALESCE(CAST(' - ' AS TEXT), '') || COALESCE(CAST((SELECT payrolls.period FROM payrolls WHERE payrolls.id = payroll_lines.payroll_id) AS TEXT), '')))",
     subtitleExpr: "(SELECT name FROM employees WHERE id = payroll_lines.employee_id)",
-    columns: ["(SELECT name FROM employees WHERE id = payroll_lines.employee_id)", "(SELECT payroll_no FROM payrolls WHERE id = payroll_lines.payroll_id)"],
+    columns: ["(SELECT name FROM employees WHERE id = payroll_lines.employee_id)", "(SELECT period FROM payrolls WHERE id = payroll_lines.payroll_id)"],
     companyScoped: true,
 
   },
   {
     table: "payrolls",
     title: "Payrolls",
-    labelExpr: "payroll_no",
-    subtitleExpr: "period",
+    labelExpr: "period",
+    subtitleExpr: "payroll_no",
     columns: ["payroll_no", "period"],
     companyScoped: true,
 

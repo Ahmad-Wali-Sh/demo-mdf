@@ -140,7 +140,7 @@ export default function PayrollsPrintPayroll() {
   }, [isLoading, preview]);
 
   const title = layout.title || t("payrolls.print.payroll", "Salary Sheet");
-  const reference = data?.payroll_no ? String(data.payroll_no) : `#${id}`;
+  const reference = data?.period ? String(data.period) : `#${id}`;
 
   const sheet = (copy) => (
     <Box className="print-sheet" key={copy?.key ?? 'single'} style={{ maxWidth: paper.width, marginInline: 'auto' }}>

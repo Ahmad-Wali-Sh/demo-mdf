@@ -47,7 +47,7 @@ const COLUMNS = [
     label: "Payroll No",
     kind: "sequence",
     numeric: false,
-    isLink: true,
+    isLink: false,
     fit: "nowrap",
   },
   {
@@ -58,8 +58,8 @@ const COLUMNS = [
     label: "Period",
     kind: "string",
     numeric: false,
-    isLink: false,
-    fit: "",
+    isLink: true,
+    fit: "name",
   },
   {
     key: "pay_basis",

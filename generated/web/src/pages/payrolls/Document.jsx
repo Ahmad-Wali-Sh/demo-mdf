@@ -500,7 +500,7 @@ function PayrollsDocumentInner({ record, isNew, id, navigate, queryClient, heade
     record: t("record.payrolls", "Payroll"),
     id,
   });
-  const heading = isNew ? newHeading : String(record?.payroll_no ?? numberedHeading);
+  const heading = isNew ? newHeading : String(record?.period ?? numberedHeading);
 
   return (
     <Stack gap="md" className="has-action-bar">

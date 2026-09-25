@@ -1,0 +1,71 @@
+{
+  "slug": "mdf",
+  "name": "MDF System",
+  "sector": "Boards and panels",
+  "summary": "Sales, stock, deliveries, accounting and staff pay for MDF and board traders, with half and third boards cut from sheets as they sell.",
+  "built_for": "MDF, board and panel traders who sell to carpenters, workshops and contractors.",
+  "covers": [
+    "Products",
+    "Sales",
+    "Inventory",
+    "Deliveries",
+    "Accounting",
+    "HR",
+    "Settings"
+  ],
+  "problem": [
+    "Boards are bought by the sheet and sold by the sheet, the half and the third, in many thicknesses, sizes and finishes. Once a sheet is cut, a notebook cannot say how many whole sheets are left and how many loose halves are leaning against the wall.",
+    "MDF System keeps every sheet and every loose piece in stock. It cuts a sheet by itself when a half or a third is sold, knows what each delivery driver is carrying back, and shows which staff have been paid. It is the largest of my products, covering the whole business from purchasing to salaries."
+  ],
+  "features": [
+    {
+      "title": "Boards and pieces",
+      "points": [
+        "Thickness, size, finish and colour per board",
+        "Half and third pieces with their own price",
+        "A sheet cut automatically when the loose pieces run out",
+        "Stock shown in whole sheets and loose pieces"
+      ]
+    },
+    {
+      "title": "Sales",
+      "points": [
+        "Invoices in afghanis or dollars, with discount",
+        "Paid now, the rest on account or with the driver",
+        "Customer accounts, credit limits and returns"
+      ]
+    },
+    {
+      "title": "Stock and purchases",
+      "points": [
+        "Stock per warehouse, transfers between them",
+        "Purchases and supplier accounts",
+        "Stock counts, write-offs and every movement logged"
+      ]
+    },
+    {
+      "title": "Deliveries",
+      "points": [
+        "Goods sent with a driver or collected later",
+        "What each driver still has to hand over",
+        "Delivery notes for the driver and the customer"
+      ]
+    },
+    {
+      "title": "Money",
+      "points": [
+        "Cash boxes and bank in AFN and USD",
+        "Payments, expenses and double-entry books",
+        "Profit, balances and cash-book reports"
+      ]
+    },
+    {
+      "title": "Staff and salaries",
+      "points": [
+        "Monthly and weekly salary sheets",
+        "Pay each person in full or in parts",
+        "Who is paid, partly paid or still owed"
+      ]
+    }
+  ]
+}

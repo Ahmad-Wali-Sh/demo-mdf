@@ -569,7 +569,7 @@ const TABLES = [
         label: "Payroll",
         type: "select",
         optionsTable: "payrolls",
-        optionsLabelKey: "payroll_no",
+        optionsLabelKey: "period",
       },
       {
         field: "employee",

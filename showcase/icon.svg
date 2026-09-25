@@ -1,0 +1,19 @@
+<svg class="art" viewBox="0 0 480 360" aria-hidden="true" focusable="false"><polygon class="p" points="70,226 190,274 190,288 70,240"/>
+    <polygon class="p" points="190,274 410,214 410,228 190,288"/>
+    <polygon class="p" points="70,226 290,166 410,214 190,274"/><polygon class="p" points="70,208 190,256 190,270 70,222"/>
+    <polygon class="p" points="190,256 410,196 410,210 190,270"/>
+    <polygon class="p" points="70,208 290,148 410,196 190,256"/><polygon class="p" points="70,190 190,238 190,252 70,204"/>
+    <polygon class="p" points="190,238 410,178 410,192 190,252"/>
+    <polygon class="af" points="70,190 290,130 410,178 190,238"/>
+    <polygon class="a" points="70,190 290,130 410,178 190,238" fill="none"/>
+    <line class="a" x1="60" y1="262" x2="180" y2="310"/>
+    <line class="a" x1="56" y1="252" x2="64" y2="272"/><line class="a" x1="176" y1="300" x2="184" y2="320"/>
+    <text class="ta" transform="translate(100 300) rotate(21.8)">1220</text>
+    <line class="a" x1="202" y1="310" x2="420" y2="250"/>
+    <line class="a" x1="198" y1="300" x2="206" y2="320"/><line class="a" x1="416" y1="240" x2="424" y2="260"/>
+    <text class="ta" transform="translate(300 300) rotate(-15.4)">2440</text>
+    <line x1="412" y1="186" x2="440" y2="150"/><line x1="440" y1="150" x2="460" y2="150"/>
+    <text x="400" y="140">18 MM</text>
+    <rect class="p" x="36" y="36" width="178" height="72" rx="7"/>
+    <text x="52" y="60">1 SHEET</text>
+    <text class="n" x="52" y="90">= 2.98 m²</text></svg>

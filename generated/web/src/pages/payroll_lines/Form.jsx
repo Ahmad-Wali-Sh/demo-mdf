@@ -411,7 +411,7 @@ function PayrollLinesFormInner({ initial, record, isNew, id, navigate, queryClie
             />
             <RelationSelect
               table="payrolls"
-              labelKey="payroll_no"
+              labelKey="period"
               label={t("payroll_lines.payroll", "Payroll")}
               required={ false }
               value={form.values.payroll_id}
