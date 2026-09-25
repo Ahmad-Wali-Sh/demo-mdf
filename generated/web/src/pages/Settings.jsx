@@ -15,7 +15,7 @@
 // Each section is a real URL, so a link to "the user list" is a link.
 import { Link, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { Box, Paper, Stack, Text, UnstyledButton } from '@mantine/core';
-import { IconAdjustments, IconBuilding, IconBuildingStore, IconDatabase, IconPrinter, IconSettings, IconShieldLock, IconUserCircle, IconUsers } from '@tabler/icons-react';
+import { IconAdjustments, IconBook, IconBuilding, IconBuildingStore, IconDatabase, IconPrinter, IconSettings, IconShieldLock, IconUserCircle, IconUsers } from '@tabler/icons-react';
 import { styleTokens } from '../theme.js';
 import PageHeader from '../components/PageHeader.jsx';
 import { useT } from '../i18n.jsx';
@@ -23,6 +23,7 @@ import { useAuth } from '../auth/AuthContext.jsx';
 import GeneralSettings from './settings/General.jsx';
 import AccountSettings from './settings/Account.jsx';
 import Preferences from './settings/Preferences.jsx';
+import Guide from './settings/Guide.jsx';
 import Roles from './settings/Roles.jsx';
 import Backup from './settings/Backup.jsx';
 import CompaniesSettings from './settings/Companies.jsx';
@@ -58,6 +59,14 @@ const SECTIONS = [
     description: "How this application is drawn for you, on this machine.",
     Icon: IconAdjustments,
     Component: Preferences,
+  },
+  {
+    path: "guide",
+    key: "guide",
+    label: "Guide",
+    description: "How to use this application, one task at a time.",
+    Icon: IconBook,
+    Component: Guide,
   },
   {
     path: "roles",
@@ -187,6 +196,7 @@ export default function Settings() {
             <Route path="" element={<GeneralSettings />} />
             <Route path="account" element={<AccountSettings />} />
             <Route path="preferences" element={<Preferences />} />
+            <Route path="guide/*" element={<Guide />} />
             <Route path="roles" element={<Roles />} />
             <Route path="backup" element={<Backup />} />
             <Route path="companies" element={<CompaniesSettings />} />
