@@ -60,6 +60,63 @@ const EMPTY_HEADER = {
 // starts a new line - see handleLineKeyDown.
 const LINE_FIELD_COUNT = 2;
 
+// Two lines are the same line when all of these agree - the item, and
+// whatever else tells two of it apart (a batch, in or out). The same
+// thing twice is one line with more of it.
+const MERGE_BY = ["stock_item_id"];
+// A line is not an item until these are chosen.
+const MERGE_ITEM = ["stock_item_id"];
+// Picking one of these merges at once; a typed key merges on Save.
+const MERGE_TRIGGER = ["stock_item_id"];
+// The quantities that add up. A repeat pick with none typed adds one to the first.
+const MERGE_ADD = ["quantity"];
+const MERGE_ADD_CELL = 1;
+
+const isItem = (line) => MERGE_ITEM.every((k) => line[k] !== undefined && line[k] !== null && line[k] !== '');
+const mergeKey = (line) => MERGE_BY.map((k) => String(line[k] ?? '')).join('\u0001');
+
+// sumInto is `into` with `from`'s quantities added. A line with no
+// quantity typed yet is one of it - it was picked or scanned once - so
+// scanning a box twice makes 2, not 1.
+function sumInto(into, from) {
+  const next = { ...into };
+  const had = (line) => MERGE_ADD.some((k) => Number(line[k]) > 0);
+  if (!had(into)) next[MERGE_ADD[0]] = 1;
+  if (!had(from)) {
+    next[MERGE_ADD[0]] = (Number(next[MERGE_ADD[0]]) || 0) + 1;
+    return next;
+  }
+  for (const k of MERGE_ADD) {
+    const n = Number(from[k]) || 0;
+    if (n) next[k] = (Number(next[k]) || 0) + n;
+  }
+  return next;
+}
+
+// mergeDuplicates folds each line into the first line with the same key
+// and says how many lines it folded away. The first line keeps its id,
+// price and note; a later one only adds its quantities.
+function mergeDuplicates(lines) {
+  const out = [];
+  const at = new Map();
+  let merged = 0;
+  for (const line of lines) {
+    if (!isItem(line)) {
+      out.push(line);
+      continue;
+    }
+    const key = mergeKey(line);
+    if (at.has(key)) {
+      out[at.get(key)] = sumInto(out[at.get(key)], line);
+      merged++;
+    } else {
+      at.set(key, out.length);
+      out.push(line);
+    }
+  }
+  return [out, merged];
+}
+
 
 // A key that is stable across re-orders, which the array index is not.
 // Deleting the third of five lines shifts every index below it, and React
@@ -331,23 +388,27 @@ function SaleDeliveriesDocumentInner({ record, isNew, id, navigate, queryClient,
 
 
   const setLine = useCallback((index, patch) => {
-    // The same item twice is one line with more of it. Picking an item that
-    // is already on another line adds this line's quantity (or one) to that
-    // line, drops this one, and puts the cursor on that line's quantity.
-    const picked = patch.stock_item_id;
-    if (picked !== undefined && picked !== null && picked !== '') {
+    // The same item twice is one line with more of it. Choosing an item
+    // (or its batch, its direction) that makes this line the same as
+    // another adds this line's quantities - or one - to that line, drops
+    // this one, and puts the cursor on that line's quantity.
+    if (MERGE_TRIGGER.some((k) => k in patch)) {
       const all = linesRef.current;
-      const other = all.findIndex((l, i) => i !== index && String(l.stock_item_id ?? '') === String(picked));
-      if (other >= 0) {
-        const add = Number(all[index]?.quantity) || 1;
-        setLines((current) =>
-          current
-            .map((l, i) => (i === other ? { ...l, quantity: (Number(l.quantity) || 0) + add } : l))
-            .filter((_, i) => i !== index)
-        );
-        const target = other > index ? other - 1 : other;
-        setTimeout(() => focusCellRef.current?.(target, 1), 0);
-        return;
+      const candidate = { ...all[index], ...patch };
+      if (isItem(candidate)) {
+        const key = mergeKey(candidate);
+        const other = all.findIndex((l, i) => i !== index && isItem(l) && mergeKey(l) === key);
+        if (other >= 0) {
+          setLines((current) =>
+            current
+              .map((l, i) => (i === other ? sumInto(l, candidate) : l))
+              .filter((_, i) => i !== index)
+          );
+          const target = other > index ? other - 1 : other;
+          notifications.show({ color: 'blue', message: t('ui.line_merged', 'Already on line {n}: added to it', { n: target + 1 }) });
+          setTimeout(() => focusCellRef.current?.(target, MERGE_ADD_CELL), 0);
+          return;
+        }
       }
     }
     setLines((current) => current.map((line, i) => (i === index ? { ...line, ...patch } : line)));
@@ -505,6 +566,7 @@ function SaleDeliveriesDocumentInner({ record, isNew, id, navigate, queryClient,
   // "Save & new": the document is saved and the page starts the next one
   // - same screen, empty header (its defaults again), one empty line, the
   // cursor in its first cell. The way a pile of paper gets entered.
+  // `then` is a state to move the saved document into ("Save & post").
   async function handleSave(andNew = false) {
     setSaving(true);
     setFormError(null);
@@ -512,9 +574,17 @@ function SaleDeliveriesDocumentInner({ record, isNew, id, navigate, queryClient,
 
     // Blank trailing rows are how the grid invites the next line, not
     // data - they never reach the server.
+    // A typed key (a batch number) is only complete when the operator
+    // saves, so two lines that became the same line while being typed
+    // are folded together here - and the grid shows what was saved.
+    const [filledLines, mergedCount] = mergeDuplicates(lines.filter(isFilledLine));
+    if (mergedCount > 0) {
+      setLines(filledLines);
+      notifications.show({ color: 'blue', message: t('ui.lines_merged', 'Lines of the same item were combined ({count})', { count: mergedCount }) });
+    }
     const payload = {
       ...header,
-      sale_delivery_lines: lines.filter(isFilledLine).map(cleanLine),
+      sale_delivery_lines: filledLines.map(cleanLine),
     };
 
     try {
@@ -535,7 +605,22 @@ function SaleDeliveriesDocumentInner({ record, isNew, id, navigate, queryClient,
         setTimeout(() => focusCell(0, 0), 50);
         return saved;
       }
-      navigate(`/sale_deliveries`);
+      // The document stays open, saved: its number, its status and the
+      // next step (Post, Deliver, Print) are right here, rather than
+      // somewhere in a list sorted by date.
+      if (isNew) {
+        if (saved?.id != null) navigate(`/sale_deliveries/${saved.id}`, { replace: true });
+        else navigate(`/sale_deliveries`);
+        return saved;
+      }
+      // What the server made of it - totals, allocated lots, sequence
+      // numbers - replaces what was typed.
+      if (saved) {
+        setHeader((h) => ({ ...h, ...saved }));
+        if (Array.isArray(saved.sale_delivery_lines)) {
+          setLines(saved.sale_delivery_lines.map((l) => ({ ...l, _key: nextLineKey() })));
+        }
+      }
       return saved;
     } catch (err) {
       // A guard rejection names the rule that failed ("Not enough stock
@@ -760,21 +845,26 @@ function SaleDeliveriesDocumentInner({ record, isNew, id, navigate, queryClient,
       <Paper {...styleTokens.surface} pos="sticky" bottom={0} className="action-bar" style={{ zIndex: 2 }}>
         <Group justify="space-between">
           <Group gap="xs">
-            <Button onClick={() => handleSave()} loading={saving} leftSection={<IconDeviceFloppy size={16} />}>
+            <Button size={phone ? 'sm' : undefined} onClick={() => handleSave()} loading={saving} leftSection={<IconDeviceFloppy size={16} />}>
               {t('ui.save', 'Save')}
             </Button>
             {isNew && (
-              <Button variant="light" onClick={() => handleSave(true)} loading={saving} leftSection={<IconPlus size={16} />}>
+              <Button size={phone ? 'sm' : undefined} variant="light" onClick={() => handleSave(true)} loading={saving} leftSection={<IconPlus size={16} />}>
                 {t('ui.save_and_new', 'Save & new')}
               </Button>
             )}
-            <Button component={Link} to="/sale_deliveries" variant="default">
-              {t('ui.cancel', 'Cancel')}
-            </Button>
+            {/* A phone has the back link at the top for this, and a
+                third row of buttons over the lines being typed. */}
+            {!phone && (
+              <Button component={Link} to="/sale_deliveries" variant="default">
+                {isNew ? t('ui.cancel', 'Cancel') : t('ui.close', 'Close')}
+              </Button>
+            )}
             {/* Only for a saved document: printing an unsaved one would
                 produce a sheet for a record that does not exist. */}
             {!isNew && (
               <Button
+                size={phone ? 'sm' : undefined}
                 component={Link}
                 to={`/sale_deliveries/${id}/print`}
                 target="_blank"
@@ -788,6 +878,7 @@ function SaleDeliveriesDocumentInner({ record, isNew, id, navigate, queryClient,
 
           {!isNew && canDelete && (
             <Button
+                size={phone ? 'sm' : undefined}
               color="red"
               variant="light"
               leftSection={<IconTrash size={16} />}

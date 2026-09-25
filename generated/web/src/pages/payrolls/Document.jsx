@@ -6,7 +6,7 @@
 // thing in a single transaction - so a guard rejecting the third line
 // leaves no trace of the first two.
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   ActionIcon,
@@ -44,7 +44,8 @@ import { defaultsFor, useFieldDefaults } from '../../hooks/useFieldDefaults.js';
 import { ManageButton, canManage } from '../../managers.jsx';
 import { styleTokens } from '../../theme.js';
 import PageHeader from '../../components/PageHeader.jsx';
-import TransitionBar from '../../components/TransitionBar.jsx';
+import TransitionBar, { humanizeValue } from '../../components/TransitionBar.jsx';
+import StatusSteps from '../../components/StatusSteps.jsx';
 import { useAuth } from '../../auth/AuthContext.jsx';
 
 const OPTION_LIMIT = 200;
@@ -105,6 +106,14 @@ const TRANSITIONS = [
     Icon: IconCircleX,
   },
 ];
+
+// The road a Payroll normally travels, drawn above it with the
+// current step lit; a new one starts on the first.
+const INITIAL_STATE = "draft";
+const STEPS = ["draft", "approved"];
+// "Save & Approve": save, then make this move - the
+// same move its button makes, confirm, questions, guard and all.
+const SAVE_AND = TRANSITIONS.find((tr) => tr.from === INITIAL_STATE && tr.to === "approved");
 
 // States in which a record is finished: moved on by a transition, never
 // edited or deleted. The API refuses the edit too; this only stops the
@@ -236,6 +245,21 @@ function PayrollsDocumentInner({ record, isNew, id, navigate, queryClient, heade
   const rowRefs = useRef([]);
   const { user } = useAuth();
   const canDelete = user?.permissions?.payrolls?.delete !== 'false';
+  // A move the transition bar should begin as if its button were
+  // pressed: "Save & post" on a new document arrives here through the
+  // navigation that opened the saved one.
+  const location = useLocation();
+  const [startMove, setStartMove] = useState(() => (location.state?.then ? { to: location.state.then, n: 1 } : null));
+  useEffect(() => {
+    // Once taken, the request leaves the history entry, so a reload or a
+    // Back does not post twice.
+    if (location.state?.then) navigate(location.pathname, { replace: true, state: null });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  const saveAnd =
+    SAVE_AND && (isNew || String(header.status) === INITIAL_STATE) && (!SAVE_AND.roles || !user?.role || SAVE_AND.roles.includes(user.role))
+      ? SAVE_AND
+      : null;
 
   // Two refs holding things a keyboard handler needs to read but nothing
   // renders. They exist so every callback below can be a useCallback with
@@ -434,16 +458,18 @@ function PayrollsDocumentInner({ record, isNew, id, navigate, queryClient, heade
   // "Save & new": the document is saved and the page starts the next one
   // - same screen, empty header (its defaults again), one empty line, the
   // cursor in its first cell. The way a pile of paper gets entered.
-  async function handleSave(andNew = false) {
+  // `then` is a state to move the saved document into ("Save & post").
+  async function handleSave(andNew = false, then = null) {
     setSaving(true);
     setFormError(null);
     setLineError(null);
 
     // Blank trailing rows are how the grid invites the next line, not
     // data - they never reach the server.
+    const filledLines = lines.filter(isFilledLine);
     const payload = {
       ...header,
-      payroll_lines: lines.filter(isFilledLine).map(cleanLine),
+      payroll_lines: filledLines.map(cleanLine),
     };
 
     try {
@@ -464,7 +490,23 @@ function PayrollsDocumentInner({ record, isNew, id, navigate, queryClient, heade
         setTimeout(() => focusCell(0, 0), 50);
         return saved;
       }
-      navigate(`/payrolls`);
+      // The document stays open, saved: its number, its status and the
+      // next step (Post, Deliver, Print) are right here, rather than
+      // somewhere in a list sorted by date.
+      if (isNew) {
+        if (saved?.id != null) navigate(`/payrolls/${saved.id}`, { replace: true, state: then ? { then } : null });
+        else navigate(`/payrolls`);
+        return saved;
+      }
+      // What the server made of it - totals, allocated lots, sequence
+      // numbers - replaces what was typed.
+      if (saved) {
+        setHeader((h) => ({ ...h, ...saved }));
+        if (Array.isArray(saved.payroll_lines)) {
+          setLines(saved.payroll_lines.map((l) => ({ ...l, _key: nextLineKey() })));
+        }
+      }
+      if (then) setStartMove({ to: then, n: Date.now() });
       return saved;
     } catch (err) {
       // A guard rejection names the rule that failed ("Not enough stock
@@ -544,39 +586,38 @@ function PayrollsDocumentInner({ record, isNew, id, navigate, queryClient, heade
       )}
 
 
-      {/* Where this document is, and the legal moves out of it.
-          Only on a SAVED document: a transition is a POST against a
-          record's id, and an unsaved one has none. */}
-      {!isNew && (
-        <Paper {...styleTokens.surface}>
-          <Group gap="md" wrap="wrap" align="center">
-            <Text size="sm" c="dimmed" fw={600}>
-              {t("payrolls.status", "status")}:
-            </Text>
-            <Badge variant="light" size="lg">
-              {t(
-                `payrolls.status.${header.status}`,
-                String(header.status ?? '')
-              )}
-            </Badge>
-            {/* onDone folds the moved record back into the header, so
-                the badge and the buttons agree with the server without a
-                refetch round trip; the invalidate behind it keeps the
-                list - a different query - honest too. */}
+      {/* Where this document is on its road, and the legal moves out of
+          it. The moves only on a SAVED document: a transition is a POST
+          against a record's id, and an unsaved one has none. */}
+      <Paper {...styleTokens.surface}>
+        <Group gap="md" wrap="wrap" align="center" justify="space-between">
+          <StatusSteps
+            steps={STEPS}
+            current={isNew ? INITIAL_STATE : String(header.status)}
+            labelOf={(state) => t(`payrolls.status.${state}`, humanizeValue(state))}
+            color={"grape"}
+          />
+          {!isNew && (
+            /* onDone folds the moved record back into the header, so
+               the steps and the buttons agree with the server without a
+               refetch round trip; the invalidate behind it keeps the
+               list - a different query - honest too. */
             <TransitionBar
               table={"payrolls"}
               recordId={id}
               transitions={TRANSITIONS}
               current={String(header.status)}
+              primary={STEPS[STEPS.indexOf(String(header.status)) + 1]}
+              start={startMove}
               role={user?.role}
               onDone={(row) => {
                 if (row) setHeader((h) => ({ ...h, ...row }));
                 queryClient.invalidateQueries({ queryKey: ["payrolls"] });
               }}
             />
-          </Group>
-        </Paper>
-      )}
+          )}
+        </Group>
+      </Paper>
 
       {/* A finished record: every input below is disabled natively by the
           fieldset, and Save and Delete are not offered. */}
@@ -817,27 +858,45 @@ function PayrollsDocumentInner({ record, isNew, id, navigate, queryClient, heade
       <Paper {...styleTokens.surface} pos="sticky" bottom={0} className="action-bar" style={{ zIndex: 2 }}>
         <Group justify="space-between">
           <Group gap="xs">
+            {/* The usual next step, in one press: saved and posted. Plain
+                Save beside it keeps a draft a draft. */}
+            {saveAnd && !locked && (
+              <Button
+                size={phone ? 'sm' : undefined}
+                color={saveAnd.color}
+                onClick={() => handleSave(false, saveAnd.to)}
+                loading={saving}
+                leftSection={saveAnd.Icon ? <saveAnd.Icon size={16} /> : <IconDeviceFloppy size={16} />}
+              >
+                {t('ui.save_and_move', 'Save & {action}', { action: t(saveAnd.labelKey, saveAnd.label) })}
+              </Button>
+            )}
             {locked ? (
               <Text size="sm" c="dimmed">
                 {t('ui.record_locked', 'This is {state}; it can no longer be changed.', { state: String(header.status).replace(/_/g, ' ') })}
               </Text>
             ) : (
-              <Button onClick={() => handleSave()} loading={saving} leftSection={<IconDeviceFloppy size={16} />}>
-                {t('ui.save', 'Save')}
+              <Button size={phone ? 'sm' : undefined} variant={saveAnd ? 'light' : 'filled'} onClick={() => handleSave()} loading={saving} leftSection={<IconDeviceFloppy size={16} />}>
+                {saveAnd ? t('ui.save_draft', 'Save draft') : t('ui.save', 'Save')}
               </Button>
             )}
             {isNew && (
-              <Button variant="light" onClick={() => handleSave(true)} loading={saving} leftSection={<IconPlus size={16} />}>
+              <Button size={phone ? 'sm' : undefined} variant="light" onClick={() => handleSave(true)} loading={saving} leftSection={<IconPlus size={16} />}>
                 {t('ui.save_and_new', 'Save & new')}
               </Button>
             )}
-            <Button component={Link} to="/payrolls" variant="default">
-              {t('ui.cancel', 'Cancel')}
-            </Button>
+            {/* A phone has the back link at the top for this, and a
+                third row of buttons over the lines being typed. */}
+            {!phone && (
+              <Button component={Link} to="/payrolls" variant="default">
+                {isNew ? t('ui.cancel', 'Cancel') : t('ui.close', 'Close')}
+              </Button>
+            )}
             {/* Only for a saved document: printing an unsaved one would
                 produce a sheet for a record that does not exist. */}
             {!isNew && (
               <Button
+                size={phone ? 'sm' : undefined}
                 component={Link}
                 to={`/payrolls/${id}/print`}
                 target="_blank"
@@ -851,6 +910,7 @@ function PayrollsDocumentInner({ record, isNew, id, navigate, queryClient, heade
 
           {!isNew && canDelete && !locked && (
             <Button
+                size={phone ? 'sm' : undefined}
               color="red"
               variant="light"
               leftSection={<IconTrash size={16} />}

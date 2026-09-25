@@ -581,6 +581,7 @@ function ExpensesDocumentInner({ record, isNew, id, navigate, queryClient, prefi
   // "Save & new": the document is saved and the page starts the next one
   // - same screen, empty header (its defaults again), one empty line, the
   // cursor in its first cell. The way a pile of paper gets entered.
+  // `then` is a state to move the saved document into ("Save & post").
   async function handleSave(andNew = false) {
     setSaving(true);
     setFormError(null);
@@ -588,9 +589,10 @@ function ExpensesDocumentInner({ record, isNew, id, navigate, queryClient, prefi
 
     // Blank trailing rows are how the grid invites the next line, not
     // data - they never reach the server.
+    const filledLines = lines.filter(isFilledLine);
     const payload = {
       ...header,
-      expense_lines: lines.filter(isFilledLine).map(cleanLine),
+      expense_lines: filledLines.map(cleanLine),
     };
 
     try {
@@ -611,7 +613,22 @@ function ExpensesDocumentInner({ record, isNew, id, navigate, queryClient, prefi
         setTimeout(() => focusCell(0, 0), 50);
         return saved;
       }
-      navigate(`/expenses`);
+      // The document stays open, saved: its number, its status and the
+      // next step (Post, Deliver, Print) are right here, rather than
+      // somewhere in a list sorted by date.
+      if (isNew) {
+        if (saved?.id != null) navigate(`/expenses/${saved.id}`, { replace: true });
+        else navigate(`/expenses`);
+        return saved;
+      }
+      // What the server made of it - totals, allocated lots, sequence
+      // numbers - replaces what was typed.
+      if (saved) {
+        setHeader((h) => ({ ...h, ...saved }));
+        if (Array.isArray(saved.expense_lines)) {
+          setLines(saved.expense_lines.map((l) => ({ ...l, _key: nextLineKey(), _factor: inferFactors(l) })));
+        }
+      }
       return saved;
     } catch (err) {
       // A guard rejection names the rule that failed ("Not enough stock
@@ -903,21 +920,26 @@ function ExpensesDocumentInner({ record, isNew, id, navigate, queryClient, prefi
       <Paper {...styleTokens.surface} pos="sticky" bottom={0} className="action-bar" style={{ zIndex: 2 }}>
         <Group justify="space-between">
           <Group gap="xs">
-            <Button onClick={() => handleSave()} loading={saving} leftSection={<IconDeviceFloppy size={16} />}>
+            <Button size={phone ? 'sm' : undefined} onClick={() => handleSave()} loading={saving} leftSection={<IconDeviceFloppy size={16} />}>
               {t('ui.save', 'Save')}
             </Button>
             {isNew && (
-              <Button variant="light" onClick={() => handleSave(true)} loading={saving} leftSection={<IconPlus size={16} />}>
+              <Button size={phone ? 'sm' : undefined} variant="light" onClick={() => handleSave(true)} loading={saving} leftSection={<IconPlus size={16} />}>
                 {t('ui.save_and_new', 'Save & new')}
               </Button>
             )}
-            <Button component={Link} to="/expenses" variant="default">
-              {t('ui.cancel', 'Cancel')}
-            </Button>
+            {/* A phone has the back link at the top for this, and a
+                third row of buttons over the lines being typed. */}
+            {!phone && (
+              <Button component={Link} to="/expenses" variant="default">
+                {isNew ? t('ui.cancel', 'Cancel') : t('ui.close', 'Close')}
+              </Button>
+            )}
             {/* Only for a saved document: printing an unsaved one would
                 produce a sheet for a record that does not exist. */}
             {!isNew && (
               <Button
+                size={phone ? 'sm' : undefined}
                 component={Link}
                 to={`/expenses/${id}/print`}
                 target="_blank"
@@ -931,6 +953,7 @@ function ExpensesDocumentInner({ record, isNew, id, navigate, queryClient, prefi
 
           {!isNew && canDelete && (
             <Button
+                size={phone ? 'sm' : undefined}
               color="red"
               variant="light"
               leftSection={<IconTrash size={16} />}
