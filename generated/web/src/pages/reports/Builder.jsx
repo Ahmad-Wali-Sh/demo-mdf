@@ -1088,13 +1088,14 @@ const TABLES = [
       { key: "customer_label", label: "Customer", kind: "string" },
       { key: "customer_name", label: "Customer Name", kind: "string" },
       { key: "net_total_base", label: "Net Total Base", kind: "decimal" },
+      { key: "payment", label: "Payment", kind: "enum" },
       { key: "balance_due", label: "Balance Due", kind: "decimal" },
       { key: "delivery_worker_label", label: "Delivery Worker", kind: "string" },
       { key: "worker_pending", label: "Worker Pending", kind: "decimal" },
       { key: "status", label: "Status", kind: "enum" },
     ],
-    exportable: ["sale_no", "sale_date", "customer_label", "customer_name", "net_total_base", "balance_due", "delivery_worker_label", "worker_pending", "status"],
-    sortKeys: ["id", "currency", "customer_name", "customer_phone", "discount_amount", "discount_percent", "due_date", "exchange_rate", "goods_taken", "note", "paid_now", "posted_cost", "posted_paid", "posted_total", "sale_date", "sale_no", "status", "company_id", "cash_account_id", "customer_id", "delivery_worker_id", "warehouse_id", "created_at", "updated_at", "balance_due", "delivered_qty", "discount_total", "gross_profit", "gross_total", "item_count", "net_total", "net_total_base", "paid_base", "total_cost", "total_qty", "worker_amount", "worker_pending", "worker_received", "cash_account_label", "customer_label", "delivery_worker_label", "warehouse_label"],
+    exportable: ["sale_no", "sale_date", "customer_label", "customer_name", "net_total_base", "payment", "balance_due", "delivery_worker_label", "worker_pending", "status"],
+    sortKeys: ["id", "currency", "customer_name", "customer_phone", "discount_amount", "discount_percent", "due_date", "exchange_rate", "goods_taken", "note", "paid_now", "payment", "posted_cost", "posted_paid", "posted_total", "sale_date", "sale_no", "status", "company_id", "cash_account_id", "customer_id", "delivery_worker_id", "warehouse_id", "created_at", "updated_at", "balance_due", "delivered_qty", "discount_total", "gross_profit", "gross_total", "item_count", "net_total", "net_total_base", "paid_base", "total_cost", "total_qty", "worker_amount", "worker_pending", "worker_received", "cash_account_label", "customer_label", "delivery_worker_label", "warehouse_label"],
     searchable: true,
     filters: [
       {
@@ -1119,6 +1120,12 @@ const TABLES = [
         field: "goods_taken",
         label: "Goods Taken",
         type: "boolean",
+      },
+      {
+        field: "payment",
+        label: "Payment",
+        type: "select",
+        options: [{ value: "full", label: "full" }, { value: "part", label: "part" }, { value: "credit", label: "credit" }],
       },
       {
         field: "delivery_worker",

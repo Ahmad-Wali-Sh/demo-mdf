@@ -38,6 +38,17 @@ import { useAuth } from '../../auth/AuthContext.jsx';
 
 const RELATED = [
   {
+    key: "delivered_sales",
+    table: "sales",
+    title: "Delivered Sales",
+    columns: [
+      { key: "sale_no", labelKey: "sales.sale_no", label: "Sale No", kind: "sequence", numeric: false },
+      { key: "sale_date", labelKey: "sales.sale_date", label: "Sale Date", kind: "date", numeric: false },
+      { key: "customer_label", labelKey: "sales.customer", label: "Customer", kind: "string", numeric: false },
+      { key: "customer_name", labelKey: "sales.customer_name", label: "Customer Name", kind: "string", numeric: false },
+    ],
+  },
+  {
     key: "pay_lines",
     table: "payroll_lines",
     title: "Pay Lines",
@@ -200,7 +211,7 @@ export default function EmployeesDetail() {
             </Text>
             <Box mt={4}>
               {record?.pay_basis ? (
-                <Badge variant="light">{record.pay_basis}</Badge>
+                <Badge variant="light">{t(`employees.pay_basis.${record.pay_basis}`, String(record.pay_basis))}</Badge>
               ) : (
                 <Text c="dimmed">—</Text>
               )}
@@ -383,6 +394,8 @@ export default function EmployeesDetail() {
   );
 }
 
+const NOT_A_TOTAL = /(price|rate|percent|pct|factor|per_|days|_no$|^id$|unit_|margin|running)/;
+
 // One tab of related records.
 //
 // It reads the parent's own sub-route, GET /employees/:id/<relation>,
@@ -398,6 +411,13 @@ function RelatedTable({ parentId, related }) {
   });
 
   const rows = Array.isArray(data) ? data : (data?.data ?? []);
+  // What the tab's figures add up to - a customer's sales, a worker's
+  // factors - under the rows. A price, a rate or a percentage is one
+  // each and is not added up.
+  const summed = related.columns.filter((col, i) => i > 0 && col.numeric && !NOT_A_TOTAL.test(col.key));
+  const totals = rows.length > 1 && summed.length > 0
+    ? Object.fromEntries(summed.map((col) => [col.key, rows.reduce((sum, r) => sum + (Number(r[col.key]) || 0), 0)]))
+    : null;
 
   if (isLoading) {
     return (
@@ -437,12 +457,25 @@ function RelatedTable({ parentId, related }) {
             >
               {related.columns.map((col) => (
                 <Table.Td key={col.key} className={col.numeric ? 'numeric-cell' : undefined}>
-                  {formatValue(row[col.key], col.kind)}
+                  {col.kind === 'enum' && row[col.key]
+                    ? t(`${col.labelKey}.${row[col.key]}`, String(row[col.key]))
+                    : formatValue(row[col.key], col.kind)}
                 </Table.Td>
               ))}
             </Table.Tr>
           ))}
         </Table.Tbody>
+        {totals && (
+          <Table.Tfoot>
+            <Table.Tr className="related-totals">
+              {related.columns.map((col, i) => (
+                <Table.Td key={col.key} fw={700} className={col.numeric ? 'numeric-cell' : undefined}>
+                  {i === 0 ? `${t('ui.total', 'Total')} (${rows.length})` : totals[col.key] !== undefined ? formatValue(totals[col.key], col.kind) : ''}
+                </Table.Td>
+              ))}
+            </Table.Tr>
+          </Table.Tfoot>
+        )}
       </Table>
     </Table.ScrollContainer>
   );

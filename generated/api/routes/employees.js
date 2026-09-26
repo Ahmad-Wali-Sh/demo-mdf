@@ -241,6 +241,50 @@ async function handleExport(req, res, format) {
 router.get('/export.csv', (req, res, next) => handleExport(req, res, 'csv').catch(next));
 router.get('/export.xlsx', (req, res, next) => handleExport(req, res, 'xlsx').catch(next));
 
+// GET /employees/summary - what the filtered rows add up to.
+//
+// It takes the list route's own parameters and compiles them through the
+// same buildListQuery, so the block under the list sums exactly the rows
+// the list selects - every page of them, not the one on screen - and a
+// role that sees only its own rows sees only their totals. Sort and paging
+// are ignored: a total does not depend on either.
+const SUMMARY_TOTALS = 'COUNT(*) AS count, COALESCE(SUM(salary_owed), 0) AS salary_owed, COALESCE(SUM(unpaid_sheets), 0) AS unpaid_sheets, COALESCE(SUM(advance_balance), 0) AS advance_balance';
+const SUMMARY_BY = [
+];
+
+// PostgreSQL returns COUNT and SUM as strings (bigint and numeric do not
+// fit a JavaScript number losslessly); SQLite returns numbers. The page
+// wants numbers either way.
+function summaryFigures(row) {
+  const out = {};
+  for (const [k, v] of Object.entries(row ?? {})) out[k] = v === null || v === undefined ? 0 : Number(v);
+  return out;
+}
+
+router.get('/summary', async (req, res) => {
+  const level = permissionLevel('read', req.user.role);
+  if (level === 'false') return res.status(403).json({ error: 'forbidden' });
+  let query;
+  try {
+    query = buildListQuery(req, level);
+  } catch (err) {
+    if (err instanceof BadRequest) return res.status(400).json({ error: err.message });
+    throw err;
+  }
+
+  const totals = summaryFigures(await db.get(`SELECT ${SUMMARY_TOTALS} ${query.from}`, query.params));
+  const groups = {};
+  for (const by of SUMMARY_BY) {
+    // Busiest first: the cash box most entries went through is the line
+    // somebody is looking for.
+    const rows = await db.all(
+      `SELECT ${by.group} AS key, MAX(${by.label}) AS label, ${SUMMARY_TOTALS} ${query.from} GROUP BY ${by.group} ORDER BY COUNT(*) DESC, ${by.group}`,
+      query.params,
+    );
+    groups[by.key] = rows.map(({ key, label, ...figures }) => ({ key, label, ...summaryFigures(figures) }));
+  }
+  res.json({ totals, groups });
+});
 
 router.get('/:id', async (req, res) => {
   const level = permissionLevel('read', req.user.role);
@@ -441,6 +485,20 @@ router.get('/:id/advances', async (req, res) => {
     return res.status(403).json({ error: 'forbidden' });
   }
   const rows = await db.all(`SELECT ${advancesColumns.join(', ')} FROM salary_advances WHERE employee_id = ? ORDER BY id`, [req.params.id]);
+  res.json(rows);
+});
+
+const deliveredSalesColumns = ["id", "currency", "customer_name", "customer_phone", "discount_amount", "discount_percent", "due_date", "exchange_rate", "goods_taken", "note", "paid_now", "payment", "posted_cost", "posted_paid", "posted_total", "sale_date", "sale_no", "status", "company_id", "cash_account_id", "customer_id", "delivery_worker_id", "warehouse_id", "created_at", "updated_at", "((((((COALESCE((SELECT SUM(((sale_lines.quantity * sale_lines.price))) FROM sale_lines WHERE sale_lines.sale_id = sales.id), 0) * (1 - (CAST(sales.discount_percent AS DOUBLE PRECISION) / 100))) - sales.discount_amount) * sales.exchange_rate) - (sales.paid_now * sales.exchange_rate)) - COALESCE((SELECT SUM(customer_payments.amount_base) FROM customer_payments WHERE customer_payments.sale_id = sales.id), 0)) - COALESCE((SELECT SUM(worker_settlement_lines.amount_base) FROM worker_settlement_lines WHERE worker_settlement_lines.sale_id = sales.id), 0)) AS balance_due", "COALESCE((SELECT SUM(sale_delivery_lines.quantity) FROM sale_delivery_lines WHERE sale_delivery_lines.sale_id = sales.id), 0) AS delivered_qty", "((CAST((COALESCE((SELECT SUM(((sale_lines.quantity * sale_lines.price))) FROM sale_lines WHERE sale_lines.sale_id = sales.id), 0) * sales.discount_percent) AS DOUBLE PRECISION) / 100) + sales.discount_amount) AS discount_total", "((((COALESCE((SELECT SUM(((sale_lines.quantity * sale_lines.price))) FROM sale_lines WHERE sale_lines.sale_id = sales.id), 0) * (1 - (CAST(sales.discount_percent AS DOUBLE PRECISION) / 100))) - sales.discount_amount) * sales.exchange_rate) - COALESCE((SELECT SUM(((sale_lines.quantity * sale_lines.cost_price))) FROM sale_lines WHERE sale_lines.sale_id = sales.id), 0)) AS gross_profit", "COALESCE((SELECT SUM(((sale_lines.quantity * sale_lines.price))) FROM sale_lines WHERE sale_lines.sale_id = sales.id), 0) AS gross_total", "(SELECT COUNT(*) FROM sale_lines WHERE sale_lines.sale_id = sales.id) AS item_count", "((COALESCE((SELECT SUM(((sale_lines.quantity * sale_lines.price))) FROM sale_lines WHERE sale_lines.sale_id = sales.id), 0) * (1 - (CAST(sales.discount_percent AS DOUBLE PRECISION) / 100))) - sales.discount_amount) AS net_total", "(((COALESCE((SELECT SUM(((sale_lines.quantity * sale_lines.price))) FROM sale_lines WHERE sale_lines.sale_id = sales.id), 0) * (1 - (CAST(sales.discount_percent AS DOUBLE PRECISION) / 100))) - sales.discount_amount) * sales.exchange_rate) AS net_total_base", "(((sales.paid_now * sales.exchange_rate) + COALESCE((SELECT SUM(customer_payments.amount_base) FROM customer_payments WHERE customer_payments.sale_id = sales.id), 0)) + COALESCE((SELECT SUM(worker_settlement_lines.amount_base) FROM worker_settlement_lines WHERE worker_settlement_lines.sale_id = sales.id), 0)) AS paid_base", "COALESCE((SELECT SUM(((sale_lines.quantity * sale_lines.cost_price))) FROM sale_lines WHERE sale_lines.sale_id = sales.id), 0) AS total_cost", "COALESCE((SELECT SUM(sale_lines.quantity) FROM sale_lines WHERE sale_lines.sale_id = sales.id), 0) AS total_qty", "(CASE WHEN (((CASE ((((CASE (sales.delivery_worker_id IS NOT NULL) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) AND (((CASE ((((COALESCE((SELECT SUM(((sale_lines.quantity * sale_lines.price))) FROM sale_lines WHERE sale_lines.sale_id = sales.id), 0) * (1 - (CAST(sales.discount_percent AS DOUBLE PRECISION) / 100))) - sales.discount_amount) - sales.paid_now) > 0) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0)) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) THEN (((COALESCE((SELECT SUM(((sale_lines.quantity * sale_lines.price))) FROM sale_lines WHERE sale_lines.sale_id = sales.id), 0) * (1 - (CAST(sales.discount_percent AS DOUBLE PRECISION) / 100))) - sales.discount_amount) - sales.paid_now) ELSE 0 END) AS worker_amount", "(CASE WHEN (((CASE ((((CASE ((((CASE ((((CASE (sales.status = 'posted') WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) AND (((CASE (sales.delivery_worker_id IS NOT NULL) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0)) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) AND (((CASE (COALESCE((SELECT MAX(((CASE WHEN ((worker_settlement_lines.closes) <> 0) THEN 1 ELSE 0 END))) FROM worker_settlement_lines WHERE worker_settlement_lines.sale_id = sales.id), 0) = 0) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0)) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) AND (((CASE ((((((COALESCE((SELECT SUM(((sale_lines.quantity * sale_lines.price))) FROM sale_lines WHERE sale_lines.sale_id = sales.id), 0) * (1 - (CAST(sales.discount_percent AS DOUBLE PRECISION) / 100))) - sales.discount_amount) - sales.paid_now) * sales.exchange_rate) - COALESCE((SELECT SUM(worker_settlement_lines.amount_base) FROM worker_settlement_lines WHERE worker_settlement_lines.sale_id = sales.id), 0)) > 0.005) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0)) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) THEN (((((COALESCE((SELECT SUM(((sale_lines.quantity * sale_lines.price))) FROM sale_lines WHERE sale_lines.sale_id = sales.id), 0) * (1 - (CAST(sales.discount_percent AS DOUBLE PRECISION) / 100))) - sales.discount_amount) - sales.paid_now) * sales.exchange_rate) - COALESCE((SELECT SUM(worker_settlement_lines.amount_base) FROM worker_settlement_lines WHERE worker_settlement_lines.sale_id = sales.id), 0)) ELSE 0 END) AS worker_pending", "COALESCE((SELECT SUM(worker_settlement_lines.amount_base) FROM worker_settlement_lines WHERE worker_settlement_lines.sale_id = sales.id), 0) AS worker_received", "(SELECT cash_accounts.name FROM cash_accounts WHERE cash_accounts.id = sales.cash_account_id) AS cash_account_label", "(SELECT customers.name FROM customers WHERE customers.id = sales.customer_id) AS customer_label", "(SELECT employees.name FROM employees WHERE employees.id = sales.delivery_worker_id) AS delivery_worker_label", "(SELECT warehouses.name FROM warehouses WHERE warehouses.id = sales.warehouse_id) AS warehouse_label"];
+
+// A document's lines are never paginated: you always need all of them.
+router.get('/:id/delivered_sales', async (req, res) => {
+  // Gated by the parent table's own read permission: this endpoint only
+  // ever lists a specific parent's children, so "can this role read
+  // this parent" is the relevant check, not the child table's own rules.
+  if (permissionLevel('read', req.user.role) === 'false') {
+    return res.status(403).json({ error: 'forbidden' });
+  }
+  const rows = await db.all(`SELECT ${deliveredSalesColumns.join(', ')} FROM sales WHERE delivery_worker_id = ? ORDER BY id`, [req.params.id]);
   res.json(rows);
 });
 

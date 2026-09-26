@@ -174,7 +174,8 @@ function EmployeesFormInner({ initial, record, isNew, id, navigate, queryClient,
   // empties itself for the next record instead of going back to the list.
   const andNew = useRef(false);
 
-  async function handleSubmit(values) {
+  async function handleSubmit(submitted) {
+    const values = submitted;
     const startNext = andNew.current;
     andNew.current = false;
     setSaving(true);
@@ -304,7 +305,7 @@ function EmployeesFormInner({ initial, record, isNew, id, navigate, queryClient,
             <Select
               label={t("employees.pay_basis", "Pay Basis")}
               required={ true }
-              data={["monthly", "weekly", "daily", "hourly"]}
+              data={[{ value: "monthly", label: t("employees.pay_basis.monthly", "monthly") }, { value: "weekly", label: t("employees.pay_basis.weekly", "weekly") }, { value: "daily", label: t("employees.pay_basis.daily", "daily") }, { value: "hourly", label: t("employees.pay_basis.hourly", "hourly") }]}
               allowDeselect={ false }
               {...form.getInputProps("pay_basis")}
             />
@@ -449,6 +450,8 @@ function EmployeesFormInner({ initial, record, isNew, id, navigate, queryClient,
 
       {!isNew && <AdvancesSection parentId={id} />}
 
+      {!isNew && <DeliveredSalesSection parentId={id} />}
+
       {!isNew && <PayLinesSection parentId={id} />}
 
       {!isNew && <PaymentsSection parentId={id} />}
@@ -462,14 +465,36 @@ function EmployeesFormInner({ initial, record, isNew, id, navigate, queryClient,
 
 const OPTION_LIMIT = 200;
 
-function RelationSelect({ table, labelKey, label, required, value, error, onChange, defaultFlag, fillDefault }) {
+function RelationSelect({ table, labelKey, label, required, value, error, onChange, defaultFlag, fillDefault, only = '', info }) {
   const t = useT();
   const { user } = useAuth();
+  // `only` narrows the picker to the rows a relation's only: selects -
+  // the delivery workers among the employees - through the target's own
+  // declared filters; the unnarrowed list keeps its cache key.
   const { data, isLoading } = useQuery({
-    queryKey: [table, 'options'],
-    queryFn: () => apiGet(`/${table}?per_page=${OPTION_LIMIT}`),
+    queryKey: only ? [table, 'options', only] : [table, 'options'],
+    queryFn: () => apiGet(`/${table}?per_page=${OPTION_LIMIT}${only}`),
   });
   const rows = data?.data ?? [];
+  // What the picked row says about itself under the picker: a customer's
+  // balance, the moment the customer is chosen.
+  const picked = info && value != null ? rows.find((r) => String(r.id) === String(value)) : null;
+  const infoLine = picked
+    ? info
+        .map((c) => `${t(c.labelKey, c.label)}: ${formatValue(picked[c.key], c.kind)}`)
+        .join(' · ')
+    : null;
+  const withInfo = (node) =>
+    infoLine ? (
+      <Stack gap={2} style={{ alignSelf: 'start' }}>
+        {node}
+        <Text size="xs" c="dimmed" className="pick-info">
+          {infoLine}
+        </Text>
+      </Stack>
+    ) : (
+      node
+    );
   // A new record starts from the table's default row - the usual cash
   // box, the walk-in customer - once, and only into an empty picker.
   const defaulted = useRef(false);
@@ -492,7 +517,7 @@ function RelationSelect({ table, labelKey, label, required, value, error, onChan
   // exist yet is the commonest reason a form gets abandoned.
   const manageable = canManage(table, user?.permissions);
 
-  return (
+  return withInfo(
     <Group gap={4} align="flex-end" wrap="nowrap" style={{ alignSelf: 'start' }}>
       <LookupSelect
         label={label}
@@ -662,6 +687,294 @@ function AdvancesSection({ parentId }) {
             onChange={(v) => addForm.setFieldValue("advance_date", v)}
           />
           <TextInput label={t("salary_advances.note", "Note")} required={ false } {...addForm.getInputProps("note")} />
+          <Button type="submit" loading={adding} leftSection={<IconPlus size={16} />}>
+            {t('ui.add', 'Add')}
+          </Button>
+        </Group>
+      </form>
+    </Card>
+  );
+}
+
+function DeliveredSalesSection({ parentId }) {
+  const t = useT();
+  const queryClient = useQueryClient();
+  const [adding, setAdding] = useState(false);
+  const [rowError, setRowError] = useState(null);
+
+  const { data: rows, isLoading } = useQuery({
+    queryKey: ["employees", parentId, "delivered_sales"],
+    queryFn: () => apiGet(`/employees/${parentId}/delivered_sales`),
+  });
+
+  const addForm = useForm({
+    initialValues: {
+      sale_date: '',
+      due_date: '',
+      customer_name: '',
+      customer_phone: '',
+      currency: '',
+      exchange_rate: '',
+      discount_percent: '',
+      discount_amount: '',
+      payment: '',
+      paid_now: '',
+      goods_taken: false,
+      status: '',
+      posted_total: '',
+      posted_cost: '',
+      posted_paid: '',
+      note: '',
+      customer_id: null,
+      warehouse_id: null,
+      cash_account_id: null,
+    },
+  });
+
+  function refresh() {
+    queryClient.invalidateQueries({ queryKey: ["employees", parentId, "delivered_sales"] });
+    queryClient.invalidateQueries({ queryKey: ["employees"] });
+  }
+
+  async function handleAdd(values) {
+    setAdding(true);
+    setRowError(null);
+    try {
+      await apiPost('/sales', { ...values, delivery_worker_id: Number(parentId) });
+      refresh();
+      addForm.reset();
+    } catch (err) {
+      setRowError(err.message);
+      notifications.show({ color: 'red', title: t('ui.could_not_add', 'Could not add'), message: err.message });
+    } finally {
+      setAdding(false);
+    }
+  }
+
+  async function handleRemove(rowId) {
+    setRowError(null);
+    try {
+      await apiDelete(`/sales/${rowId}`);
+      refresh();
+    } catch (err) {
+      setRowError(err.message);
+      notifications.show({ color: 'red', title: t('ui.could_not_remove', 'Could not remove'), message: err.message });
+    }
+  }
+
+  return (
+    <Card {...styleTokens.surface}>
+      <Group justify="space-between" mb="sm">
+        <Title order={5}>{t("employees.delivered_sales", "Delivered Sales")}</Title>
+        <Text size="sm" c="dimmed">
+          {(rows ?? []).length} {(rows ?? []).length === 1 ? 'row' : 'rows'}
+        </Text>
+      </Group>
+
+      {rowError && (
+        <Alert color="red" mb="sm" withCloseButton onClose={() => setRowError(null)}>
+          {rowError}
+        </Alert>
+      )}
+
+      <Table.ScrollContainer minWidth={560}>
+        <Table {...styleTokens.table}>
+          <Table.Thead>
+            <Table.Tr>
+              <Table.Th ta={ false ? 'end' : undefined}>{t("sales.sale_no", "Sale No")}</Table.Th>
+              <Table.Th ta={ false ? 'end' : undefined}>{t("sales.sale_date", "Sale Date")}</Table.Th>
+              <Table.Th ta={ false ? 'end' : undefined}>{t("sales.customer", "Customer")}</Table.Th>
+              <Table.Th ta={ false ? 'end' : undefined}>{t("sales.customer_name", "Customer Name")}</Table.Th>
+              <Table.Th ta={ true ? 'end' : undefined}>{t("sales.net_total_base", "Net Total Base")}</Table.Th>
+              <Table.Th ta={ false ? 'end' : undefined}>{t("sales.payment", "Payment")}</Table.Th>
+              <Table.Th ta={ true ? 'end' : undefined}>{t("sales.balance_due", "Balance Due")}</Table.Th>
+              <Table.Th ta={ true ? 'end' : undefined}>{t("sales.worker_pending", "Worker Pending")}</Table.Th>
+              <Table.Th ta={ false ? 'end' : undefined}>{t("sales.status", "Status")}</Table.Th>
+              <Table.Th w={60} />
+            </Table.Tr>
+          </Table.Thead>
+          <Table.Tbody>
+            {isLoading ? (
+              <Table.Tr>
+                <Table.Td colSpan={ 9 + 1}>
+                  <Text size="sm" c="dimmed">{t('ui.loading', 'Loading')}</Text>
+                </Table.Td>
+              </Table.Tr>
+            ) : (rows ?? []).length === 0 ? (
+              <Table.Tr>
+                <Table.Td colSpan={ 9 + 1}>
+                  <Text size="sm" c="dimmed">{t('ui.nothing_yet', 'Nothing here yet')}</Text>
+                </Table.Td>
+              </Table.Tr>
+            ) : (
+              (rows ?? []).map((row) => (
+                <Table.Tr key={row.id}>
+                  <Table.Td className={ false ? 'numeric-cell' : undefined}>
+                    {formatValue(row["sale_no"], "sequence")}
+                  </Table.Td>
+                  <Table.Td className={ false ? 'numeric-cell' : undefined}>
+                    {formatValue(row["sale_date"], "date")}
+                  </Table.Td>
+                  <Table.Td className={ false ? 'numeric-cell' : undefined}>
+                    {formatValue(row["customer_label"], "string")}
+                  </Table.Td>
+                  <Table.Td className={ false ? 'numeric-cell' : undefined}>
+                    {formatValue(row["customer_name"], "string")}
+                  </Table.Td>
+                  <Table.Td className={ true ? 'numeric-cell' : undefined}>
+                    {formatValue(row["net_total_base"], "decimal")}
+                  </Table.Td>
+                  <Table.Td className={ false ? 'numeric-cell' : undefined}>
+                    {formatValue(row["payment"], "enum")}
+                  </Table.Td>
+                  <Table.Td className={ true ? 'numeric-cell' : undefined}>
+                    {formatValue(row["balance_due"], "decimal")}
+                  </Table.Td>
+                  <Table.Td className={ true ? 'numeric-cell' : undefined}>
+                    {formatValue(row["worker_pending"], "decimal")}
+                  </Table.Td>
+                  <Table.Td className={ false ? 'numeric-cell' : undefined}>
+                    {formatValue(row["status"], "enum")}
+                  </Table.Td>
+                  <Table.Td>
+                    <Button
+                      size="compact-xs"
+                      color="red"
+                      variant="subtle"
+                      onClick={() => handleRemove(row.id)}
+                    >
+                      <IconX size={14} />
+                    </Button>
+                  </Table.Td>
+                </Table.Tr>
+              ))
+            )}
+          </Table.Tbody>
+        </Table>
+      </Table.ScrollContainer>
+
+      <Divider my="sm" />
+
+      <form onSubmit={addForm.onSubmit(handleAdd)}>
+        <Group align="flex-end" gap="sm" wrap="wrap">
+          <DateField
+            label={t("sales.sale_date", "Sale Date")}
+            required={ true }
+            value={addForm.values.sale_date}
+            onChange={(v) => addForm.setFieldValue("sale_date", v)}
+          />
+          <DateField
+            label={t("sales.due_date", "Due Date")}
+            required={ false }
+            value={addForm.values.due_date}
+            onChange={(v) => addForm.setFieldValue("due_date", v)}
+          />
+          <TextInput label={t("sales.customer_name", "Customer Name")} required={ false } {...addForm.getInputProps("customer_name")} />
+          <TextInput label={t("sales.customer_phone", "Customer Phone")} required={ false } {...addForm.getInputProps("customer_phone")} />
+          <Select
+            label={t("sales.currency", "Currency")}
+            required={ true }
+            data={[{ value: "AFN", label: t("sales.currency.AFN", "AFN") }, { value: "USD", label: t("sales.currency.USD", "USD") }]}
+            {...addForm.getInputProps("currency")}
+          />
+          <NumberInput
+            label={t("sales.exchange_rate", "Exchange Rate")}
+            required={ false }
+            decimalScale={2}
+            fixedDecimalScale
+            min={ 0 }
+            w={130}
+            {...addForm.getInputProps("exchange_rate")}
+          />
+          <NumberInput
+            label={t("sales.discount_percent", "Discount Percent")}
+            required={ false }
+            decimalScale={2}
+            fixedDecimalScale
+            min={ 0 }
+            w={130}
+            {...addForm.getInputProps("discount_percent")}
+          />
+          <NumberInput
+            label={t("sales.discount_amount", "Discount Amount")}
+            required={ false }
+            decimalScale={2}
+            fixedDecimalScale
+            min={ 0 }
+            w={130}
+            {...addForm.getInputProps("discount_amount")}
+          />
+          <Select
+            label={t("sales.payment", "Payment")}
+            required={ true }
+            data={[{ value: "full", label: t("sales.payment.full", "full") }, { value: "part", label: t("sales.payment.part", "part") }, { value: "credit", label: t("sales.payment.credit", "credit") }]}
+            {...addForm.getInputProps("payment")}
+          />
+          <NumberInput
+            label={t("sales.paid_now", "Paid Now")}
+            required={ false }
+            decimalScale={2}
+            fixedDecimalScale
+            min={ 0 }
+            w={130}
+            {...addForm.getInputProps("paid_now")}
+          />
+          <Switch label={t("sales.goods_taken", "Goods Taken")} {...addForm.getInputProps("goods_taken", { type: 'checkbox' })} />
+          <Select
+            label={t("sales.status", "Status")}
+            required={ true }
+            data={[{ value: "draft", label: t("sales.status.draft", "draft") }, { value: "posted", label: t("sales.status.posted", "posted") }, { value: "cancelled", label: t("sales.status.cancelled", "cancelled") }]}
+            {...addForm.getInputProps("status")}
+          />
+          <NumberInput
+            label={t("sales.posted_total", "Posted Total")}
+            required={ false }
+            decimalScale={2}
+            fixedDecimalScale
+            w={130}
+            {...addForm.getInputProps("posted_total")}
+          />
+          <NumberInput
+            label={t("sales.posted_cost", "Posted Cost")}
+            required={ false }
+            decimalScale={2}
+            fixedDecimalScale
+            w={130}
+            {...addForm.getInputProps("posted_cost")}
+          />
+          <NumberInput
+            label={t("sales.posted_paid", "Posted Paid")}
+            required={ false }
+            decimalScale={2}
+            fixedDecimalScale
+            w={130}
+            {...addForm.getInputProps("posted_paid")}
+          />
+          <TextInput label={t("sales.note", "Note")} required={ false } {...addForm.getInputProps("note")} />
+          <RelationSelect
+            table="customers"
+            labelKey="name"
+            label={t("sales.customer", "Customer")}
+            required={ false }
+            value={addForm.values.customer_id}
+            onChange={(v) => addForm.setFieldValue("customer_id", v)}
+          />
+          <RelationSelect
+            table="warehouses"
+            labelKey="name"
+            label={t("sales.warehouse", "Warehouse")}
+            required={ false }
+            value={addForm.values.warehouse_id}
+            onChange={(v) => addForm.setFieldValue("warehouse_id", v)}
+          />
+          <RelationSelect
+            table="cash_accounts"
+            labelKey="name"
+            label={t("sales.cash_account", "Cash Account")}
+            required={ false }
+            value={addForm.values.cash_account_id}
+            onChange={(v) => addForm.setFieldValue("cash_account_id", v)}
+          />
           <Button type="submit" loading={adding} leftSection={<IconPlus size={16} />}>
             {t('ui.add', 'Add')}
           </Button>
@@ -870,7 +1183,7 @@ function PayLinesSection({ parentId }) {
           <Select
             label={t("payroll_lines.pay_status", "Pay Status")}
             required={ true }
-            data={["draft", "unpaid", "partly_paid", "paid"]}
+            data={[{ value: "draft", label: t("payroll_lines.pay_status.draft", "draft") }, { value: "unpaid", label: t("payroll_lines.pay_status.unpaid", "unpaid") }, { value: "partly_paid", label: t("payroll_lines.pay_status.partly_paid", "partly_paid") }, { value: "paid", label: t("payroll_lines.pay_status.paid", "paid") }]}
             {...addForm.getInputProps("pay_status")}
           />
           <RelationSelect

@@ -14,10 +14,12 @@ import {
   Badge,
   Button,
   Card,
+  Checkbox,
   Collapse,
   Divider,
   Group,
   Loader,
+  Menu,
   Modal,
   NumberInput,
   Paper,
@@ -40,6 +42,7 @@ import { IconAlertTriangle, IconArrowBackUp, IconCheck, IconChevronDown, IconChe
 import { apiDelete, apiGet, apiPost, apiPut } from '../../api/client.js';
 import { formatDecimal, formatValue } from '../../format.js';
 import { useT } from '../../i18n.jsx';
+import { autoPrint, chooseSheets, chosenSheets, defaultSheets, printSheets } from '../../autoprint.js';
 import { defaultsFor, useFieldDefaults } from '../../hooks/useFieldDefaults.js';
 import { ManageButton, canManage } from '../../managers.jsx';
 import { styleTokens } from '../../theme.js';
@@ -65,6 +68,18 @@ const EMPTY_HEADER = {
 // How many editable cells a row has. The LAST one is the only cell that
 // starts a new line - see handleLineKeyDown.
 const LINE_FIELD_COUNT = 6;
+
+// "Print after": the sheets a reader chose to print, together, when a
+// Payroll is done - moved into "approved".
+const PRINT_AFTER = "approved";
+const PRINT_SHEETS = [
+  { view: "payroll", titleKey: "payrolls.print.payroll", title: "Salary Sheet" },
+];
+// Each cell's line key, and whether the line cannot be saved without it:
+// Tab and Enter do not leave such a cell empty on a line being filled in.
+const LINE_KEYS = ["employee_id", "days", "rate", "bonus", "deduction", "advance_recovered"];
+const LINE_REQUIRED = [true, true, true, false, false, false];
+const isBlankValue = (v) => v === null || v === undefined || v === '';
 
 // The same compiled list the route enforces. A button that appears is a
 // move the server will accept; a move it would refuse gets no button.
@@ -216,6 +231,10 @@ function PayrollsDocumentInner({ record, isNew, id, navigate, queryClient, heade
   const [lines, setLines] = useState(() =>
     isNew ? [emptyLine()] : (record?.payroll_lines ?? []).map((l) => ({ ...l, _key: nextLineKey() }))
   );
+  // setLine is stable (memoized rows depend on it), so it reads the header
+  // through a ref when it works a line out.
+  const headerRef = useRef(header);
+  headerRef.current = header;
   // Open on an empty new document - you are filling the header in - and
   // shut once there is a line, because from then on the header is
   // something you refer to rather than something you are writing. A
@@ -238,6 +257,40 @@ function PayrollsDocumentInner({ record, isNew, id, navigate, queryClient, heade
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [formError, setFormError] = useState(null);
   const [lineError, setLineError] = useState(null);
+  // The required cell Tab was refused on: { index, field }.
+  const [cellError, setCellError] = useState(null);
+  // The sheets this reader prints when the Payroll is done: their own
+  // choice on this device, else the business's (Settings > Printing).
+  const [printAfter, setPrintAfter] = useState(() => chosenSheets("payrolls"));
+  useEffect(() => {
+    if (printAfter !== null) return undefined;
+    let live = true;
+    defaultSheets("payrolls", PRINT_AFTER).then((v) => live && setPrintAfter(v));
+    return () => {
+      live = false;
+    };
+  }, [printAfter]);
+  const printAfterRef = useRef(printAfter);
+  printAfterRef.current = printAfter;
+  function togglePrintAfter(view) {
+    const had = printAfter ?? [];
+    const next = had.includes(view) ? had.filter((v) => v !== view) : [...had, view];
+    const ordered = PRINT_SHEETS.map((s) => s.view).filter((v) => next.includes(v));
+    chooseSheets("payrolls", ordered);
+    setPrintAfter(ordered);
+  }
+  async function runPrintAfter(recordId, event) {
+    if (event !== PRINT_AFTER) {
+      autoPrint("payrolls", recordId, event);
+      return;
+    }
+    const views = printAfterRef.current ?? (await defaultSheets("payrolls", PRINT_AFTER));
+    printSheets("payrolls", recordId, views);
+  }
+  const printAfterMove = TRANSITIONS.find((tr) => tr.to === PRINT_AFTER);
+  const printAfterLabel = printAfterMove
+    ? t('ui.print_after', 'Print after {action}', { action: t(printAfterMove.labelKey, printAfterMove.label) })
+    : t('ui.print_after_save', 'Print after saving');
   const addButtonRef = useRef(null);
   // One ref per row, so a new line can be focused the moment it exists.
   // Keyed by row index rather than by id: a line being typed has no id
@@ -279,6 +332,7 @@ function PayrollsDocumentInner({ record, isNew, id, navigate, queryClient, heade
 
 
   const setLine = useCallback((index, patch) => {
+    setCellError((c) => (c && c.index === index && LINE_KEYS[c.field] in patch ? null : c));
     setLines((current) => current.map((line, i) => (i === index ? { ...line, ...patch } : line)));
   }, []);
 
@@ -367,6 +421,23 @@ function PayrollsDocumentInner({ record, isNew, id, navigate, queryClient, heade
       // right one.
       const isTab = event.key === 'Tab' && !event.shiftKey;
       if (!isEnter && !isTab) return;
+
+      // A required cell on a line that is being filled in is not left
+      // empty: the cursor stays, the cell turns red and says so. A blank
+      // line (the next one the grid offers) is not being filled in.
+      // Every required cell up to this one counts, so one skipped on a
+      // blank line is caught as soon as the line has anything in it.
+      const current = linesRef.current[index];
+      if (current && isFilledLine(current)) {
+        for (let i = 0; i <= field; i++) {
+          if (LINE_REQUIRED[i] && isBlankValue(current[LINE_KEYS[i]])) {
+            event.preventDefault();
+            setCellError({ index, field: i });
+            if (i !== field) focusCell(index, i);
+            return;
+          }
+        }
+      }
 
       if (field < LINE_FIELD_COUNT - 1) {
         // Tab already moves to the next cell on its own, and letting it
@@ -477,6 +548,7 @@ function PayrollsDocumentInner({ record, isNew, id, navigate, queryClient, heade
         ? await apiPost('/payrolls', payload)
         : await apiPut(`/payrolls/${id}`, payload);
       queryClient.invalidateQueries({ queryKey: ["payrolls"] });
+      if (isNew) runPrintAfter(saved?.id, 'create');
       notifications.show({
         color: 'teal',
         message: isNew
@@ -555,7 +627,7 @@ function PayrollsDocumentInner({ record, isNew, id, navigate, queryClient, heade
         w="fit-content"
         leftSection={<IconArrowBackUp size={15} />}
       >
-        Payrolls
+        {t("payrolls", "Payrolls")}
       </Button>
 
       <PageHeader
@@ -605,6 +677,7 @@ function PayrollsDocumentInner({ record, isNew, id, navigate, queryClient, heade
             <TransitionBar
               table={"payrolls"}
               recordId={id}
+              onMoved={(to) => runPrintAfter(id, to)}
               transitions={TRANSITIONS}
               current={String(header.status)}
               primary={STEPS[STEPS.indexOf(String(header.status)) + 1]}
@@ -722,12 +795,12 @@ function PayrollsDocumentInner({ record, isNew, id, navigate, queryClient, heade
             less than its minimum: below the sum the grid scrolls sideways
             instead of squeezing the name away, with the item pinned. */}
         <Table.ScrollContainer minWidth={phone ? 0 : 936} maxHeight={phone ? undefined : 'min(58vh, 620px)'} type="native">
-          <Table {...styleTokens.table} layout={phone ? undefined : 'fixed'} stickyHeader className="line-grid stack-table">
+          <Table {...styleTokens.table} layout={phone ? undefined : 'fixed'} stickyHeader className="line-grid stack-table" onFocus={(e) => keepCellInView(e.target)}>
             <Table.Thead>
               <Table.Tr>
-                <Table.Th data-pin title={t("payroll_lines.employee", "Employee")}>{t("payroll_lines.employee.short", t("payroll_lines.employee", "Employee"))}</Table.Th>
-                <Table.Th w={100} ta="end" title={t("payroll_lines.days", "Days")}>{t("payroll_lines.days.short", t("payroll_lines.days", "Days"))}</Table.Th>
-                <Table.Th w={100} ta="end" title={t("payroll_lines.rate", "Rate")}>{t("payroll_lines.rate.short", t("payroll_lines.rate", "Rate"))}</Table.Th>
+                <Table.Th data-pin title={t("payroll_lines.employee", "Employee")}>{t("payroll_lines.employee.short", t("payroll_lines.employee", "Employee"))}<span className="req-mark" aria-hidden="true">*</span></Table.Th>
+                <Table.Th w={100} ta="end" title={t("payroll_lines.days", "Days")}>{t("payroll_lines.days.short", t("payroll_lines.days", "Days"))}<span className="req-mark" aria-hidden="true">*</span></Table.Th>
+                <Table.Th w={100} ta="end" title={t("payroll_lines.rate", "Rate")}>{t("payroll_lines.rate.short", t("payroll_lines.rate", "Rate"))}<span className="req-mark" aria-hidden="true">*</span></Table.Th>
                 <Table.Th w={100} ta="end" title={t("payroll_lines.bonus", "Bonus")}>{t("payroll_lines.bonus.short", t("payroll_lines.bonus", "Bonus"))}</Table.Th>
                 <Table.Th w={100} ta="end" title={t("payroll_lines.deduction", "Deduction")}>{t("payroll_lines.deduction.short", t("payroll_lines.deduction", "Deduction"))}</Table.Th>
                 <Table.Th w={100} ta="end" title={t("payroll_lines.advance_recovered", "Advance Recovered")}>{t("payroll_lines.advance_recovered.short", t("payroll_lines.advance_recovered", "Advance Recovered"))}</Table.Th>
@@ -745,6 +818,7 @@ function PayrollsDocumentInner({ record, isNew, id, navigate, queryClient, heade
                   removeLine={removeLine}
                   onKeyDown={handleLineKeyDown}
                   registerRow={registerRow}
+                  bad={cellError && cellError.index === index ? cellError.field : -1}
                 />
               ))}
             </Table.Tbody>
@@ -873,7 +947,7 @@ function PayrollsDocumentInner({ record, isNew, id, navigate, queryClient, heade
             )}
             {locked ? (
               <Text size="sm" c="dimmed">
-                {t('ui.record_locked', 'This is {state}; it can no longer be changed.', { state: String(header.status).replace(/_/g, ' ') })}
+                {t('ui.record_locked', 'This is {state}; it can no longer be changed.', { state: t(`payrolls.status.${header.status}`, String(header.status).replace(/_/g, ' ')) })}
               </Text>
             ) : (
               <Button size={phone ? 'sm' : undefined} variant={saveAnd ? 'light' : 'filled'} onClick={() => handleSave()} loading={saving} leftSection={<IconDeviceFloppy size={16} />}>
@@ -906,6 +980,33 @@ function PayrollsDocumentInner({ record, isNew, id, navigate, queryClient, heade
                 {t('ui.print', 'Print')}
               </Button>
             )}
+            {/* Printing by itself when the Payroll is done, and which
+                sheets: ticked here, remembered on this device. */}
+            <Menu position="top-start" closeOnItemClick={false} withinPortal>
+              <Menu.Target>
+                <Button
+                  size={phone ? 'sm' : undefined}
+                  variant={printAfter?.length ? 'light' : 'subtle'}
+                  color={printAfter?.length ? undefined : 'gray'}
+                  leftSection={<IconPrinter size={16} />}
+                  aria-label={printAfterLabel}
+                >
+                  {printAfter?.length ? (phone ? '✓' : `${printAfterLabel} ✓`) : phone ? '—' : t('ui.print_after_off', 'No automatic print')}
+                </Button>
+              </Menu.Target>
+              <Menu.Dropdown>
+                <Menu.Label>{printAfterLabel}</Menu.Label>
+                {PRINT_SHEETS.map((s) => (
+                  <Menu.Item
+                    key={s.view}
+                    onClick={() => togglePrintAfter(s.view)}
+                    leftSection={<Checkbox size="xs" readOnly tabIndex={-1} checked={(printAfter ?? []).includes(s.view)} />}
+                  >
+                    {t(s.titleKey, s.title)}
+                  </Menu.Item>
+                ))}
+              </Menu.Dropdown>
+            </Menu>
           </Group>
 
           {!isNew && canDelete && !locked && (
@@ -953,11 +1054,14 @@ function PayrollsDocumentInner({ record, isNew, id, navigate, queryClient, heade
 // smooth, not fast" this grid is meant to be. It holds only because
 // every callback it takes is a stable useCallback and every line carries
 // a stable _key.
-const LineRow = memo(function LineRow({ line, index, setLine, removeLine, onKeyDown, registerRow }) {
+const LineRow = memo(function LineRow({ line, index, setLine, removeLine, onKeyDown, registerRow, bad }) {
   const t = useT();
+  // The refused required cell, while it is still empty.
+  const need = (i) => bad === i && isBlankValue(line[LINE_KEYS[i]]);
   return (
+    <>
     <Table.Tr ref={(node) => registerRow(index, node)}>
-      <Table.Td data-cell={0} data-wide data-pin data-label={t("payroll_lines.employee", "Employee")}>
+      <Table.Td data-cell={0} data-wide data-pin data-invalid={need(0) || undefined} data-label={t("payroll_lines.employee", "Employee")}>
         <RelationSelect
           table="employees"
           labelKey="name"
@@ -966,8 +1070,13 @@ const LineRow = memo(function LineRow({ line, index, setLine, removeLine, onKeyD
           onKeyDown={(e) => onKeyDown(e, index, 0)}
           compact
         />
+        {need(0) && (
+          <Text size="xs" c="red" className="cell-hint">
+            {t('ui.cell_required', 'Fill this in first')}
+          </Text>
+        )}
       </Table.Td>
-      <Table.Td data-cell={1} data-label={t("payroll_lines.days", "Days")}>
+      <Table.Td data-cell={1} data-invalid={need(1) || undefined} data-label={t("payroll_lines.days", "Days")}>
         <NumberInput
           decimalScale={2}
           fixedDecimalScale
@@ -979,8 +1088,13 @@ const LineRow = memo(function LineRow({ line, index, setLine, removeLine, onKeyD
           ta="end"
           hideControls
         />
+        {need(1) && (
+          <Text size="xs" c="red" className="cell-hint">
+            {t('ui.cell_required', 'Fill this in first')}
+          </Text>
+        )}
       </Table.Td>
-      <Table.Td data-cell={2} data-label={t("payroll_lines.rate", "Rate")}>
+      <Table.Td data-cell={2} data-invalid={need(2) || undefined} data-label={t("payroll_lines.rate", "Rate")}>
         <NumberInput
           decimalScale={2}
           fixedDecimalScale
@@ -992,6 +1106,11 @@ const LineRow = memo(function LineRow({ line, index, setLine, removeLine, onKeyD
           ta="end"
           hideControls
         />
+        {need(2) && (
+          <Text size="xs" c="red" className="cell-hint">
+            {t('ui.cell_required', 'Fill this in first')}
+          </Text>
+        )}
       </Table.Td>
       <Table.Td data-cell={3} data-label={t("payroll_lines.bonus", "Bonus")}>
         <NumberInput
@@ -1046,8 +1165,41 @@ const LineRow = memo(function LineRow({ line, index, setLine, removeLine, onKeyD
         </ActionIcon>
       </Table.Td>
     </Table.Tr>
+    </>
   );
 });
+
+// Tab moves the focus; this keeps the focused cell in sight when the grid
+// scrolls sideways. The first cell of a line takes the grid back to its
+// start - a browser does not, when that cell is the pinned one - and a
+// cell that would sit under the pinned column is brought out from it.
+function keepCellInView(el) {
+  const td = el?.closest?.('td[data-cell]');
+  if (!td) return;
+  let box = td.closest('table')?.parentElement;
+  while (box && box !== document.body) {
+    const style = getComputedStyle(box);
+    if (/(auto|scroll)/.test(style.overflowX) && box.scrollWidth > box.clientWidth) break;
+    box = box.parentElement;
+  }
+  if (!box || box === document.body) return;
+  if (td.dataset.cell === '0' || td.hasAttribute('data-pin')) {
+    box.scrollLeft = 0;
+    return;
+  }
+  const rtl = getComputedStyle(box).direction === 'rtl';
+  const pin = td.parentElement?.querySelector('[data-pin]');
+  const pinW = pin && pin !== td ? pin.getBoundingClientRect().width : 0;
+  const b = box.getBoundingClientRect();
+  const c = td.getBoundingClientRect();
+  if (!rtl) {
+    if (c.left < b.left + pinW) box.scrollLeft -= b.left + pinW - c.left;
+    else if (c.right > b.right) box.scrollLeft += c.right - b.right;
+  } else {
+    if (c.right > b.right - pinW) box.scrollLeft += c.right - (b.right - pinW);
+    else if (c.left < b.left) box.scrollLeft -= b.left - c.left;
+  }
+}
 
 // A line counts as filled once any field has been touched. An untouched
 // trailing row is the grid inviting the next line, not data.
@@ -1103,14 +1255,36 @@ function applyAutoFill(line, relationKey, value, row) {
   return patch;
 }
 
-function RelationSelect({ table, labelKey, label, required, value, onChange, onKeyDown, compact, defaultFlag, fillDefault }) {
+function RelationSelect({ table, labelKey, label, required, value, onChange, onKeyDown, compact, defaultFlag, fillDefault, only = '', info }) {
   const t = useT();
   const { user } = useAuth();
+  // `only` narrows the picker to the rows a relation's only: selects -
+  // the delivery workers among the employees - through the target's own
+  // declared filters; the unnarrowed list keeps its cache key.
   const { data, isLoading } = useQuery({
-    queryKey: [table, 'options'],
-    queryFn: () => apiGet(`/${table}?per_page=${OPTION_LIMIT}`),
+    queryKey: only ? [table, 'options', only] : [table, 'options'],
+    queryFn: () => apiGet(`/${table}?per_page=${OPTION_LIMIT}${only}`),
   });
   const rows = data?.data ?? [];
+  // What the picked row says about itself under the picker: a customer's
+  // balance, the moment the customer is chosen.
+  const picked = info && value != null ? rows.find((r) => String(r.id) === String(value)) : null;
+  const infoLine = picked
+    ? info
+        .map((c) => `${t(c.labelKey, c.label)}: ${formatValue(picked[c.key], c.kind)}`)
+        .join(' · ')
+    : null;
+  const withInfo = (node) =>
+    infoLine ? (
+      <Stack gap={2} style={{ alignSelf: 'start' }}>
+        {node}
+        <Text size="xs" c="dimmed" className="pick-info">
+          {infoLine}
+        </Text>
+      </Stack>
+    ) : (
+      node
+    );
   // A new record starts from the table's default row - the usual cash
   // box, the walk-in customer - once, and only into an empty picker.
   const defaulted = useRef(false);
@@ -1166,8 +1340,8 @@ function RelationSelect({ table, labelKey, label, required, value, onChange, onK
   // invoice with two lookups. So in the grid it is `keyboardSkip`:
   // visible, clickable, and out of the tab order entirely. The keyboard
   // path is unchanged; the mouse gained a way out of a dead end.
-  if (!canManage(table, user?.permissions)) return picker;
-  return (
+  if (!canManage(table, user?.permissions)) return withInfo(picker);
+  return withInfo(
     <Group gap={4} align={compact ? 'center' : 'flex-end'} wrap="nowrap" style={{ alignSelf: 'start' }}>
       {picker}
       <ManageButton

@@ -13,10 +13,12 @@ import {
   Alert,
   Button,
   Card,
+  Checkbox,
   Collapse,
   Divider,
   Group,
   Loader,
+  Menu,
   Modal,
   NumberInput,
   Paper,
@@ -39,6 +41,7 @@ import { IconAlertTriangle, IconArrowBackUp, IconChevronDown, IconChevronUp, Ico
 import { apiDelete, apiGet, apiPost, apiPut } from '../../api/client.js';
 import { formatDecimal, formatValue } from '../../format.js';
 import { useT } from '../../i18n.jsx';
+import { autoPrint, chooseSheets, chosenSheets, defaultSheets, printSheets } from '../../autoprint.js';
 import { defaultsFor, useFieldDefaults } from '../../hooks/useFieldDefaults.js';
 import { ManageButton, canManage } from '../../managers.jsx';
 import { styleTokens } from '../../theme.js';
@@ -59,9 +62,30 @@ const EMPTY_HEADER = {
   note: '',
 };
 
+// document.fill: choosing delivery_worker_id loads lines from sales's own list.
+function fillQuery(header) {
+  const params = new URLSearchParams({ per_page: '200' });
+  if (header.delivery_worker_id === null || header.delivery_worker_id === undefined || header.delivery_worker_id === '') return null;
+  params.set("f[delivery_worker]", String(header.delivery_worker_id));
+  params.set("f[worker_pending][gte]", "0.01");
+  return `/sales?${params.toString()}`;
+}
+
 // How many editable cells a row has. The LAST one is the only cell that
 // starts a new line - see handleLineKeyDown.
 const LINE_FIELD_COUNT = 4;
+
+// "Print after": the sheets a reader chose to print, together, when a
+// Worker Settlement is done - first saved.
+const PRINT_AFTER = "create";
+const PRINT_SHEETS = [
+  { view: "receipt", titleKey: "worker_settlements.print.receipt", title: "Delivery Worker Settlement" },
+];
+// Each cell's line key, and whether the line cannot be saved without it:
+// Tab and Enter do not leave such a cell empty on a line being filled in.
+const LINE_KEYS = ["sale_id", "amount", "closes", "memo"];
+const LINE_REQUIRED = [true, false, false, false];
+const isBlankValue = (v) => v === null || v === undefined || v === '';
 
 
 // A key that is stable across re-orders, which the array index is not.
@@ -247,6 +271,37 @@ function WorkerSettlementsDocumentInner({ record, isNew, id, navigate, queryClie
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [formError, setFormError] = useState(null);
   const [lineError, setLineError] = useState(null);
+  // The required cell Tab was refused on: { index, field }.
+  const [cellError, setCellError] = useState(null);
+  // The sheets this reader prints when the Worker Settlement is done: their own
+  // choice on this device, else the business's (Settings > Printing).
+  const [printAfter, setPrintAfter] = useState(() => chosenSheets("worker_settlements"));
+  useEffect(() => {
+    if (printAfter !== null) return undefined;
+    let live = true;
+    defaultSheets("worker_settlements", PRINT_AFTER).then((v) => live && setPrintAfter(v));
+    return () => {
+      live = false;
+    };
+  }, [printAfter]);
+  const printAfterRef = useRef(printAfter);
+  printAfterRef.current = printAfter;
+  function togglePrintAfter(view) {
+    const had = printAfter ?? [];
+    const next = had.includes(view) ? had.filter((v) => v !== view) : [...had, view];
+    const ordered = PRINT_SHEETS.map((s) => s.view).filter((v) => next.includes(v));
+    chooseSheets("worker_settlements", ordered);
+    setPrintAfter(ordered);
+  }
+  async function runPrintAfter(recordId, event) {
+    if (event !== PRINT_AFTER) {
+      autoPrint("worker_settlements", recordId, event);
+      return;
+    }
+    const views = printAfterRef.current ?? (await defaultSheets("worker_settlements", PRINT_AFTER));
+    printSheets("worker_settlements", recordId, views);
+  }
+  const printAfterLabel = t('ui.print_after_save', 'Print after saving');
   const addButtonRef = useRef(null);
   // One ref per row, so a new line can be focused the moment it exists.
   // Keyed by row index rather than by id: a line being typed has no id
@@ -273,6 +328,7 @@ function WorkerSettlementsDocumentInner({ record, isNew, id, navigate, queryClie
 
 
   const setLine = useCallback((index, patch) => {
+    setCellError((c) => (c && c.index === index && LINE_KEYS[c.field] in patch ? null : c));
     setLines((current) => current.map((line, i) => (i === index ? deriveLine({ ...line, ...patch }, headerRef.current, queryClient) : line)));
   }, []);
 
@@ -362,6 +418,23 @@ function WorkerSettlementsDocumentInner({ record, isNew, id, navigate, queryClie
       const isTab = event.key === 'Tab' && !event.shiftKey;
       if (!isEnter && !isTab) return;
 
+      // A required cell on a line that is being filled in is not left
+      // empty: the cursor stays, the cell turns red and says so. A blank
+      // line (the next one the grid offers) is not being filled in.
+      // Every required cell up to this one counts, so one skipped on a
+      // blank line is caught as soon as the line has anything in it.
+      const current = linesRef.current[index];
+      if (current && isFilledLine(current)) {
+        for (let i = 0; i <= field; i++) {
+          if (LINE_REQUIRED[i] && isBlankValue(current[LINE_KEYS[i]])) {
+            event.preventDefault();
+            setCellError({ index, field: i });
+            if (i !== field) focusCell(index, i);
+            return;
+          }
+        }
+      }
+
       if (field < LINE_FIELD_COUNT - 1) {
         // Tab already moves to the next cell on its own, and letting it
         // keeps the browser's focus order authoritative.
@@ -383,6 +456,56 @@ function WorkerSettlementsDocumentInner({ record, isNew, id, navigate, queryClie
     },
     [addLine, focusCell, removeLine]
   );
+
+  // document.fill: the lines sales holds for what was chosen, loaded
+  // into the grid - by itself when the grid is still empty, and again
+  // from the button. A row already on the document is not loaded twice.
+  const [filling, setFilling] = useState(false);
+  const fillLines = useCallback(
+    async (quiet = false) => {
+      const url = fillQuery(headerRef.current);
+      if (!url) return;
+      setFilling(true);
+      try {
+        const found = await apiGet(url);
+        const rows = found?.data ?? [];
+        let count = 0;
+        setLines((current) => {
+          const kept = current.filter(isFilledLine);
+          const have = new Set(kept.map((l) => String(l.sale_id)));
+          const fresh = rows.filter((r) => !have.has(String(r.id)));
+          count = fresh.length;
+          const added = fresh.map((r) =>
+            deriveLine({
+              ...emptyLine(),
+              amount: r.worker_pending ?? null,
+              sale_id: r.id ?? null,
+            }, headerRef.current, queryClient)
+          );
+          const next = [...kept, ...added];
+          return next.length > 0 ? next : [emptyLine()];
+        });
+        if (!quiet || count > 0) {
+          notifications.show({
+            color: count > 0 ? 'teal' : 'gray',
+            message: count > 0 ? t('ui.fill_loaded', '{count} lines loaded', { count }) : t('ui.fill_none', 'Nothing more to load'),
+          });
+        }
+      } catch (err) {
+        setLineError(err.message);
+      } finally {
+        setFilling(false);
+      }
+    },
+    [t, queryClient]
+  );
+  const fillOn = header.delivery_worker_id;
+  useEffect(() => {
+    if (!isNew || fillOn === null || fillOn === undefined || fillOn === '') return;
+    if (linesRef.current.some(isFilledLine)) return;
+    fillLines(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [fillOn]);
 
   // A live total for feedback while typing. The server recomputes it in
   // SQL and that number is the authority - this one just means the
@@ -451,6 +574,7 @@ function WorkerSettlementsDocumentInner({ record, isNew, id, navigate, queryClie
         ? await apiPost('/worker_settlements', payload)
         : await apiPut(`/worker_settlements/${id}`, payload);
       queryClient.invalidateQueries({ queryKey: ["worker_settlements"] });
+      if (isNew) runPrintAfter(saved?.id, 'create');
       notifications.show({
         color: 'teal',
         message: isNew
@@ -528,7 +652,7 @@ function WorkerSettlementsDocumentInner({ record, isNew, id, navigate, queryClie
         w="fit-content"
         leftSection={<IconArrowBackUp size={15} />}
       >
-        Worker Settlements
+        {t("worker_settlements", "Worker Settlements")}
       </Button>
 
       <PageHeader
@@ -574,6 +698,7 @@ function WorkerSettlementsDocumentInner({ record, isNew, id, navigate, queryClie
             required={ false }
             value={header.delivery_worker_id}
             onChange={(v) => setHeader((h) => ({ ...h, delivery_worker_id: v }))}
+            only="&f[is_delivery_worker]=true"
           />
           <DateField
             label={t("worker_settlements.settlement_date", "Settlement Date")}
@@ -640,6 +765,15 @@ function WorkerSettlementsDocumentInner({ record, isNew, id, navigate, queryClie
       <Card {...styleTokens.surface}>
         <Group justify="space-between" mb="sm">
           <Title order={5}>{t('ui.lines', 'Lines')}</Title>
+          <Button
+            size="compact-sm"
+            variant="light"
+            loading={filling}
+            disabled={!fillQuery(header)}
+            onClick={() => fillLines(false)}
+          >
+            {t("worker_settlements.fill", "Load this worker's factors")}
+          </Button>
           <Text size="sm" c="dimmed">
             {lines.filter(isFilledLine).length === 1
               ? t('ui.line_count_one', '1 line')
@@ -667,10 +801,10 @@ function WorkerSettlementsDocumentInner({ record, isNew, id, navigate, queryClie
             less than its minimum: below the sum the grid scrolls sideways
             instead of squeezing the name away, with the item pinned. */}
         <Table.ScrollContainer minWidth={phone ? 0 : 738} maxHeight={phone ? undefined : 'min(58vh, 620px)'} type="native">
-          <Table {...styleTokens.table} layout={phone ? undefined : 'fixed'} stickyHeader className="line-grid stack-table">
+          <Table {...styleTokens.table} layout={phone ? undefined : 'fixed'} stickyHeader className="line-grid stack-table" onFocus={(e) => keepCellInView(e.target)}>
             <Table.Thead>
               <Table.Tr>
-                <Table.Th data-pin title={t("worker_settlement_lines.sale", "Sale")}>{t("worker_settlement_lines.sale.short", t("worker_settlement_lines.sale", "Sale"))}</Table.Th>
+                <Table.Th data-pin title={t("worker_settlement_lines.sale", "Sale")}>{t("worker_settlement_lines.sale.short", t("worker_settlement_lines.sale", "Sale"))}<span className="req-mark" aria-hidden="true">*</span></Table.Th>
                 <Table.Th w={100} ta="end" title={t("worker_settlement_lines.amount", "Amount")}>{t("worker_settlement_lines.amount.short", t("worker_settlement_lines.amount", "Amount"))}</Table.Th>
                 <Table.Th w={72} title={t("worker_settlement_lines.closes", "Closes")}>{t("worker_settlement_lines.closes.short", t("worker_settlement_lines.closes", "Closes"))}</Table.Th>
                 <Table.Th w={130} title={t("worker_settlement_lines.memo", "Memo")}>{t("worker_settlement_lines.memo.short", t("worker_settlement_lines.memo", "Memo"))}</Table.Th>
@@ -688,6 +822,7 @@ function WorkerSettlementsDocumentInner({ record, isNew, id, navigate, queryClie
                   removeLine={removeLine}
                   onKeyDown={handleLineKeyDown}
                   registerRow={registerRow}
+                  bad={cellError && cellError.index === index ? cellError.field : -1}
                 />
               ))}
             </Table.Tbody>
@@ -789,6 +924,33 @@ function WorkerSettlementsDocumentInner({ record, isNew, id, navigate, queryClie
                 {t('ui.print', 'Print')}
               </Button>
             )}
+            {/* Printing by itself when the Worker Settlement is done, and which
+                sheets: ticked here, remembered on this device. */}
+            <Menu position="top-start" closeOnItemClick={false} withinPortal>
+              <Menu.Target>
+                <Button
+                  size={phone ? 'sm' : undefined}
+                  variant={printAfter?.length ? 'light' : 'subtle'}
+                  color={printAfter?.length ? undefined : 'gray'}
+                  leftSection={<IconPrinter size={16} />}
+                  aria-label={printAfterLabel}
+                >
+                  {printAfter?.length ? (phone ? '✓' : `${printAfterLabel} ✓`) : phone ? '—' : t('ui.print_after_off', 'No automatic print')}
+                </Button>
+              </Menu.Target>
+              <Menu.Dropdown>
+                <Menu.Label>{printAfterLabel}</Menu.Label>
+                {PRINT_SHEETS.map((s) => (
+                  <Menu.Item
+                    key={s.view}
+                    onClick={() => togglePrintAfter(s.view)}
+                    leftSection={<Checkbox size="xs" readOnly tabIndex={-1} checked={(printAfter ?? []).includes(s.view)} />}
+                  >
+                    {t(s.titleKey, s.title)}
+                  </Menu.Item>
+                ))}
+              </Menu.Dropdown>
+            </Menu>
           </Group>
 
           {!isNew && canDelete && (
@@ -836,11 +998,14 @@ function WorkerSettlementsDocumentInner({ record, isNew, id, navigate, queryClie
 // smooth, not fast" this grid is meant to be. It holds only because
 // every callback it takes is a stable useCallback and every line carries
 // a stable _key.
-const LineRow = memo(function LineRow({ line, index, setLine, removeLine, onKeyDown, registerRow }) {
+const LineRow = memo(function LineRow({ line, index, setLine, removeLine, onKeyDown, registerRow, bad }) {
   const t = useT();
+  // The refused required cell, while it is still empty.
+  const need = (i) => bad === i && isBlankValue(line[LINE_KEYS[i]]);
   return (
+    <>
     <Table.Tr ref={(node) => registerRow(index, node)}>
-      <Table.Td data-cell={0} data-wide data-pin data-label={t("worker_settlement_lines.sale", "Sale")}>
+      <Table.Td data-cell={0} data-wide data-pin data-invalid={need(0) || undefined} data-label={t("worker_settlement_lines.sale", "Sale")}>
         <RelationSelect
           table="sales"
           labelKey="sale_no"
@@ -849,6 +1014,11 @@ const LineRow = memo(function LineRow({ line, index, setLine, removeLine, onKeyD
           onKeyDown={(e) => onKeyDown(e, index, 0)}
           compact
         />
+        {need(0) && (
+          <Text size="xs" c="red" className="cell-hint">
+            {t('ui.cell_required', 'Fill this in first')}
+          </Text>
+        )}
       </Table.Td>
       <Table.Td data-cell={1} data-label={t("worker_settlement_lines.amount", "Amount")}>
         <NumberInput
@@ -892,8 +1062,41 @@ const LineRow = memo(function LineRow({ line, index, setLine, removeLine, onKeyD
         </ActionIcon>
       </Table.Td>
     </Table.Tr>
+    </>
   );
 });
+
+// Tab moves the focus; this keeps the focused cell in sight when the grid
+// scrolls sideways. The first cell of a line takes the grid back to its
+// start - a browser does not, when that cell is the pinned one - and a
+// cell that would sit under the pinned column is brought out from it.
+function keepCellInView(el) {
+  const td = el?.closest?.('td[data-cell]');
+  if (!td) return;
+  let box = td.closest('table')?.parentElement;
+  while (box && box !== document.body) {
+    const style = getComputedStyle(box);
+    if (/(auto|scroll)/.test(style.overflowX) && box.scrollWidth > box.clientWidth) break;
+    box = box.parentElement;
+  }
+  if (!box || box === document.body) return;
+  if (td.dataset.cell === '0' || td.hasAttribute('data-pin')) {
+    box.scrollLeft = 0;
+    return;
+  }
+  const rtl = getComputedStyle(box).direction === 'rtl';
+  const pin = td.parentElement?.querySelector('[data-pin]');
+  const pinW = pin && pin !== td ? pin.getBoundingClientRect().width : 0;
+  const b = box.getBoundingClientRect();
+  const c = td.getBoundingClientRect();
+  if (!rtl) {
+    if (c.left < b.left + pinW) box.scrollLeft -= b.left + pinW - c.left;
+    else if (c.right > b.right) box.scrollLeft += c.right - b.right;
+  } else {
+    if (c.right > b.right - pinW) box.scrollLeft += c.right - (b.right - pinW);
+    else if (c.left < b.left) box.scrollLeft -= b.left - c.left;
+  }
+}
 
 // A line counts as filled once any field has been touched. An untouched
 // trailing row is the grid inviting the next line, not data.
@@ -937,14 +1140,36 @@ function applyAutoFill(line, relationKey, value, row) {
   return factors ? { [relationKey]: value, _factor: factors } : { [relationKey]: value };
 }
 
-function RelationSelect({ table, labelKey, label, required, value, onChange, onKeyDown, compact, defaultFlag, fillDefault }) {
+function RelationSelect({ table, labelKey, label, required, value, onChange, onKeyDown, compact, defaultFlag, fillDefault, only = '', info }) {
   const t = useT();
   const { user } = useAuth();
+  // `only` narrows the picker to the rows a relation's only: selects -
+  // the delivery workers among the employees - through the target's own
+  // declared filters; the unnarrowed list keeps its cache key.
   const { data, isLoading } = useQuery({
-    queryKey: [table, 'options'],
-    queryFn: () => apiGet(`/${table}?per_page=${OPTION_LIMIT}`),
+    queryKey: only ? [table, 'options', only] : [table, 'options'],
+    queryFn: () => apiGet(`/${table}?per_page=${OPTION_LIMIT}${only}`),
   });
   const rows = data?.data ?? [];
+  // What the picked row says about itself under the picker: a customer's
+  // balance, the moment the customer is chosen.
+  const picked = info && value != null ? rows.find((r) => String(r.id) === String(value)) : null;
+  const infoLine = picked
+    ? info
+        .map((c) => `${t(c.labelKey, c.label)}: ${formatValue(picked[c.key], c.kind)}`)
+        .join(' · ')
+    : null;
+  const withInfo = (node) =>
+    infoLine ? (
+      <Stack gap={2} style={{ alignSelf: 'start' }}>
+        {node}
+        <Text size="xs" c="dimmed" className="pick-info">
+          {infoLine}
+        </Text>
+      </Stack>
+    ) : (
+      node
+    );
   // A new record starts from the table's default row - the usual cash
   // box, the walk-in customer - once, and only into an empty picker.
   const defaulted = useRef(false);
@@ -1000,8 +1225,8 @@ function RelationSelect({ table, labelKey, label, required, value, onChange, onK
   // invoice with two lookups. So in the grid it is `keyboardSkip`:
   // visible, clickable, and out of the tab order entirely. The keyboard
   // path is unchanged; the mouse gained a way out of a dead end.
-  if (!canManage(table, user?.permissions)) return picker;
-  return (
+  if (!canManage(table, user?.permissions)) return withInfo(picker);
+  return withInfo(
     <Group gap={4} align={compact ? 'center' : 'flex-end'} wrap="nowrap" style={{ alignSelf: 'start' }}>
       {picker}
       <ManageButton

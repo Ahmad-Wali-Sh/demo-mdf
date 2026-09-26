@@ -192,6 +192,7 @@ import WorkerSettlementsList from './pages/worker_settlements/List.jsx';
 import WorkerSettlementsDocument from './pages/worker_settlements/Document.jsx';
 import WorkerSettlementsListPrint from './pages/worker_settlements/ListPrint.jsx';
 import WorkerSettlementsPrintReceipt from './pages/worker_settlements/PrintReceipt.jsx';
+import PrintSet from './components/PrintSet.jsx';
 
 // The nav, compiled from the schema.
 //
@@ -1371,6 +1372,14 @@ export default function App() {
         element={
           <ProtectedRoute>
             <SalesPrintInvoice />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/sales/:id/print-set"
+        element={
+          <ProtectedRoute>
+            <PrintSet sheets={{ delivery_note: SalesPrintDeliveryNote, invoice: SalesPrintInvoice, }} />
           </ProtectedRoute>
         }
       />

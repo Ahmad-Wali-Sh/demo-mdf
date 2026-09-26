@@ -187,7 +187,8 @@ function CashAccountsFormInner({ initial, record, isNew, id, navigate, queryClie
   // empties itself for the next record instead of going back to the list.
   const andNew = useRef(false);
 
-  async function handleSubmit(values) {
+  async function handleSubmit(submitted) {
+    const values = submitted;
     const startNext = andNew.current;
     andNew.current = false;
     setSaving(true);
@@ -312,14 +313,14 @@ function CashAccountsFormInner({ initial, record, isNew, id, navigate, queryClie
             <Select
               label={t("cash_accounts.kind", "Kind")}
               required={ true }
-              data={["cash", "bank", "sarafi"]}
+              data={[{ value: "cash", label: t("cash_accounts.kind.cash", "cash") }, { value: "bank", label: t("cash_accounts.kind.bank", "bank") }, { value: "sarafi", label: t("cash_accounts.kind.sarafi", "sarafi") }]}
               allowDeselect={ false }
               {...form.getInputProps("kind")}
             />
             <Select
               label={t("cash_accounts.currency", "Currency")}
               required={ true }
-              data={["AFN", "USD"]}
+              data={[{ value: "AFN", label: t("cash_accounts.currency.AFN", "AFN") }, { value: "USD", label: t("cash_accounts.currency.USD", "USD") }]}
               allowDeselect={ false }
               {...form.getInputProps("currency")}
             />
@@ -476,14 +477,36 @@ function CashAccountsFormInner({ initial, record, isNew, id, navigate, queryClie
 
 const OPTION_LIMIT = 200;
 
-function RelationSelect({ table, labelKey, label, required, value, error, onChange, defaultFlag, fillDefault }) {
+function RelationSelect({ table, labelKey, label, required, value, error, onChange, defaultFlag, fillDefault, only = '', info }) {
   const t = useT();
   const { user } = useAuth();
+  // `only` narrows the picker to the rows a relation's only: selects -
+  // the delivery workers among the employees - through the target's own
+  // declared filters; the unnarrowed list keeps its cache key.
   const { data, isLoading } = useQuery({
-    queryKey: [table, 'options'],
-    queryFn: () => apiGet(`/${table}?per_page=${OPTION_LIMIT}`),
+    queryKey: only ? [table, 'options', only] : [table, 'options'],
+    queryFn: () => apiGet(`/${table}?per_page=${OPTION_LIMIT}${only}`),
   });
   const rows = data?.data ?? [];
+  // What the picked row says about itself under the picker: a customer's
+  // balance, the moment the customer is chosen.
+  const picked = info && value != null ? rows.find((r) => String(r.id) === String(value)) : null;
+  const infoLine = picked
+    ? info
+        .map((c) => `${t(c.labelKey, c.label)}: ${formatValue(picked[c.key], c.kind)}`)
+        .join(' · ')
+    : null;
+  const withInfo = (node) =>
+    infoLine ? (
+      <Stack gap={2} style={{ alignSelf: 'start' }}>
+        {node}
+        <Text size="xs" c="dimmed" className="pick-info">
+          {infoLine}
+        </Text>
+      </Stack>
+    ) : (
+      node
+    );
   // A new record starts from the table's default row - the usual cash
   // box, the walk-in customer - once, and only into an empty picker.
   const defaulted = useRef(false);
@@ -506,7 +529,7 @@ function RelationSelect({ table, labelKey, label, required, value, error, onChan
   // exist yet is the commonest reason a form gets abandoned.
   const manageable = canManage(table, user?.permissions);
 
-  return (
+  return withInfo(
     <Group gap={4} align="flex-end" wrap="nowrap" style={{ alignSelf: 'start' }}>
       <LookupSelect
         label={label}
@@ -681,7 +704,7 @@ function EntriesSection({ parentId }) {
           <Select
             label={t("cash_book.doc_type", "Doc Type")}
             required={ true }
-            data={["customer_payment", "sale_payment", "worker_settlement", "supplier_payment", "factor_payment", "expense", "salary", "advance", "transfer_in", "transfer_out", "reversal"]}
+            data={[{ value: "customer_payment", label: t("cash_book.doc_type.customer_payment", "customer_payment") }, { value: "sale_payment", label: t("cash_book.doc_type.sale_payment", "sale_payment") }, { value: "worker_settlement", label: t("cash_book.doc_type.worker_settlement", "worker_settlement") }, { value: "supplier_payment", label: t("cash_book.doc_type.supplier_payment", "supplier_payment") }, { value: "factor_payment", label: t("cash_book.doc_type.factor_payment", "factor_payment") }, { value: "expense", label: t("cash_book.doc_type.expense", "expense") }, { value: "salary", label: t("cash_book.doc_type.salary", "salary") }, { value: "advance", label: t("cash_book.doc_type.advance", "advance") }, { value: "transfer_in", label: t("cash_book.doc_type.transfer_in", "transfer_in") }, { value: "transfer_out", label: t("cash_book.doc_type.transfer_out", "transfer_out") }, { value: "reversal", label: t("cash_book.doc_type.reversal", "reversal") }]}
             {...addForm.getInputProps("doc_type")}
           />
           <TextInput label={t("cash_book.doc_no", "Doc No")} required={ false } {...addForm.getInputProps("doc_no")} />

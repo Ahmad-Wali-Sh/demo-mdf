@@ -5,6 +5,7 @@
 // fill in what a new record usually says, save. Empty means no default.
 import { useEffect, useMemo, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { Link } from 'react-router-dom';
 import { Button, Card, Group, Loader, NumberInput, Select, Stack, Table, Text, TextInput } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import { apiGet, apiPut } from '../../api/client.js';
@@ -416,6 +417,7 @@ const TABLES = [
       { key: "exchange_rate", labelKey: "sales.exchange_rate", label: "Exchange Rate", kind: "decimal" },
       { key: "discount_percent", labelKey: "sales.discount_percent", label: "Discount Percent", kind: "decimal" },
       { key: "discount_amount", labelKey: "sales.discount_amount", label: "Discount Amount", kind: "decimal" },
+      { key: "payment", labelKey: "sales.payment", label: "Payment", kind: "enum", values: ["full", "part", "credit"] },
       { key: "paid_now", labelKey: "sales.paid_now", label: "Paid Now", kind: "decimal" },
       { key: "goods_taken", labelKey: "sales.goods_taken", label: "Goods Taken", kind: "boolean" },
       { key: "posted_total", labelKey: "sales.posted_total", label: "Posted Total", kind: "decimal" },
@@ -590,6 +592,154 @@ const TABLES = [
   },
 ];
 
+// Every list a default view may be saved for.
+const LISTS = [
+  { name: "account_transfers", labelKey: "account_transfers", label: "Account Transfers" },
+  { name: "brands", labelKey: "brands", label: "Brands" },
+  { name: "cash_accounts", labelKey: "cash_accounts", label: "Cash Accounts" },
+  { name: "cash_book", labelKey: "cash_book", label: "Cash Book" },
+  { name: "cities", labelKey: "cities", label: "Cities" },
+  { name: "customer_ledger", labelKey: "customer_ledger", label: "Customer Ledger" },
+  { name: "customer_payments", labelKey: "customer_payments", label: "Customer Payments" },
+  { name: "customers", labelKey: "customers", label: "Customers" },
+  { name: "employees", labelKey: "employees", label: "Employees" },
+  { name: "expense_heads", labelKey: "expense_heads", label: "Expense Heads" },
+  { name: "expense_lines", labelKey: "expense_lines", label: "Expense Lines" },
+  { name: "expenses", labelKey: "expenses", label: "Expenses" },
+  { name: "factor_payments", labelKey: "factor_payments", label: "Factor Payments" },
+  { name: "payroll_lines", labelKey: "payroll_lines", label: "Payroll Lines" },
+  { name: "payrolls", labelKey: "payrolls", label: "Payrolls" },
+  { name: "product_categories", labelKey: "product_categories", label: "Product Categories" },
+  { name: "products", labelKey: "products", label: "Products" },
+  { name: "purchase_lines", labelKey: "purchase_lines", label: "Purchase Lines" },
+  { name: "purchase_return_lines", labelKey: "purchase_return_lines", label: "Purchase Return Lines" },
+  { name: "purchase_returns", labelKey: "purchase_returns", label: "Purchase Returns" },
+  { name: "purchases", labelKey: "purchases", label: "Purchases" },
+  { name: "salary_advances", labelKey: "salary_advances", label: "Salary Advances" },
+  { name: "salary_payments", labelKey: "salary_payments", label: "Salary Payments" },
+  { name: "sale_deliveries", labelKey: "sale_deliveries", label: "Sale Deliveries" },
+  { name: "sale_delivery_lines", labelKey: "sale_delivery_lines", label: "Sale Delivery Lines" },
+  { name: "sale_lines", labelKey: "sale_lines", label: "Sale Lines" },
+  { name: "sale_return_lines", labelKey: "sale_return_lines", label: "Sale Return Lines" },
+  { name: "sale_returns", labelKey: "sale_returns", label: "Sale Returns" },
+  { name: "sales", labelKey: "sales", label: "Sales" },
+  { name: "stock_entries", labelKey: "stock_entries", label: "Stock Entries" },
+  { name: "stock_entry_lines", labelKey: "stock_entry_lines", label: "Stock Entry Lines" },
+  { name: "stock_items", labelKey: "stock_items", label: "Stock Items" },
+  { name: "stock_moves", labelKey: "stock_moves", label: "Stock Moves" },
+  { name: "stock_transfer_lines", labelKey: "stock_transfer_lines", label: "Stock Transfer Lines" },
+  { name: "stock_transfers", labelKey: "stock_transfers", label: "Stock Transfers" },
+  { name: "supplier_ledger", labelKey: "supplier_ledger", label: "Supplier Ledger" },
+  { name: "supplier_payments", labelKey: "supplier_payments", label: "Supplier Payments" },
+  { name: "suppliers", labelKey: "suppliers", label: "Suppliers" },
+  { name: "units", labelKey: "units", label: "Units" },
+  { name: "warehouses", labelKey: "warehouses", label: "Warehouses" },
+  { name: "worker_settlement_lines", labelKey: "worker_settlement_lines", label: "Worker Settlement Lines" },
+  { name: "worker_settlements", labelKey: "worker_settlements", label: "Worker Settlements" },
+];
+
+// What a saved list default does, in words: its filters, its period, its
+// sort. Field names read as the list's own column names.
+function describeParams(params, t, table) {
+  const q = new URLSearchParams(params);
+  const parts = [];
+  const name = (field) => t(`${table}.${field}`, field.replace(/_/g, ' '));
+  const seen = new Set();
+  for (const [key, value] of q.entries()) {
+    let m = /^d\[([^\]]+)\]$/.exec(key);
+    if (m) {
+      seen.add(m[1]);
+      parts.push(`${name(m[1])}: ${t(`ui.period.${value}`, value.replace(/_/g, ' '))}`);
+      continue;
+    }
+    m = /^f\[([^\]]+)\]/.exec(key);
+    if (m && !seen.has(m[1])) {
+      if (q.get(`d[${m[1]}]`)) continue;
+      seen.add(m[1]);
+      parts.push(name(m[1]));
+    }
+  }
+  if (q.get('sort')) parts.push(`${t('ui.sorted_by', 'Sorted by')} ${name(q.get('sort'))} ${q.get('dir') === 'desc' ? '↓' : '↑'}`);
+  return parts.join(' · ') || '—';
+}
+
+function ListDefaults() {
+  const t = useT();
+  const queryClient = useQueryClient();
+  const { data } = useQuery({
+    queryKey: ['list-defaults'],
+    queryFn: () => apiGet('/field-defaults/lists'),
+  });
+  const [adding, setAdding] = useState(null);
+  const set = LISTS.filter((l) => data?.[l.name]?.business);
+
+  async function clear(name) {
+    try {
+      await apiPut(`/field-defaults/lists/${name}`, { scope: 'business', params: null });
+      queryClient.invalidateQueries({ queryKey: ['list-defaults'] });
+    } catch (err) {
+      notifications.show({ color: 'red', message: err.message });
+    }
+  }
+
+  return (
+    <Stack>
+      <SectionHeading
+        title={t('ui.list_defaults', 'Lists')}
+        subtitle={t(
+          'ui.list_defaults_hint',
+          'What each list shows when it opens: its filters (a date can be a period such as Today) and its sort. Open the list, set them, then choose Default view › Save as default for everyone. Anybody can also save their own.'
+        )}
+      />
+      <Card withBorder>
+        {set.length === 0 ? (
+          <Text size="sm" c="dimmed">
+            {t('ui.list_defaults_none', 'No list has a default yet: every list opens on everything.')}
+          </Text>
+        ) : (
+          <Table>
+            <Table.Tbody>
+              {set.map((l) => (
+                <Table.Tr key={l.name}>
+                  <Table.Td w="30%">
+                    <Text size="sm" fw={500}>{t(l.labelKey, l.label)}</Text>
+                  </Table.Td>
+                  <Table.Td>
+                    <Text size="sm">{describeParams(data[l.name].business, t, l.name)}</Text>
+                  </Table.Td>
+                  <Table.Td w={1}>
+                    <Group gap="xs" wrap="nowrap">
+                      <Button size="compact-xs" variant="light" component={Link} to={`/${l.name}?${data[l.name].business}`}>
+                        {t('ui.open', 'Open')}
+                      </Button>
+                      <Button size="compact-xs" variant="subtle" color="red" onClick={() => clear(l.name)}>
+                        {t('ui.clear', 'Clear')}
+                      </Button>
+                    </Group>
+                  </Table.Td>
+                </Table.Tr>
+              ))}
+            </Table.Tbody>
+          </Table>
+        )}
+      </Card>
+      <Group align="flex-end">
+        <Select
+          label={t('ui.list_defaults_set', 'Set a default for')}
+          data={LISTS.map((l) => ({ value: l.name, label: t(l.labelKey, l.label) }))}
+          value={adding}
+          onChange={setAdding}
+          searchable
+          w={280}
+        />
+        <Button variant="light" component={Link} to={adding ? `/${adding}` : '#'} disabled={!adding}>
+          {t('ui.open_list', 'Open the list')}
+        </Button>
+      </Group>
+    </Stack>
+  );
+}
+
 function RelationDefault({ field, value, onChange }) {
   const t = useT();
   const { data } = useQuery({
@@ -733,6 +883,7 @@ export default function FieldDefaults() {
           {t('ui.save', 'Save')}
         </Button>
       </Group>
+      <ListDefaults />
     </Stack>
   );
 }

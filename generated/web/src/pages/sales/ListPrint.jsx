@@ -14,9 +14,23 @@ import { apiGet } from '../../api/client.js';
 import { useT } from '../../i18n.jsx';
 import { formatValue } from '../../format.js';
 import PrintFrame from '../../components/PrintFrame.jsx';
+import ListSummary from '../../components/ListSummary.jsx';
 import { readFilters, describeFilter } from '../../api/listParams.js';
 
 const PRINT_LIMIT = 2000;
+
+// ui.summary: what the rows the filters select add up to.
+const SUMMARY = {
+  totals: [
+    { key: "net_total_base", labelKey: "sales.net_total_base", label: "Net Total Base", kind: "decimal" },
+    { key: "balance_due", labelKey: "sales.balance_due", label: "Balance Due", kind: "decimal" },
+    { key: "worker_pending", labelKey: "sales.worker_pending", label: "Worker Pending", kind: "decimal" },
+  ],
+  by: [
+  ],
+  balance: false,
+  opening: false,
+};
 
 const COLUMNS = [
   { key: "sale_no", labelKey: "sales.sale_no", label: "Sale No", kind: "sequence", numeric: false },
@@ -24,6 +38,7 @@ const COLUMNS = [
   { key: "customer_label", labelKey: "sales.customer", label: "Customer", kind: "string", numeric: false },
   { key: "customer_name", labelKey: "sales.customer_name", label: "Customer Name", kind: "string", numeric: false },
   { key: "net_total_base", labelKey: "sales.net_total_base", label: "Net Total Base", kind: "decimal", numeric: true },
+  { key: "payment", labelKey: "sales.payment", label: "Payment", kind: "enum", numeric: false },
   { key: "balance_due", labelKey: "sales.balance_due", label: "Balance Due", kind: "decimal", numeric: true },
   { key: "delivery_worker_label", labelKey: "sales.delivery_worker", label: "Delivery Worker", kind: "string", numeric: false },
   { key: "worker_pending", labelKey: "sales.worker_pending", label: "Worker Pending", kind: "decimal", numeric: true },
@@ -35,6 +50,7 @@ const FILTERS = [
   { field: "status", labelKey: "sales.status", label: "Status", type: "select" },
   { field: "sale_date", labelKey: "sales.sale_date", label: "Sale Date", type: "date_range" },
   { field: "goods_taken", labelKey: "sales.goods_taken", label: "Goods Taken", type: "boolean" },
+  { field: "payment", labelKey: "sales.payment", label: "Payment", type: "select" },
   { field: "delivery_worker", labelKey: "sales.delivery_worker", label: "Delivery Worker", type: "select" },
   { field: "worker_pending", labelKey: "sales.worker_pending", label: "Worker Pending", type: "range" },
   { field: "warehouse", labelKey: "sales.warehouse", label: "Warehouse", type: "select" },
@@ -71,6 +87,14 @@ export default function SalesListPrint() {
   const rows = data?.data ?? [];
   const total = data?.total ?? 0;
 
+  // The sheet ends with what it adds up to, over the same filters.
+  const summaryParams = new URLSearchParams(searchParams);
+  for (const k of ['page', 'per_page', 'sort', 'dir', 'columns']) summaryParams.delete(k);
+  const { data: summary, isLoading: summaryLoading } = useQuery({
+    queryKey: ["sales", 'summary', summaryParams.toString()],
+    queryFn: () => apiGet(`/sales/summary?${summaryParams.toString()}`),
+  });
+
   // What was filtered, in words. A printed subset that does not say what
   // it excluded is worse than useless - someone will read it as the whole
   // table.
@@ -89,7 +113,7 @@ export default function SalesListPrint() {
     <PrintFrame
       title={t("sales", "Sales")}
       subtitle={subtitle}
-      ready={!isLoading}
+      ready={!isLoading && !summaryLoading}
       meta={
         <Text size="xs" c="dimmed" mb="sm">
           {total.toLocaleString()} {total === 1 ? 'record' : 'records'}
@@ -119,6 +143,7 @@ export default function SalesListPrint() {
           ))}
         </Table.Tbody>
       </Table>
+      <ListSummary spec={SUMMARY} data={summary} print />
     </PrintFrame>
   );
 }

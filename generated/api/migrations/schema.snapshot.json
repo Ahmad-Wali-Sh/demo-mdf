@@ -774,6 +774,7 @@
         "goods_taken INTEGER DEFAULT 1",
         "note TEXT",
         "paid_now REAL CHECK(paid_now \u003e= 0) DEFAULT 0",
+        "payment TEXT CHECK(payment IN ('full', 'part', 'credit')) NOT NULL DEFAULT 'full'",
         "posted_cost REAL DEFAULT 0",
         "posted_paid REAL DEFAULT 0",
         "posted_total REAL DEFAULT 0",
