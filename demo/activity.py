@@ -334,9 +334,17 @@ def sell(offset, kind):
         doc |= {"goods_taken": False, "paid_now": round(total * 0.5, -2), "note": "Customer collects tomorrow"}
     if total > 60000 and rng.random() < 0.5:
         doc["discount_amount"] = round(total * 0.02, -2)
+    def payment(doc):
+        # Paid in full, part paid or on credit - what the factor's form asks.
+        net = sum(l["quantity"] * l["price"] for l in doc["sale_lines"]) - doc.get("discount_amount", 0)
+        if kind == "walkin":
+            doc["paid_now"] = net
+        paid = doc.get("paid_now", 0)
+        doc["payment"] = "credit" if paid == 0 else "full" if paid >= net else "part"
     # The local count does not follow the sheets a half or third cuts, so the
     # server can still say "not enough": drop the last line and try again.
     while True:
+        payment(doc)
         try:
             s = create("/sales", doc)
             break
@@ -581,7 +589,7 @@ move("/stock_entries", se["id"], "posted")
 as_("manager")
 cards = load_cards()
 create("/sales", {"customer_id": customers[4]["id"], "sale_date": day(0), "warehouse_id": MAIN_WH, "currency": "AFN",
-                  "exchange_rate": 1, "cash_account_id": MAIN, "note": "Waiting for the customer to confirm colours",
+                  "exchange_rate": 1, "cash_account_id": MAIN, "payment": "credit", "note": "Waiting for the customer to confirm colours",
                   "sale_lines": [{"stock_item_id": card("MDF 18mm Walnut")["id"], "quantity": 6, "price": 2850},
                                  {"stock_item_id": card("Edge Band 22mm Walnut")["id"], "quantity": 100, "price": 18}]})
 

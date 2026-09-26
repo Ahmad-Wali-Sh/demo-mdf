@@ -870,6 +870,12 @@ i18n:
     "sales.goods_taken": { en: "Goods taken now", fa: "اجناس همین حالا برده شد", ps: "توکي همدا اوس یوړل شول" }
     "sales.paid_base": { en: "Paid (AFN)", fa: "پرداخت شده (افغانی)", ps: "ورکړل شوي (افغانۍ)" }
     "sales.paid_now": { en: "Paid now", fa: "پرداخت فعلی", ps: "اوسنۍ ورکړه" }
+    "sales.payment": { en: "Payment", fa: "نوع پرداخت", ps: "د ورکړې ډول" }
+    "sales.payment.full": { en: "Paid in full", fa: "نقد کامل", ps: "بشپړ نغد" }
+    "sales.payment.part": { en: "Part paid", fa: "قسمی", ps: "برخه‌یي" }
+    "sales.payment.credit": { en: "On credit", fa: "نسیه", ps: "پور" }
+    "worker_settlements.fill": { en: "Load this worker's factors", fa: "آوردن فاکتورهای این تحویل‌دهنده", ps: "د دې سپارونکي بلونه راوړل" }
+    "employees.delivered_sales": { en: "Factors delivered", fa: "فاکتورهای تحویل‌داده", ps: "سپارل شوي بلونه" }
     "sales.payments": { en: "Payments", fa: "پرداخت‌ها", ps: "ورکړې" }
     "sales.posted_paid": { en: "Paid (posted)", fa: "پرداخت ثبت‌شده", ps: "ثبت شوې ورکړه" }
     "sig.supplier": { fa: "تأمین‌کننده", ps: "عرضه کوونکی" }
@@ -2852,6 +2858,11 @@ tables:
       exchange_rate:    { type: decimal, default: 1, min: 0 }
       discount_percent: { type: decimal, default: 0, min: 0, max: 100 }
       discount_amount:  { type: decimal, default: 0, min: 0, was: discount }
+      # How the factor is paid: all of it at the counter, part of it (the
+      # rest goes with a delivery worker or onto the customer's balance),
+      # or none of it (on credit). The form shows only what the choice
+      # needs.
+      payment:          { type: enum, values: [full, part, credit], default: full, required: true }
       paid_now:         { type: decimal, default: 0, min: 0 }
       # Off when the customer collects the goods later: the lines then
       # move no stock, and "Deliver goods" issues the delivery that does.
@@ -2862,14 +2873,15 @@ tables:
       posted_paid:      { type: decimal, default: 0 }
       note:             { type: text }
     relations:
-      customer:      { type: belongs_to, table: customers }
+      customer:      { type: belongs_to, table: customers, info: [balance, credit_limit] }
       # Where the goods leave from. Every line is allocated from this
       # warehouse's stock card for its product.
       warehouse:     { type: belongs_to, table: warehouses }
       # Where "Paid now" went: a cash box, a bank, or a delivery worker.
       cash_account:  { type: belongs_to, table: cash_accounts }
       # Who takes the goods and collects the money, when somebody does.
-      delivery_worker: { type: belongs_to, table: employees }
+      # Only employees marked as delivery workers are offered.
+      delivery_worker: { type: belongs_to, table: employees, only: { is_delivery_worker: true } }
       worker_lines:  { type: has_many, table: worker_settlement_lines, foreign_key: sale_id }
       sale_lines:    { type: has_many, table: sale_lines, foreign_key: sale_id }
       payments:      { type: has_many, table: customer_payments, foreign_key: sale_id }
@@ -2896,8 +2908,11 @@ tables:
       delivered_qty:  { expr: "coalesce(sum(delivery_lines.quantity), 0)", type: decimal }
     document:
       lines: sale_lines
-      header: [customer, customer_name, sale_date, warehouse, paid_now, cash_account, delivery_worker, discount_percent, discount_amount, goods_taken, currency, exchange_rate, due_date, customer_phone, note]
-      header_summary: [customer, sale_date, paid_now, delivery_worker]
+      header: [customer, customer_name, sale_date, warehouse, payment, paid_now, cash_account, delivery_worker, discount_percent, discount_amount, goods_taken, currency, exchange_rate, due_date, customer_phone, note]
+      header_summary: [customer, sale_date, payment, paid_now, cash_account, delivery_worker]
+      # Paid in full: what is paid now is the factor's total, always.
+      derive:
+        paid_now: { when: "payment == 'full'", value: "net_total" }
       totals: [gross_total, discount_total, net_total, net_total_base, worker_amount, paid_base, worker_pending, balance_due]
       # A line picks a stock card - "MDF 18mm White ½ - Main Store" - in the
       # sale's warehouse, and the price comes from its product (AFN; on a
@@ -2929,8 +2944,8 @@ tables:
       locked: [posted, cancelled]              # finished: moved on by its buttons only, never edited
       transitions:
         - { from: draft,  to: posted, label: "Post to accounts", icon: check, color: green,
-            guard: "net_total_base > 0 && paid_now <= net_total + 0.01",
-            error: "A sale with no value cannot be posted, and what is paid now cannot be more than its total." }
+            guard: "net_total_base > 0 && paid_now <= net_total + 0.01 && (payment != 'full' || paid_now >= net_total - 0.01) && (payment != 'credit' || paid_now == 0)",
+            error: "A sale with no value cannot be posted; what is paid now cannot be more than its total, is the whole total when it is paid in full, and nothing on credit." }
         - { from: posted, to: draft, label: "Unpost", icon: arrow-back-up, color: orange,
             confirm: true, roles: [admin, manager] }
         - { from: draft,  to: cancelled, label: "Cancel", icon: circle-x, color: red, confirm: true,
@@ -2939,11 +2954,15 @@ tables:
       on_create:
         - guard: "new.delivery_worker_id == null || delivery_worker.is_delivery_worker"
           error: "That employee is not marked as a delivery worker."
+        - guard: "new.payment != 'full' || new.delivery_worker_id == null"
+          error: "A factor paid in full has nothing for a delivery worker to collect."
       on_update:
         - guard: "old.status == 'draft' || new.status != old.status"
           error: "A posted sale is locked. Unpost it first to change it."
         - guard: "new.delivery_worker_id == null || delivery_worker.is_delivery_worker"
           error: "That employee is not marked as a delivery worker."
+        - guard: "new.payment != 'full' || new.delivery_worker_id == null"
+          error: "A factor paid in full has nothing for a delivery worker to collect."
         - guard: "new.status != 'draft' || old.status != 'posted' || old.worker_received == 0"
           error: "A delivery worker has already handed over money for this sale. Remove the settlement lines first."
         - guard: "new.goods_taken == old.goods_taken || old.item_count == 0"
@@ -3052,6 +3071,7 @@ tables:
     print:
       invoice:
         title: "Sale Factor"
+        auto: posted
         blocks:
           - { block: letterhead }
           - { block: meta, fields: [sale_no, sale_date, due_date, customer, customer_name, customer_phone, warehouse, currency, exchange_rate] }
@@ -3064,6 +3084,7 @@ tables:
       delivery_note:
         title: "Delivery Note"
         paper: a5
+        auto: posted
         copies: [Driver Copy, Customer Copy]
         blocks:
           - { block: letterhead }
@@ -3077,7 +3098,14 @@ tables:
       color: blue
       label: sale_no
       amount_in_words: net_total_base
-      list: [sale_no, sale_date, customer, customer_name, net_total_base, balance_due, delivery_worker, worker_pending, status]
+      # The payment choice decides what the factor asks for: paid in full
+      # needs the cash box only; part paid the amount, the box and maybe a
+      # delivery worker; on credit maybe a delivery worker, no money.
+      show_if:
+        paid_now: "payment == 'part'"
+        cash_account: "payment != 'credit'"
+        delivery_worker: "payment != 'full'"
+      list: [sale_no, sale_date, customer, customer_name, net_total_base, payment, balance_due, delivery_worker, worker_pending, status]
       search: [sale_no, customer_name, customer_phone, note, customer]
       sort: sale_date
       filters:
@@ -3085,6 +3113,7 @@ tables:
         - { field: status,         type: select }
         - { field: sale_date,      type: date_range }
         - { field: goods_taken,    type: boolean }
+        - { field: payment,        type: select }
         - { field: delivery_worker, type: select }
         - { field: worker_pending, type: range }
         - { field: warehouse,      type: select }
@@ -3341,7 +3370,7 @@ tables:
       exchange_rate:   { type: decimal, default: 1, min: 0 }
       note:            { type: text }
     relations:
-      delivery_worker:          { type: belongs_to, table: employees }
+      delivery_worker:          { type: belongs_to, table: employees, only: { is_delivery_worker: true } }
       cash_account:             { type: belongs_to, table: cash_accounts }
       worker_settlement_lines:  { type: has_many, table: worker_settlement_lines, foreign_key: worker_settlement_id }
     computed:
@@ -3355,6 +3384,16 @@ tables:
       totals: [total_amount, total_base, line_count]
       line_fields: [sale, amount, closes, memo]
       line_total: line_amount
+      # Choosing the worker loads every posted factor still with them, each
+      # at what is outstanding: Save as it stands and the worker owes
+      # nothing. Lower an amount for money not brought; tick "Nothing more
+      # coming" and the rest of that factor stays on the customer's balance.
+      fill:
+        on: delivery_worker
+        from: sales
+        where: { delivery_worker: delivery_worker, worker_pending: { gte: 0.01 } }
+        lines: { sale: id, amount: worker_pending }
+        label: "Load this worker's factors"
     actions:
       on_create:
         - guard: "delivery_worker.is_delivery_worker"
@@ -3949,7 +3988,7 @@ tables:
       ref_no:        { type: string }
       note:          { type: text }
     relations:
-      customer:     { type: belongs_to, table: customers }
+      customer:     { type: belongs_to, table: customers, info: [balance, credit_limit] }
       # The cash box, bank or delivery worker the money went to.
       cash_account: { type: belongs_to, table: cash_accounts }
       # The factor this pays, when it pays one.
@@ -4487,6 +4526,8 @@ tables:
       advances:  { type: has_many, table: salary_advances, foreign_key: employee_id }
       pay_lines: { type: has_many, table: payroll_lines, foreign_key: employee_id }
       payments:  { type: has_many, table: salary_payments, foreign_key: employee_id }
+      # The factors this employee took out as delivery worker.
+      delivered_sales: { type: has_many, table: sales, foreign_key: delivery_worker_id }
     computed:
       # What one day (or, for an hourly employee, one hour) is worth - what
       # a payroll line starts from. A month is counted as 30 days.
@@ -4507,7 +4548,7 @@ tables:
         - { label: Pay,     fields: [pay_basis, pay_rate, day_rate, is_delivery_worker, active, hire_date] }
         - { label: Balance, fields: [total_earned, total_paid, salary_owed, unpaid_sheets, advances_given, advance_balance] }
         - { label: Contact, fields: [phone, code, father_name, note] }
-      related: [pay_lines, payments, advances]
+      related: [delivered_sales, pay_lines, payments, advances]
     ui:
       icon: users
       color: grape
@@ -5600,19 +5641,19 @@ guide:
             - fa: "برای هر جنس یک سطر: کارت موجودی، مقدار؛ قیمت از قیمت فروش پُر می‌شود."
               ps: "د هر توکي لپاره یوه کرښه: د موجودۍ کارت، مقدار؛ بیه د پلور له بیې ډکېږي."
               en: "Add a line per product: the stock card and the quantity; the price is filled from the sale price."
-            - fa: "آنچه مشتری همین حالا می‌پردازد را در **پرداخت فعلی** و حساب آن را در **حساب دریافت** بنویسید."
-              ps: "هغه څه چې پیرودونکی همدا اوس ورکوي په **اوسنۍ ورکړه** کې او حساب یې په **د ترلاسه حساب** کې ولیکئ."
-              en: "Write what the customer pays now in **Paid now** and where it goes in **Paid into**."
+            - fa: "**نوع پرداخت** را انتخاب کنید: **نقد کامل** (همه پول همین حالا، فقط حساب دریافت را انتخاب کنید)، **قسمی** (آنچه همین حالا می‌پردازد را در **پرداخت فعلی** بنویسید) یا **نسیه** (هیچ پولی حالا گرفته نمی‌شود)."
+              ps: "**د ورکړې ډول** وټاکئ: **بشپړ نغد** (ټولې پیسې همدا اوس، یوازې د ترلاسه حساب وټاکئ)، **برخه‌یي** (هغه څه چې همدا اوس ورکوي په **اوسنۍ ورکړه** کې ولیکئ) یا **پور** (اوس هېڅ پیسې نه اخیستل کېږي)."
+              en: "Choose the **Payment**: **Paid in full** (all of it now - just choose where it goes), **Part paid** (write what is paid now in **Paid now**) or **On credit** (nothing is paid now)."
             - fa: "**ذخیره و ثبت در حسابات** را بزنید و فاکتور را چاپ کنید."
               ps: "**خوندي کول او په حساباتو کې ثبتول** کېکاږئ او بل چاپ کړئ."
               en: "Press **Save & Post to accounts** and print the factor."
           tips:
-            - fa: "اگر تحویل‌دهنده جنس را می‌برد، او را در **تحویل‌دهنده** انتخاب کنید: باقی پول **نزد تحویل‌دهنده** حساب می‌شود و وقتی برگشت تسویه می‌شود."
-              ps: "که سپارونکی توکي وړي، هغه په **سپارونکی** کې وټاکئ: پاتې پیسې **د سپارونکي سره** حسابېږي او کله چې راستون شو تصفیه کېږي."
-              en: "If a delivery worker takes the goods, pick them as **Delivery worker**: the rest of the total is **With worker** until they come back and settle."
-            - fa: "بدون تحویل‌دهنده، باقی مبلغ بدهی مشتری است و بعداً با **دریافت پول** گرفته می‌شود."
-              ps: "بې له سپارونکي، پاتې اندازه د پیرودونکي پور دی او وروسته د **د پیسو ترلاسه کول** سره اخیستل کېږي."
-              en: "With no worker, the rest is the customer's balance, collected later with **Receive payment**."
+            - fa: "در **قسمی** و **نسیه**، اگر تحویل‌دهنده جنس را می‌برد، او را در **تحویل‌دهنده** انتخاب کنید (فقط تحویل‌دهنده‌ها در فهرست هستند): باقی پول **نزد تحویل‌دهنده** حساب می‌شود و وقتی برگشت تسویه می‌شود."
+              ps: "په **برخه‌یي** او **پور** کې، که سپارونکی توکي وړي، هغه په **سپارونکی** کې وټاکئ (یوازې سپارونکي په لېست کې دي): پاتې پیسې **د سپارونکي سره** حسابېږي او کله چې راستون شو تصفیه کېږي."
+              en: "With **Part paid** or **On credit**, if a delivery worker takes the goods, pick them as **Delivery worker** (only delivery workers are listed): the rest is **With worker** until they come back and settle."
+            - fa: "بدون تحویل‌دهنده، باقی مبلغ بدهی مشتری است و بعداً با **دریافت پول** گرفته می‌شود. بیلانس مشتری زیر نام او دیده می‌شود."
+              ps: "بې له سپارونکي، پاتې اندازه د پیرودونکي پور دی او وروسته د **د پیسو ترلاسه کول** سره اخیستل کېږي. د پیرودونکي بیلانس د هغه له نوم لاندې ښکاري."
+              en: "With no worker, the rest is the customer's balance, collected later with **Receive payment**. The customer's balance shows under their name."
 
         - id: half_boards
           title: { fa: فروش نیم ورق و یک‌سوم ورق, ps: د نیمې او دریمې تختې پلور, en: Sell half and third boards }
@@ -5648,16 +5689,16 @@ guide:
             - fa: "**تسویه تحویل‌دهنده‌ها** را باز کنید و **جدید** را بزنید. تحویل‌دهنده، تاریخ، **به حساب** و ارز را انتخاب کنید."
               ps: "**د سپارونکو تصفیې** پرانیزئ او **نوی** کېکاږئ. سپارونکی، نېټه، **حساب ته** او اسعار وټاکئ."
               en: "Open **Worker Settlements** and press **New**. Choose the worker, the date, the account it goes **Into** and the currency."
-            - fa: "برای هر فاکتور یک سطر: فاکتور و **مبلغ تحویل شده**."
-              ps: "د هر بل لپاره یوه کرښه: بل او **سپارل شوې اندازه**."
-              en: "Add a line per factor: the factor and the amount **Handed over**."
-            - fa: "اگر از آن فاکتور دیگر پولی نمی‌آید، **دیگر چیزی نمانده** را بزنید. **ذخیره** را بزنید."
-              ps: "که له هغه بل څخه نورې پیسې نه راځي، **نور څه نه دي پاتې** وټاکئ. **خوندي کول** کېکاږئ."
-              en: "If nothing more will come from that factor, tick **Nothing more to collect**. **Save**."
+            - fa: "همه فاکتورهایی که هنوز پولشان نزد این تحویل‌دهنده است با مبلغ باقی‌مانده خودکار می‌آیند (دکمه **آوردن فاکتورهای این تحویل‌دهنده** دوباره می‌آورد). اگر همه پول را آورده، فقط **ذخیره** کنید؛ حساب او صفر می‌شود."
+              ps: "ټول هغه بلونه چې پیسې یې لا د دې سپارونکي سره دي د پاتې اندازې سره پخپله راځي (د **د دې سپارونکي بلونه راوړل** تڼۍ یې بیا راوړي). که ټولې پیسې یې راوړې وي، یوازې **خوندي کول** کېکاږئ؛ حساب یې صفر کېږي."
+              en: "Every factor whose money is still with this worker loads by itself at what is outstanding (**Load this worker's factors** loads them again). If they brought all of it, just **Save**: they owe nothing after it."
+            - fa: "اگر کمتر آورده، مبلغ آن سطر را کم کنید. اگر مشتری پول نداد، مبلغ را صفر و **دیگر چیزی نمانده** را بزنید: باقی آن بدهی مشتری می‌ماند. **ذخیره** را بزنید."
+              ps: "که لږ یې راوړې، د هغې کرښې اندازه کمه کړئ. که پیرودونکي پیسې ور نه کړې، اندازه صفر او **نور څه نه دي پاتې** وټاکئ: پاتې یې د پیرودونکي پور پاتې کېږي. **خوندي کول** کېکاږئ."
+              en: "If they brought less, lower that line's amount. If the customer did not pay, make it zero and tick **Nothing more to collect**: the rest stays on the customer's balance. **Save**."
           tips:
-            - fa: "در فاکتور، **هنوز نزد تحویل‌دهنده** نشان می‌دهد چه مقدار هنوز نیامده است."
-              ps: "په بل کې، **لا د سپارونکي سره** ښيي چې څومره لا نه دي راغلي."
-              en: "On the factor, **Still with worker** shows what has not come back yet."
+            - fa: "در فاکتور، **هنوز نزد تحویل‌دهنده** نشان می‌دهد چه مقدار هنوز نیامده است. در صفحه کارمند، **فاکتورهای تحویل‌داده** همه فاکتورهای او و مجموع آن‌ها را نشان می‌دهد."
+              ps: "په بل کې، **لا د سپارونکي سره** ښيي چې څومره لا نه دي راغلي. د کارکوونکي په پاڼه کې، **سپارل شوي بلونه** د هغه ټول بلونه او ټولټال ښيي."
+              en: "On the factor, **Still with worker** shows what has not come back yet. On the employee's page, **Factors delivered** lists every factor they took, with the totals."
 
         - id: customer_payment
           title: { fa: دریافت پول از مشتری, ps: له پیرودونکي پیسې ترلاسه کول, en: Receive a customer's payment }
@@ -5668,9 +5709,9 @@ guide:
           pages: [customer_payments, customers]
           roles: [manager, accountant, cashier]
           steps:
-            - fa: "فاکتور را باز کنید و **دریافت پول** را بزنید (یا **دریافت از مشتریان** › **جدید**)."
-              ps: "بل پرانیزئ او **د پیسو ترلاسه کول** کېکاږئ (یا **له پیرودونکو ترلاسه** › **نوی**)."
-              en: "Open the factor and press **Receive payment** (or **Customer Payments** › **New**)."
+            - fa: "فاکتور را باز کنید و **دریافت پول** را بزنید (یا **دریافت از مشتریان** › **جدید**). بیلانس مشتری به محض انتخاب او دیده می‌شود."
+              ps: "بل پرانیزئ او **د پیسو ترلاسه کول** کېکاږئ (یا **له پیرودونکو ترلاسه** › **نوی**). د پیرودونکي بیلانس د ټاکلو سره سم ښکاري."
+              en: "Open the factor and press **Receive payment** (or **Customer Payments** › **New**). The customer's balance shows as soon as they are picked."
             - fa: "مبلغ، **حساب نقدی**، **روش پرداخت** و ارز را بنویسید و **ذخیره** را بزنید. رسید را چاپ کنید."
               ps: "مبلغ، **نغدي حساب**، **د ورکړې طریقه** او اسعار ولیکئ او **خوندي کول** کېکاږئ. رسید چاپ کړئ."
               en: "Write the amount, the **Cash account**, the **Payment Method** and the currency, and **Save**. Print the receipt."
