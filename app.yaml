@@ -94,6 +94,64 @@ i18n:
   calendar: both
   jalali_names: afghan
   strings:
+    # Services and worker commission
+    "products.is_service": { en: "Service (no stock)", fa: "خدمت (بدون موجودی)", ps: "خدمت (بې موجودۍ)" }
+    "products.commission_percent": { en: "Worker's commission %", fa: "فیصدی کارگر ٪", ps: "د کارګر فیصدي ٪" }
+    "view.products.Services": { fa: "خدمات", ps: "خدمتونه" }
+    "view.products.Goods": { fa: "اجناس", ps: "توکي" }
+    "stock_items.is_service": { en: "Service", fa: "خدمت", ps: "خدمت" }
+    "stock_items.commission_percent": { en: "Commission %", fa: "فیصدی ٪", ps: "فیصدي ٪" }
+    "view.stock_items.Goods": { fa: "اجناس", ps: "توکي" }
+    "view.stock_items.Services": { fa: "خدمات", ps: "خدمتونه" }
+    "sale_lines.worker": { en: "Done by", fa: "انجام‌دهنده", ps: "ترسره کوونکی" }
+    "sale_lines.is_service": { en: "Service", fa: "خدمت", ps: "خدمت" }
+    "sale_lines.commission_percent": { en: "Commission %", fa: "فیصدی ٪", ps: "فیصدي ٪" }
+    "sale_lines.commission": { en: "Worker's commission", fa: "سهم کارگر", ps: "د کارګر برخه" }
+    "sales.commission_total": { en: "Workers' commission (AFN)", fa: "سهم کارگران (افغانی)", ps: "د کارګرانو برخه (افغانۍ)" }
+    "sales.commission_on_sheet": { en: "Commission lines on salary sheets", fa: "سهم‌های رفته به لیست معاش", ps: "معاش لیست ته تللې برخې" }
+    "sales.commissions": { en: "Work done", fa: "کار انجام‌شده", ps: "ترسره شوی کار" }
+    "sales.posted_commission": { en: "Posted commission", fa: "سهم ثبت‌شده", ps: "ثبت شوې برخه" }
+    "worker_commissions": { en: "Work Done", fa: "کار انجام‌شده", ps: "ترسره شوی کار" }
+    "worker_commissions.entry_date": { en: "Date", fa: "تاریخ", ps: "نېټه" }
+    "worker_commissions.doc_no": { en: "Factor No", fa: "شماره فاکتور", ps: "د بل شمېره" }
+    "worker_commissions.employee": { en: "Worker", fa: "کارگر", ps: "کارګر" }
+    "worker_commissions.product": { en: "Service", fa: "خدمت", ps: "خدمت" }
+    "worker_commissions.sale": { en: "Factor", fa: "فاکتور", ps: "بل" }
+    "worker_commissions.sale_line": { en: "Factor line", fa: "سطر فاکتور", ps: "د بل کرښه" }
+    "worker_commissions.quantity": { en: "Quantity", fa: "مقدار", ps: "مقدار" }
+    "worker_commissions.amount": { en: "Work value (AFN)", fa: "ارزش کار (افغانی)", ps: "د کار ارزښت (افغانۍ)" }
+    "worker_commissions.percent": { en: "Commission %", fa: "فیصدی ٪", ps: "فیصدي ٪" }
+    "worker_commissions.commission": { en: "Commission", fa: "سهم", ps: "برخه" }
+    "worker_commissions.payroll_line": { en: "Salary sheet", fa: "لیست معاش", ps: "د معاش لیست" }
+    "worker_commissions.on_sheet": { en: "On a salary sheet", fa: "در لیست معاش", ps: "د معاش په لیست کې" }
+    "worker_commissions.unbilled": { en: "Not on a sheet yet", fa: "هنوز در لیست نیست", ps: "لا په لیست کې نه دی" }
+    "worker_commissions.on_sheet_flag": { en: "On sheet", fa: "در لیست", ps: "په لیست کې" }
+    "view.worker_commissions.Not on a sheet": { fa: "هنوز در لیست معاش نیست", ps: "لا د معاش په لیست کې نه دی" }
+    "view.worker_commissions.On a sheet": { fa: "در لیست معاش", ps: "د معاش په لیست کې" }
+    "employees.work_done": { en: "Work done", fa: "کار انجام‌شده", ps: "ترسره شوی کار" }
+    "employees.commission_earned": { en: "Commission earned", fa: "سهم کمایی‌شده", ps: "ګټلې برخه" }
+    "employees.commission_due": { en: "Commission not on a sheet", fa: "سهم بیرون از لیست معاش", ps: "له معاش لیست بهر برخه" }
+    "payroll_lines.commission": { en: "Commission", fa: "سهم کار", ps: "د کار برخه" }
+    "payroll_lines.commissions": { en: "Work done", fa: "کار انجام‌شده", ps: "ترسره شوی کار" }
+    "payrolls.commission_total": { en: "Commission", fa: "سهم کار", ps: "د کار برخه" }
+    "payrolls.posted_commission": { en: "Posted commission", fa: "سهم ثبت‌شده", ps: "ثبت شوې برخه" }
+    "report.commissions_by_worker": { en: "Commission by Worker", fa: "سهم کارگران", ps: "د کارګرانو برخه" }
+    "report.commissions_by_worker.group": { fa: "کارگر", ps: "کارګر" }
+    "report.commissions_by_worker.work": { en: "Work", fa: "ارزش کار", ps: "د کار ارزښت" }
+    "report.commissions_by_worker.commission": { en: "Commission", fa: "سهم", ps: "برخه" }
+    "report.commissions_by_worker.not_on_a_sheet": { en: "Not on a sheet", fa: "بیرون از لیست", ps: "له لیست بهر" }
+    "report.commissions_by_worker.jobs": { en: "Jobs", fa: "کارها", ps: "کارونه" }
+    "report.services_by_month": { en: "Services by Month", fa: "خدمات ماهانه", ps: "میاشتني خدمتونه" }
+    "report.services_by_month.group": { fa: "ماه", ps: "میاشت" }
+    "report.services_by_month.work": { en: "Work", fa: "ارزش کار", ps: "د کار ارزښت" }
+    "report.services_by_month.commission": { en: "Commission", fa: "سهم کارگران", ps: "د کارګرانو برخه" }
+    "report.services_by_service": { en: "Work by Service", fa: "کار به تفکیک خدمت", ps: "کار د خدمت له مخې" }
+    "report.services_by_service.group": { fa: "خدمت", ps: "خدمت" }
+    "report.services_by_service.quantity": { en: "Quantity", fa: "مقدار", ps: "مقدار" }
+    "report.services_by_service.work": { en: "Work", fa: "ارزش کار", ps: "د کار ارزښت" }
+    "report.services_by_service.commission": { en: "Commission", fa: "سهم کارگران", ps: "د کارګرانو برخه" }
+    "card.Services This Month": { fa: "خدمات این ماه", ps: "د دې میاشتې خدمتونه" }
+    "card.Commission to Put on Salary": { fa: "سهم کارگران بیرون از لیست معاش", ps: "له معاش لیست بهر د کارګرانو برخه" }
     "card.Salaries Owed": { fa: "معاشات باقی", ps: "پاتې معاشونه" }
     "convert.Pay": { fa: "پرداخت", ps: "ورکړه" }
     "employees.owes_salary": { en: "Salary owed", fa: "معاش باقی دارد", ps: "معاش یې پاتې دی" }
@@ -1008,6 +1066,7 @@ accounting:
     "1300": { name: "Inventory",                    type: asset }
     "2000": { name: "Accounts Payable",             type: liability }
     "2100": { name: "Salaries Payable",             type: liability }
+    "2150": { name: "Worker Commissions Payable",   type: liability }
     "3000": { name: "Owner Equity",                 type: equity }
     "4000": { name: "Sales Revenue",                type: revenue }
     "4050": { name: "Sales Returns",                type: revenue, parent: "4000" }
@@ -1018,6 +1077,7 @@ accounting:
     "6000": { name: "Operating Expenses",           type: expense }
     "6100": { name: "Rent",                         type: expense, parent: "6000" }
     "6200": { name: "Salaries",                     type: expense, parent: "6000" }
+    "6250": { name: "Worker Commissions",           type: expense, parent: "6000" }
     "6300": { name: "Utilities",                    type: expense, parent: "6000" }
     "6400": { name: "Transport and Loading",        type: expense, parent: "6000" }
     "6500": { name: "Cutting and Workshop",         type: expense, parent: "6000" }
@@ -1029,6 +1089,9 @@ ui:
   nav: side
   style: modern
   density: comfortable
+  # The list shows on clicking a picker; each reader can switch it to
+  # "only after typing" in Settings > Preferences.
+  pickers: open
   collapsible: true
   groups:
     - label: Sales
@@ -1046,7 +1109,7 @@ ui:
       tables: [expenses, account_transfers, factor_payments, cash_book]
     - label: People
       icon: users
-      tables: [payroll_lines, salary_payments, payrolls, salary_advances, employees]
+      tables: [payroll_lines, salary_payments, payrolls, salary_advances, employees, worker_commissions]
     - label: Reports and setup
       icon: chart-bar
       collapsed: true
@@ -1067,7 +1130,7 @@ pages:
     icon: file-analytics
     color: blue
     description: Customer and supplier statements and stock movements, written by the documents.
-    tables: [customer_ledger, supplier_ledger, stock_moves]
+    tables: [customer_ledger, supplier_ledger, stock_moves, worker_commissions]
   document_lines:
     title: Document lines
     icon: list-details
@@ -1107,6 +1170,7 @@ roles:
       employees:          { read: true }
       payrolls:           { read: true }
       payroll_lines:      { read: true }
+      worker_commissions: { read: true }
       salary_payments:    { read: true }
       salary_advances:    { read: true }
       stock_entries:      { create: true, read: true, update: true, delete: false }
@@ -1153,6 +1217,7 @@ roles:
       employees:          { create: true, read: true, update: true, delete: false }
       payrolls:           { create: true, read: true, update: true, delete: true }
       payroll_lines:      { create: true, read: true, update: true, delete: true }
+      worker_commissions: { read: true }
       salary_payments:    { create: true, read: true, update: true, delete: true }
       salary_advances:    { create: true, read: true, update: true, delete: true }
       stock_entries:      { read: true }
@@ -1228,6 +1293,8 @@ tables:
       - { name: "Roll",   abbreviation: "roll" }
       - { name: "Box",    abbreviation: "box" }
       - { name: "Kg",     abbreviation: "kg" }
+      - { name: "Minute", abbreviation: "min" }
+      - { name: "Cut",    abbreviation: "cut" }
     ui:
       icon: ruler
       color: gray
@@ -1247,6 +1314,7 @@ tables:
       - { name: "Plywood" }
       - { name: "Edge Banding" }
       - { name: "Hardware" }
+      - { name: "Services" }
     ui:
       icon: tags
       color: violet
@@ -1508,6 +1576,12 @@ tables:
       third_price:   { type: decimal, default: 0, min: 0 }
       # Set by the app: a sheet, or the piece of one this product is.
       cut:           { type: enum, values: [sheet, half, third], default: sheet, required: true }
+      # A service - CNC by the minute, edge banding by the meter, a miter
+      # cut by the piece - is sold on the factor like a board but has no
+      # stock: its card never moves. The worker who does it earns this
+      # share of the line.
+      is_service:         { type: boolean, default: false }
+      commission_percent: { type: decimal, default: 0, min: 0, max: 100 }
       min_stock:     { type: decimal, default: 0, min: 0 }
       max_stock:     { type: decimal, default: 0, min: 0 }
       active:        { type: boolean, default: true }
@@ -1543,6 +1617,8 @@ tables:
       on_create:
         - guard: "new.cut == 'sheet' && new.sheet_id == null && new.half_product_id == null && new.third_product_id == null && new.sheet_card_id == null"
           error: "Half and third pieces are made from their sheet: give the sheet a half price or a third price."
+        - guard: "!new.is_service || (new.half_price == 0 && new.third_price == 0)"
+          error: "A service is not cut into halves or thirds: leave the half and third prices empty."
         - do: insert
           as: card
           table: stock_items
@@ -1633,6 +1709,10 @@ tables:
           set:
             third_product_id: "third.id"
       on_update:
+        - guard: "new.is_service == old.is_service"
+          error: "A product cannot become a service or stop being one: add a new one instead."
+        - guard: "!new.is_service || (new.half_price == 0 && new.third_price == 0)"
+          error: "A service is not cut into halves or thirds: leave the half and third prices empty."
         - guard: "new.cut == old.cut && new.sheet_id == old.sheet_id && new.half_product_id == old.half_product_id && new.third_product_id == old.third_product_id && new.sheet_card_id == old.sheet_card_id"
           error: "Whether a product is a sheet or a piece, and which, is kept by the app."
         - guard: "new.cut == 'sheet' || (new.half_price == 0 && new.third_price == 0)"
@@ -1742,7 +1822,15 @@ tables:
       color: teal
       label: name
       list: [code, name, category, thickness_mm, size, stock, loose_halves, loose_thirds, stock_in_sheets, sale_price, half_price, is_low]
-      form: [name, category, sale_price, half_price, third_price, cost_price, unit, thickness_mm, size, color, brand, default_warehouse, code, barcode]
+      form: [name, is_service, category, sale_price, commission_percent, half_price, third_price, cost_price, unit, thickness_mm, size, color, brand, default_warehouse, code, barcode]
+      show_if:
+        commission_percent: "is_service"
+        half_price:         "!is_service"
+        third_price:        "!is_service"
+        thickness_mm:       "!is_service"
+        size:               "!is_service"
+        color:              "!is_service"
+        brand:              "!is_service"
       search: [code, barcode, name, color, category, brand]
       sort: name
       filters:
@@ -1756,10 +1844,12 @@ tables:
         - { field: is_low,       type: boolean }
         - { field: is_over,      type: boolean }
         - { field: active,       type: boolean }
+        - { field: is_service,   type: boolean }
       views:
-        - { label: Sheets, filter: { cut: sheet }, default: true }
+        - { label: Sheets, filter: { cut: sheet, is_service: false }, default: true }
         - { label: Half pieces, filter: { cut: half } }
         - { label: Third pieces, filter: { cut: third } }
+        - { label: Services, filter: { is_service: true } }
 
   # One product in one warehouse. Its quantity is moved only by documents:
   # purchases, sales, stock entries and transfers - and by cutting, which
@@ -1786,7 +1876,10 @@ tables:
       # "MDF 18mm White - Main Store": what every picker, list and search
       # result pointing at a card shows. Computed, so renaming a product or
       # a warehouse renames it everywhere at once.
-      title:       { expr: "concat(product.name, ' - ', warehouse.name)", type: string }
+      # A service has one card and no warehouse to speak of: its name alone.
+      title:       { expr: "product.is_service ? product.name : concat(product.name, ' - ', warehouse.name)", type: string }
+      is_service:  { expr: "product.is_service", type: boolean }
+      commission_percent: { expr: "product.commission_percent", type: decimal }
       sale_price:  { expr: "product.sale_price", type: decimal }
       # A piece costs its share of the sheet it comes from.
       unit_cost:   { expr: "pieces > 1 ? round(coalesce(sheet_item.cost_price, 0) / pieces, 2) : cost_price", type: decimal }
@@ -1845,6 +1938,10 @@ tables:
         - { field: sheet_product, type: select }
         - { field: pieces,        type: range }
         - { field: quantity,      type: range }
+        - { field: is_service,    type: boolean }
+      views:
+        - { label: Goods, filter: { is_service: false }, default: true }
+        - { label: Services, filter: { is_service: true } }
 
   stock_moves:
     company_scoped: true
@@ -1991,11 +2088,13 @@ tables:
       memo:       { type: string }
     relations:
       stock_entry: { type: belongs_to, table: stock_entries }
-      stock_item:  { type: belongs_to, table: stock_items }
+      stock_item:  { type: belongs_to, table: stock_items, only: { is_service: false } }
     computed:
       line_value: { expr: "quantity * cost_price", type: decimal }
     actions:
       on_create:
+        - guard: "!stock_item.is_service"
+          error: "A service has no stock: it is sold on the sale factor only."
         - guard: "new.quantity > 0"
           error: "A line has to move some quantity."
         - guard: "stock_entry.direction == 'stock_in' || new.quantity <= stock_item.quantity"
@@ -2105,8 +2204,8 @@ tables:
       quantity: { type: decimal, required: true, min: 0 }
     relations:
       stock_transfer: { type: belongs_to, table: stock_transfers }
-      from_item:      { type: belongs_to, table: stock_items }
-      to_item:        { type: belongs_to, table: stock_items }
+      from_item:      { type: belongs_to, table: stock_items, only: { is_service: false } }
+      to_item:        { type: belongs_to, table: stock_items, only: { is_service: false } }
     actions:
       on_create:
         - guard: "new.quantity > 0"
@@ -2441,12 +2540,14 @@ tables:
       price_base: { type: decimal, default: 0 }
     relations:
       purchase:   { type: belongs_to, table: purchases }
-      stock_item: { type: belongs_to, table: stock_items }
+      stock_item: { type: belongs_to, table: stock_items, only: { is_service: false } }
     computed:
       line_total:      { expr: "quantity * price", type: decimal }
       line_total_base: { expr: "quantity * price_base", type: decimal }
     actions:
       on_create:
+        - guard: "!stock_item.is_service"
+          error: "A service has no stock: it is sold on the sale factor only."
         - guard: "new.quantity > 0"
           error: "A purchase line has to carry a quantity."
         - guard: "stock_item.pieces == 1"
@@ -2629,11 +2730,13 @@ tables:
       price_base: { type: decimal, default: 0 }
     relations:
       purchase_return: { type: belongs_to, table: purchase_returns }
-      stock_item:      { type: belongs_to, table: stock_items }
+      stock_item:      { type: belongs_to, table: stock_items, only: { is_service: false } }
     computed:
       line_total: { expr: "quantity * price", type: decimal }
     actions:
       on_create:
+        - guard: "!stock_item.is_service"
+          error: "A service has no stock: it is sold on the sale factor only."
         - guard: "new.quantity > 0"
           error: "A return line has to carry a quantity."
         - guard: "stock_item.pieces == 1"
@@ -2871,6 +2974,7 @@ tables:
       posted_total:     { type: decimal, default: 0 }
       posted_cost:      { type: decimal, default: 0 }
       posted_paid:      { type: decimal, default: 0 }
+      posted_commission: { type: decimal, default: 0 }
       note:             { type: text }
     relations:
       customer:      { type: belongs_to, table: customers, info: [balance, credit_limit] }
@@ -2886,6 +2990,7 @@ tables:
       sale_lines:    { type: has_many, table: sale_lines, foreign_key: sale_id }
       payments:      { type: has_many, table: customer_payments, foreign_key: sale_id }
       delivery_lines: { type: has_many, table: sale_delivery_lines, foreign_key: sale_id }
+      commissions:   { type: has_many, table: worker_commissions, foreign_key: sale_id }
     computed:
       gross_total:    { expr: "coalesce(sum(sale_lines.line_total), 0)", type: decimal }
       discount_total: { expr: "coalesce(sum(sale_lines.line_total), 0) * discount_percent / 100.0 + discount_amount", type: decimal }
@@ -2906,6 +3011,9 @@ tables:
       item_count:     { expr: "count(sale_lines)", type: int }
       total_qty:      { expr: "coalesce(sum(sale_lines.quantity), 0)", type: decimal }
       delivered_qty:  { expr: "coalesce(sum(delivery_lines.quantity), 0)", type: decimal }
+      # What the service lines' workers earn when this factor is posted.
+      commission_total: { expr: "coalesce(sum(sale_lines.commission), 0)", type: decimal }
+      commission_on_sheet: { expr: "coalesce(sum(commissions.on_sheet_flag), 0)", type: decimal }
     document:
       lines: sale_lines
       header: [customer, customer_name, sale_date, warehouse, payment, paid_now, cash_account, delivery_worker, discount_percent, discount_amount, goods_taken, currency, exchange_rate, due_date, customer_phone, note]
@@ -2913,14 +3021,15 @@ tables:
       # Paid in full: what is paid now is the factor's total, always.
       derive:
         paid_now: { when: "payment == 'full'", value: "net_total" }
-      totals: [gross_total, discount_total, net_total, net_total_base, worker_amount, paid_base, worker_pending, balance_due]
+      totals: [gross_total, discount_total, net_total, net_total_base, worker_amount, paid_base, worker_pending, balance_due, commission_total]
       # A line picks a stock card - "MDF 18mm White ½ - Main Store" - in the
       # sale's warehouse, and the price comes from its product (AFN; on a
       # USD sale, type the dollar price over it). The server takes the
       # card's cost onto the line, so the profit on this factor stays what
       # it was when later purchases change it, and cuts sheets for a piece
       # the shelf has run out of.
-      line_fields: [stock_item, quantity, price]
+      # A service line (CNC, edge banding...) also names who did the work.
+      line_fields: [stock_item, quantity, price, worker]
       line_total: line_total
       carry:
         stock_item: { price: sale_price }
@@ -2934,11 +3043,13 @@ tables:
         icon: truck-delivery
         fields: { sale: id }
         lines: { stock_item: stock_item, quantity: quantity }
+        lines_only: { is_service: false }
       - to: sale_returns
         label: "Sale return"
         icon: receipt-refund
         fields: { sale: id, customer: customer, warehouse: warehouse, currency: currency, exchange_rate: exchange_rate }
         lines: { stock_item: stock_item, quantity: quantity, price: price }
+        lines_only: { is_service: false }
     workflow:
       field: status
       locked: [posted, cancelled]              # finished: moved on by its buttons only, never edited
@@ -2965,6 +3076,8 @@ tables:
           error: "A factor paid in full has nothing for a delivery worker to collect."
         - guard: "new.status != 'draft' || old.status != 'posted' || old.worker_received == 0"
           error: "A delivery worker has already handed over money for this sale. Remove the settlement lines first."
+        - guard: "new.status != 'draft' || old.status != 'posted' || old.commission_on_sheet == 0"
+          error: "The workers' commission on this factor is already on a salary sheet. Remove it from the sheet first."
         - guard: "new.goods_taken == old.goods_taken || old.item_count == 0"
           error: "Whether the goods left with the sale can only be changed before it has lines."
         - guard: "new.status != 'posted' || old.status != 'draft' || new.paid_now == 0 || cash_account.currency == new.currency"
@@ -2977,6 +3090,30 @@ tables:
             posted_total: "new.net_total_base"
             posted_cost:  "new.total_cost"
             posted_paid:  "new.paid_now * new.exchange_rate"
+            posted_commission: "new.commission_total"
+        # Each service line's worker earns their share - their "Work done",
+        # which the next salary sheet picks up.
+        - when: "new.status == 'posted' && old.status == 'draft' && line.worker_id != null && line.commission > 0"
+          each: sale_lines
+          do: insert
+          table: worker_commissions
+          set:
+            employee_id:  "line.worker_id"
+            sale_id:      "new.id"
+            sale_line_id: "line.id"
+            product_id:   "line.product_id"
+            entry_date:   "new.sale_date"
+            doc_no:       "new.sale_no"
+            quantity:     "line.quantity"
+            amount:       "line.quantity * line.price_base"
+            percent:      "line.commission_percent"
+            commission:   "line.commission"
+        - when: "new.status == 'posted' && old.status == 'draft' && new.commission_total > 0"
+          do: post
+          memo: "concat('Workers commission on sale ', new.sale_no)"
+          lines:
+            - { account: "6250", debit:  "new.commission_total" }
+            - { account: "2150", credit: "new.commission_total" }
         - when: "new.status == 'posted' && old.status == 'draft'"
           do: insert
           table: customer_ledger
@@ -3051,6 +3188,16 @@ tables:
             - { account: "1200", credit: "old.posted_total" }
             - { account: "1300", debit:  "old.posted_cost" }
             - { account: "5000", credit: "old.posted_cost" }
+        - when: "new.status == 'draft' && old.status == 'posted'"
+          do: delete
+          table: worker_commissions
+          where: "sale_id == new.id"
+        - when: "new.status == 'draft' && old.status == 'posted' && old.posted_commission > 0"
+          do: post
+          memo: "concat('Unposted workers commission on sale ', new.sale_no)"
+          lines:
+            - { account: "2150", debit:  "old.posted_commission" }
+            - { account: "6250", credit: "old.posted_commission" }
         - when: "new.status == 'draft' && old.status == 'posted' && old.posted_paid > 0"
           do: insert
           table: cash_book
@@ -3135,9 +3282,17 @@ tables:
       price_base: { type: decimal, default: 0 }
       cost_price: { type: decimal, default: 0, min: 0 }
       sheets_cut: { type: decimal, default: 0, min: 0 }
+      # Written by the server from the card: a service line moves no stock,
+      # and its worker earns commission_percent of it once the factor is
+      # posted.
+      is_service: { type: boolean, default: false }
+      commission_percent: { type: decimal, default: 0, min: 0, max: 100 }
     relations:
       sale:       { type: belongs_to, table: sales }
       stock_item: { type: belongs_to, table: stock_items }
+      # Who did the work on a service line - the CNC operator, the edge
+      # bander. Goods lines have none.
+      worker:     { type: belongs_to, table: employees, only: { active: true } }
       # Written by the server from the card, for the reports by product.
       product:    { type: belongs_to, table: products }
     computed:
@@ -3145,6 +3300,9 @@ tables:
       line_total_base: { expr: "quantity * price_base", type: decimal }
       line_cost:       { expr: "quantity * cost_price", type: decimal }
       line_profit:     { expr: "quantity * price_base - quantity * cost_price", type: decimal }
+      # The worker's share, of the line's own amount (before the factor's
+      # discount), in AFN.
+      commission:      { expr: "worker_id != null ? round(quantity * price_base * commission_percent / 100.0, 2) : 0", type: decimal }
     actions:
       # Stock moves only when the goods leave with the sale. When they are
       # collected later, the delivery moves it (and cuts).
@@ -3153,24 +3311,30 @@ tables:
           error: "A sale line has to carry a quantity."
         - guard: "stock_item.pieces == 1 || new.quantity == round(new.quantity, 0)"
           error: "Halves and thirds are sold as whole pieces."
-        - guard: "stock_item.warehouse_id == sale.warehouse_id"
+        - guard: "stock_item.is_service || stock_item.warehouse_id == sale.warehouse_id"
           error: "That stock card is in another warehouse than the sale's."
-        - guard: "!sale.goods_taken || new.quantity <= stock_item.available"
+        - guard: "!sale.goods_taken || stock_item.is_service || new.quantity <= stock_item.available"
           error: "That warehouse does not hold enough of this product."
+        - guard: "!stock_item.is_service || new.worker_id != null"
+          error: "Who did this work? Choose the worker in Done by on the service line."
+        - guard: "stock_item.is_service || new.worker_id == null"
+          error: "Only a service line has a worker: leave Done by empty for goods."
         - do: update
           table: sale_lines
           where: "id == new.id"
           set:
             product_id: "stock_item.product_id"
             cost_price: "stock_item.unit_cost"
+            is_service: "stock_item.is_service"
+            commission_percent: "stock_item.is_service ? stock_item.commission_percent : 0"
             sheets_cut: "sale.goods_taken && stock_item.pieces > 1 && new.quantity > stock_item.quantity ? round((new.quantity - stock_item.quantity) / stock_item.pieces + 0.49, 0) : 0"
-        - when: "sale.goods_taken && stock_item.pieces > 1 && new.quantity > stock_item.quantity"
+        - when: "!stock_item.is_service && sale.goods_taken && stock_item.pieces > 1 && new.quantity > stock_item.quantity"
           do: update
           table: stock_items
           where: "id == stock_item.sheet_item_id"
           set:
             quantity: "quantity - round((new.quantity - stock_item.quantity) / stock_item.pieces + 0.49, 0)"
-        - when: "sale.goods_taken && stock_item.pieces > 1 && new.quantity > stock_item.quantity"
+        - when: "!stock_item.is_service && sale.goods_taken && stock_item.pieces > 1 && new.quantity > stock_item.quantity"
           do: insert
           table: stock_moves
           set:
@@ -3184,7 +3348,7 @@ tables:
             in_qty:        "0"
             out_qty:       "round((new.quantity - stock_item.quantity) / stock_item.pieces + 0.49, 0)"
             rate:          "stock_item.unit_cost * stock_item.pieces"
-        - when: "sale.goods_taken && stock_item.pieces > 1 && new.quantity > stock_item.quantity"
+        - when: "!stock_item.is_service && sale.goods_taken && stock_item.pieces > 1 && new.quantity > stock_item.quantity"
           do: insert
           table: stock_moves
           set:
@@ -3198,13 +3362,13 @@ tables:
             in_qty:        "round((new.quantity - stock_item.quantity) / stock_item.pieces + 0.49, 0) * stock_item.pieces"
             out_qty:       "0"
             rate:          "stock_item.unit_cost"
-        - when: "sale.goods_taken"
+        - when: "!stock_item.is_service && sale.goods_taken"
           do: update
           table: stock_items
           where: "id == new.stock_item_id"
           set:
             quantity: "quantity - new.quantity + (stock_item.pieces > 1 && new.quantity > stock_item.quantity ? round((new.quantity - stock_item.quantity) / stock_item.pieces + 0.49, 0) * stock_item.pieces : 0)"
-        - when: "sale.goods_taken"
+        - when: "!stock_item.is_service && sale.goods_taken"
           do: insert
           table: stock_moves
           set:
@@ -3223,21 +3387,25 @@ tables:
           error: "To sell a different product, remove this line and add a new one."
         - guard: "stock_item.pieces == 1 || new.quantity == round(new.quantity, 0)"
           error: "Halves and thirds are sold as whole pieces."
-        - guard: "!sale.goods_taken || new.quantity - old.quantity <= stock_item.available"
+        - guard: "!sale.goods_taken || stock_item.is_service || new.quantity - old.quantity <= stock_item.available"
           error: "That warehouse does not hold enough of this product."
-        - when: "sale.goods_taken && stock_item.pieces > 1 && new.quantity - old.quantity > stock_item.quantity"
+        - guard: "!stock_item.is_service || new.worker_id != null"
+          error: "Who did this work? Choose the worker in Done by on the service line."
+        - guard: "stock_item.is_service || new.worker_id == null"
+          error: "Only a service line has a worker: leave Done by empty for goods."
+        - when: "!stock_item.is_service && sale.goods_taken && stock_item.pieces > 1 && new.quantity - old.quantity > stock_item.quantity"
           do: update
           table: sale_lines
           where: "id == new.id"
           set:
             sheets_cut: "sheets_cut + round((new.quantity - old.quantity - stock_item.quantity) / stock_item.pieces + 0.49, 0)"
-        - when: "sale.goods_taken && stock_item.pieces > 1 && new.quantity - old.quantity > stock_item.quantity"
+        - when: "!stock_item.is_service && sale.goods_taken && stock_item.pieces > 1 && new.quantity - old.quantity > stock_item.quantity"
           do: update
           table: stock_items
           where: "id == stock_item.sheet_item_id"
           set:
             quantity: "quantity - round((new.quantity - old.quantity - stock_item.quantity) / stock_item.pieces + 0.49, 0)"
-        - when: "sale.goods_taken && stock_item.pieces > 1 && new.quantity - old.quantity > stock_item.quantity"
+        - when: "!stock_item.is_service && sale.goods_taken && stock_item.pieces > 1 && new.quantity - old.quantity > stock_item.quantity"
           do: insert
           table: stock_moves
           set:
@@ -3251,7 +3419,7 @@ tables:
             in_qty:        "0"
             out_qty:       "round((new.quantity - old.quantity - stock_item.quantity) / stock_item.pieces + 0.49, 0)"
             rate:          "stock_item.unit_cost * stock_item.pieces"
-        - when: "sale.goods_taken && stock_item.pieces > 1 && new.quantity - old.quantity > stock_item.quantity"
+        - when: "!stock_item.is_service && sale.goods_taken && stock_item.pieces > 1 && new.quantity - old.quantity > stock_item.quantity"
           do: insert
           table: stock_moves
           set:
@@ -3265,13 +3433,13 @@ tables:
             in_qty:        "round((new.quantity - old.quantity - stock_item.quantity) / stock_item.pieces + 0.49, 0) * stock_item.pieces"
             out_qty:       "0"
             rate:          "stock_item.unit_cost"
-        - when: "sale.goods_taken"
+        - when: "!stock_item.is_service && sale.goods_taken"
           do: update
           table: stock_items
           where: "id == new.stock_item_id"
           set:
             quantity: "quantity + old.quantity - new.quantity + (stock_item.pieces > 1 && new.quantity - old.quantity > stock_item.quantity ? round((new.quantity - old.quantity - stock_item.quantity) / stock_item.pieces + 0.49, 0) * stock_item.pieces : 0)"
-        - when: "sale.goods_taken && new.quantity != old.quantity"
+        - when: "!stock_item.is_service && sale.goods_taken && new.quantity != old.quantity"
           do: insert
           table: stock_moves
           set:
@@ -3288,19 +3456,19 @@ tables:
       # The pieces go back on the shelf - and back into whole sheets, when
       # this line cut them and they are all still there.
       on_delete:
-        - when: "sale.goods_taken && old.sheets_cut > 0 && stock_item.quantity + old.quantity >= old.sheets_cut * stock_item.pieces"
+        - when: "!stock_item.is_service && sale.goods_taken && old.sheets_cut > 0 && stock_item.quantity + old.quantity >= old.sheets_cut * stock_item.pieces"
           do: update
           table: stock_items
           where: "id == stock_item.sheet_item_id"
           set:
             quantity: "quantity + old.sheets_cut"
-        - when: "sale.goods_taken"
+        - when: "!stock_item.is_service && sale.goods_taken"
           do: update
           table: stock_items
           where: "id == old.stock_item_id"
           set:
             quantity: "quantity + old.quantity - (old.sheets_cut > 0 && stock_item.quantity + old.quantity >= old.sheets_cut * stock_item.pieces ? old.sheets_cut * stock_item.pieces : 0)"
-        - when: "sale.goods_taken"
+        - when: "!stock_item.is_service && sale.goods_taken"
           do: insert
           table: stock_moves
           set:
@@ -3314,7 +3482,7 @@ tables:
             in_qty:        "old.quantity"
             out_qty:       "0"
             rate:          "old.price_base"
-        - when: "sale.goods_taken && old.sheets_cut > 0 && stock_item.quantity + old.quantity >= old.sheets_cut * stock_item.pieces"
+        - when: "!stock_item.is_service && sale.goods_taken && old.sheets_cut > 0 && stock_item.quantity + old.quantity >= old.sheets_cut * stock_item.pieces"
           do: insert
           table: stock_moves
           set:
@@ -3328,7 +3496,7 @@ tables:
             in_qty:        "0"
             out_qty:       "old.sheets_cut * stock_item.pieces"
             rate:          "old.cost_price"
-        - when: "sale.goods_taken && old.sheets_cut > 0 && stock_item.quantity + old.quantity >= old.sheets_cut * stock_item.pieces"
+        - when: "!stock_item.is_service && sale.goods_taken && old.sheets_cut > 0 && stock_item.quantity + old.quantity >= old.sheets_cut * stock_item.pieces"
           do: insert
           table: stock_moves
           set:
@@ -3346,13 +3514,15 @@ tables:
       icon: list-details
       color: cyan
       label: id
-      list: [sale, stock_item, quantity, price, line_total, sheets_cut, line_profit]
+      list: [sale, stock_item, quantity, price, line_total, worker, commission, sheets_cut, line_profit]
       search: [stock_item, sale]
       sort: id
       filters:
         - { field: sale,       type: select }
         - { field: stock_item, type: select }
         - { field: product,    type: select }
+        - { field: worker,     type: select }
+        - { field: is_service, type: boolean }
 
   # A delivery worker coming back with customers' money. Pick the worker,
   # add a line per factor they collected for - how much they handed over,
@@ -3360,6 +3530,47 @@ tables:
   # account and takes it off each customer's balance. What a worker was
   # given to collect and has not yet handed over is on every factor as
   # "With worker", and in the Money with Delivery Workers report.
+  # Work done: one row per service line of a posted factor - who did it,
+  # what it was worth, and their share. Written by posting the factor and
+  # removed by unposting it; a salary sheet line takes every row of its
+  # employee not yet on a sheet, and gives them back when it is removed.
+  worker_commissions:
+    company_scoped: true
+    columns:
+      entry_date: { type: date, required: true }
+      doc_no:     { type: string }
+      quantity:   { type: decimal, default: 0 }
+      amount:     { type: decimal, default: 0 }
+      percent:    { type: decimal, default: 0 }
+      commission: { type: decimal, default: 0 }
+    relations:
+      employee:     { type: belongs_to, table: employees }
+      sale:         { type: belongs_to, table: sales }
+      sale_line:    { type: belongs_to, table: sale_lines, on_delete: set_null }
+      product:      { type: belongs_to, table: products }
+      payroll_line: { type: belongs_to, table: payroll_lines, on_delete: set_null }
+    computed:
+      on_sheet:      { expr: "payroll_line_id != null", type: boolean }
+      on_sheet_flag: { expr: "payroll_line_id != null ? 1 : 0", type: int }
+      unbilled:      { expr: "payroll_line_id == null ? commission : 0", type: decimal }
+    ui:
+      icon: tools
+      color: grape
+      label: doc_no
+      list: [entry_date, product, quantity, commission, amount, percent, employee, doc_no, payroll_line]
+      search: [doc_no, employee, product]
+      sort: entry_date
+      summary:
+        totals: [amount, commission, unbilled]
+      filters:
+        - { field: employee,   type: select }
+        - { field: product,    type: select }
+        - { field: entry_date, type: date_range }
+        - { field: on_sheet,   type: boolean }
+      views:
+        - { label: Not on a sheet, filter: { on_sheet: false } }
+        - { label: On a sheet, filter: { on_sheet: true } }
+
   worker_settlements:
     company_scoped: true
     page: document
@@ -3575,12 +3786,14 @@ tables:
       sheets_cut: { type: decimal, default: 0, min: 0 }
     relations:
       sale_delivery: { type: belongs_to, table: sale_deliveries }
-      stock_item:    { type: belongs_to, table: stock_items }
+      stock_item:    { type: belongs_to, table: stock_items, only: { is_service: false } }
       # Written by the server from the delivery, so a sale can add up what
       # has left the warehouse for it.
       sale:          { type: belongs_to, table: sales }
     actions:
       on_create:
+        - guard: "!stock_item.is_service"
+          error: "A service has no stock: it is sold on the sale factor only."
         - guard: "new.quantity > 0"
           error: "A delivery line has to carry a quantity."
         - guard: "stock_item.pieces == 1 || new.quantity == round(new.quantity, 0)"
@@ -3901,12 +4114,14 @@ tables:
       cost_price: { type: decimal, default: 0, min: 0 }
     relations:
       sale_return: { type: belongs_to, table: sale_returns }
-      stock_item:  { type: belongs_to, table: stock_items }
+      stock_item:  { type: belongs_to, table: stock_items, only: { is_service: false } }
     computed:
       line_total: { expr: "quantity * price", type: decimal }
       line_cost:  { expr: "quantity * cost_price", type: decimal }
     actions:
       on_create:
+        - guard: "!stock_item.is_service"
+          error: "A service has no stock: it is sold on the sale factor only."
         - guard: "new.quantity > 0"
           error: "A return line has to carry a quantity."
         - do: update
@@ -4528,6 +4743,7 @@ tables:
       payments:  { type: has_many, table: salary_payments, foreign_key: employee_id }
       # The factors this employee took out as delivery worker.
       delivered_sales: { type: has_many, table: sales, foreign_key: delivery_worker_id }
+      work_done: { type: has_many, table: worker_commissions, foreign_key: employee_id }
     computed:
       # What one day (or, for an hourly employee, one hour) is worth - what
       # a payroll line starts from. A month is counted as 30 days.
@@ -4542,18 +4758,22 @@ tables:
       salary_owed:     { expr: "coalesce(sum(pay_lines.owed), 0)", type: decimal }
       owes_salary:     { expr: "coalesce(sum(pay_lines.owed), 0) > 0.005", type: boolean }
       unpaid_sheets:   { expr: "coalesce(sum(pay_lines.unpaid_flag), 0)", type: decimal }
+      # Commission on service work: all of it, and what the next salary
+      # sheet will take (not on a sheet yet).
+      commission_earned: { expr: "coalesce(sum(work_done.commission), 0)", type: decimal }
+      commission_due:    { expr: "coalesce(sum(work_done.unbilled), 0)", type: decimal }
     detail:
       hero: [name, position, salary_owed]
       groups:
         - { label: Pay,     fields: [pay_basis, pay_rate, day_rate, is_delivery_worker, active, hire_date] }
-        - { label: Balance, fields: [total_earned, total_paid, salary_owed, unpaid_sheets, advances_given, advance_balance] }
+        - { label: Balance, fields: [total_earned, total_paid, salary_owed, unpaid_sheets, advances_given, advance_balance, commission_earned, commission_due] }
         - { label: Contact, fields: [phone, code, father_name, note] }
-      related: [delivered_sales, pay_lines, payments, advances]
+      related: [work_done, delivered_sales, pay_lines, payments, advances]
     ui:
       icon: users
       color: grape
       label: name
-      list: [name, position, pay_basis, pay_rate, salary_owed, unpaid_sheets, advance_balance, is_delivery_worker, active]
+      list: [name, position, pay_basis, pay_rate, salary_owed, commission_due, unpaid_sheets, advance_balance, is_delivery_worker, active]
       search: [code, name, phone, position]
       sort: name
       filters:
@@ -4662,12 +4882,14 @@ tables:
       posted_net:     { type: decimal, default: 0 }
       posted_advance: { type: decimal, default: 0 }
       posted_expense: { type: decimal, default: 0 }
+      posted_commission: { type: decimal, default: 0 }
       note:           { type: text }
     relations:
       payroll_lines: { type: has_many, table: payroll_lines, foreign_key: payroll_id }
     computed:
       gross_total:     { expr: "coalesce(sum(payroll_lines.gross_pay), 0)", type: decimal }
       bonus_total:     { expr: "coalesce(sum(payroll_lines.bonus), 0)", type: decimal }
+      commission_total: { expr: "coalesce(sum(payroll_lines.commission), 0)", type: decimal }
       deduction_total: { expr: "coalesce(sum(payroll_lines.deduction), 0)", type: decimal }
       advance_total:   { expr: "coalesce(sum(payroll_lines.advance_recovered), 0)", type: decimal }
       expense_total:   { expr: "coalesce(sum(payroll_lines.salary_cost), 0)", type: decimal }
@@ -4680,17 +4902,19 @@ tables:
       lines: payroll_lines
       header: [period, pay_basis, from_date, to_date, sheet_date, note]
       header_summary: [period, pay_basis, sheet_date]
-      totals: [gross_total, bonus_total, deduction_total, advance_total, net_total, paid_total, owed_total, employee_count]
-      line_fields: [employee, days, rate, bonus, deduction, advance_recovered]
+      totals: [gross_total, commission_total, bonus_total, deduction_total, advance_total, net_total, paid_total, owed_total, employee_count]
+      # Commission is the employee's service work not yet on a sheet: filled
+      # on picking them and taken by the server when the line is saved.
+      line_fields: [employee, days, rate, commission, bonus, deduction, advance_recovered]
       line_total: net_pay
       carry:
-        employee: { days: usual_days, rate: day_rate }
+        employee: { days: usual_days, rate: day_rate, commission: commission_due }
     workflow:
       field: status
       locked: [approved, cancelled]
       transitions:
         - { from: draft, to: approved, label: "Approve", icon: check, color: green,
-            guard: "employee_count > 0 && expense_total > 0 && net_total >= 0",
+            guard: "employee_count > 0 && expense_total + commission_total > 0 && net_total >= 0",
             error: "A salary sheet needs at least one employee, and deductions and advances cannot be more than the pay." }
         - { from: approved, to: draft, label: "Undo approval", icon: arrow-back-up, color: orange,
             confirm: true, roles: [admin, manager, accountant],
@@ -4707,18 +4931,20 @@ tables:
             posted_net:     "new.net_total"
             posted_advance: "new.advance_total"
             posted_expense: "new.expense_total"
+            posted_commission: "new.commission_total"
         - when: "new.status == 'approved' && old.status == 'draft'"
           do: update
           table: payroll_lines
           where: "payroll_id == new.id"
           set:
             paid_advance: "advance_recovered"
-            pay_status:   "days * rate + bonus - deduction - advance_recovered > 0.005 ? 'unpaid' : 'paid'"
+            pay_status:   "days * rate + commission + bonus - deduction - advance_recovered > 0.005 ? 'unpaid' : 'paid'"
         - when: "new.status == 'approved' && old.status == 'draft'"
           do: post
           memo: "concat('Salaries ', new.period, ' - ', new.payroll_no)"
           lines:
             - { account: "6200", debit:  "new.expense_total" }
+            - { account: "2150", debit:  "new.commission_total" }
             - { account: "1250", credit: "new.advance_total" }
             - { account: "2100", credit: "new.net_total" }
         - when: "new.status == 'draft' && old.status == 'approved'"
@@ -4728,6 +4954,7 @@ tables:
             - { account: "2100", debit:  "old.posted_net" }
             - { account: "1250", debit:  "old.posted_advance" }
             - { account: "6200", credit: "old.posted_expense" }
+            - { account: "2150", credit: "old.posted_commission" }
         - when: "new.status == 'draft' && old.status == 'approved'"
           do: update
           table: payroll_lines
@@ -4743,14 +4970,15 @@ tables:
             posted_net:     "0"
             posted_advance: "0"
             posted_expense: "0"
+            posted_commission: "0"
     print:
       payroll:
         title: "Salary Sheet"
         blocks:
           - { block: letterhead }
           - { block: meta, fields: [payroll_no, period, pay_basis, from_date, to_date, sheet_date, status] }
-          - { block: lines, columns: [employee, days, rate, bonus, deduction, advance_recovered], numbered: true }
-          - { block: totals, fields: [gross_total, bonus_total, deduction_total, advance_total, net_total, paid_total, owed_total] }
+          - { block: lines, columns: [employee, days, rate, commission, bonus, deduction, advance_recovered], numbered: true }
+          - { block: totals, fields: [gross_total, commission_total, bonus_total, deduction_total, advance_total, net_total, paid_total, owed_total] }
           - { block: amount_in_words, of: net_total }
           - { block: signatures, names: [Prepared by, Approved by] }
     ui:
@@ -4779,6 +5007,9 @@ tables:
       bonus:             { type: decimal, default: 0, min: 0 }
       deduction:         { type: decimal, default: 0, min: 0 }
       advance_recovered: { type: decimal, default: 0, min: 0 }
+      # The employee's service commission not yet on a sheet when the line
+      # was saved - set by the server, never typed.
+      commission:        { type: decimal, default: 0, min: 0 }
       # Set when the sheet is approved, so an employee's advance balance
       # counts only what an approved sheet took back.
       paid_advance:      { type: decimal, default: 0 }
@@ -4789,29 +5020,56 @@ tables:
       payroll:  { type: belongs_to, table: payrolls }
       employee: { type: belongs_to, table: employees }
       payments: { type: has_many, table: salary_payments, foreign_key: payroll_line_id }
+      commissions: { type: has_many, table: worker_commissions, foreign_key: payroll_line_id }
     computed:
       title:       { expr: "concat(employee.name, ' - ', payroll.period)", type: string }
       gross_pay:   { expr: "days * rate", type: decimal }
       salary_cost: { expr: "days * rate + bonus - deduction", type: decimal }
-      net_pay:     { expr: "days * rate + bonus - deduction - advance_recovered", type: decimal }
-      earned:      { expr: "pay_status != 'draft' ? days * rate + bonus - deduction - advance_recovered : 0", type: decimal }
-      owed:        { expr: "pay_status == 'unpaid' || pay_status == 'partly_paid' ? days * rate + bonus - deduction - advance_recovered - paid_amount : 0", type: decimal }
+      net_pay:     { expr: "days * rate + commission + bonus - deduction - advance_recovered", type: decimal }
+      earned:      { expr: "pay_status != 'draft' ? days * rate + commission + bonus - deduction - advance_recovered : 0", type: decimal }
+      owed:        { expr: "pay_status == 'unpaid' || pay_status == 'partly_paid' ? days * rate + commission + bonus - deduction - advance_recovered - paid_amount : 0", type: decimal }
       unpaid_flag: { expr: "pay_status == 'unpaid' || pay_status == 'partly_paid' ? 1 : 0", type: int }
     actions:
       on_create:
         - guard: "employee.pay_basis == payroll.pay_basis || employee.pay_basis == 'daily' || employee.pay_basis == 'hourly'"
           error: "This employee is paid by another period: put them on a sheet of their own pay basis (monthly or weekly)."
-        - guard: "new.days * new.rate + new.bonus - new.deduction - new.advance_recovered >= 0"
+        - guard: "new.days * new.rate + employee.commission_due + new.bonus - new.deduction - new.advance_recovered >= 0"
           error: "Deductions and the advance taken back cannot be more than the pay."
         - guard: "new.advance_recovered <= employee.advance_balance + 0.005"
           error: "That is more than this employee's advance balance."
+        # The commission is what the employee's work done adds up to, not
+        # what the page sent - and that work is now on this line.
+        - do: update
+          table: payroll_lines
+          where: "id == new.id"
+          set:
+            commission: "employee.commission_due"
+        - do: update
+          table: worker_commissions
+          where: "employee_id == new.employee_id && payroll_line_id == null"
+          set:
+            payroll_line_id: "new.id"
       on_update:
         - guard: "new.employee_id == old.employee_id"
           error: "To put another employee on the sheet, remove this line and add a new one."
-        - guard: "new.days * new.rate + new.bonus - new.deduction - new.advance_recovered >= 0"
+        - guard: "new.days * new.rate + old.commission + new.bonus - new.deduction - new.advance_recovered >= 0"
           error: "Deductions and the advance taken back cannot be more than the pay."
         - guard: "new.advance_recovered <= employee.advance_balance + 0.005"
           error: "That is more than this employee's advance balance."
+        # Never typed: a changed commission is put back.
+        - when: "new.commission != old.commission"
+          do: update
+          table: payroll_lines
+          where: "id == new.id"
+          set:
+            commission: "old.commission"
+      # The work goes back to "not on a sheet", for the next one.
+      on_delete:
+        - do: update
+          table: worker_commissions
+          where: "payroll_line_id == old.id"
+          set:
+            payroll_line_id: "null"
     # "Pay" on an unpaid line opens a salary payment for what is still owed.
     convert:
       - to: salary_payments
@@ -4822,7 +5080,7 @@ tables:
       icon: user-check
       color: grape
       label: title
-      list: [employee, payroll, net_pay, paid_amount, owed, pay_status]
+      list: [employee, payroll, commission, net_pay, paid_amount, owed, pay_status]
       search: [employee, payroll]
       sort: id
       filters:
@@ -4870,7 +5128,7 @@ tables:
           where: "id == new.payroll_line_id"
           set:
             paid_amount: "paid_amount + new.amount"
-            pay_status:  "paid_amount + new.amount >= days * rate + bonus - deduction - advance_recovered - 0.005 ? 'paid' : 'partly_paid'"
+            pay_status:  "paid_amount + new.amount >= days * rate + commission + bonus - deduction - advance_recovered - 0.005 ? 'paid' : 'partly_paid'"
         - do: insert
           table: cash_book
           set:
@@ -5303,6 +5561,53 @@ reports:
     chart: { type: bar, x: bucket, y: [Collected] }
     limit: 400
 
+  # ---- Services and worker commission --------------------------------
+  commissions_by_worker:
+    title: Commission by Worker
+    icon: tools
+    table: worker_commissions
+    group_by: { field: employee.name, label: Worker }
+    params:
+      - { field: entry_date, type: date_range }
+      - { field: employee,   type: select }
+      - { field: product,    type: select }
+    metrics:
+      - { label: Work,           expr: "sum(amount)" }
+      - { label: Commission,     expr: "sum(commission)" }
+      - { label: Not on a sheet, expr: "sum(unbilled)" }
+      - { label: Jobs,           expr: "count()" }
+    sort: Commission
+    limit: 500
+
+  services_by_month:
+    title: Services by Month
+    icon: tools
+    table: worker_commissions
+    group_by: { field: entry_date, bucket: month, label: Month }
+    params:
+      - { field: entry_date, type: date_range }
+      - { field: employee,   type: select }
+      - { field: product,    type: select }
+    metrics:
+      - { label: Work,       expr: "sum(amount)" }
+      - { label: Commission, expr: "sum(commission)" }
+    chart: { type: bar, x: bucket, y: [Work, Commission] }
+
+  services_by_service:
+    title: Work by Service
+    icon: tools
+    table: worker_commissions
+    group_by: { field: product.name, label: Service }
+    params:
+      - { field: entry_date, type: date_range }
+      - { field: employee,   type: select }
+    metrics:
+      - { label: Quantity,   expr: "sum(quantity)" }
+      - { label: Work,       expr: "sum(amount)" }
+      - { label: Commission, expr: "sum(commission)" }
+    sort: Work
+    limit: 200
+
   unpaid_sales:
     title: Unpaid Sale Factors
     icon: report-money
@@ -5478,6 +5783,10 @@ dashboard:
     - { label: Stock Value,             report: stock_valuation,          metric: Value,     agg: sum,  icon: building-warehouse, color: yellow,
         roles: [admin, manager, accountant] }
     - { label: Salaries Owed,           report: salaries_owed,            metric: Owed,      agg: sum,  icon: cash-banknote,   color: grape,
+        roles: [admin, manager, accountant] }
+    - { label: Services This Month,     report: services_by_month,        metric: Work,      agg: last, icon: tools,            color: cyan,
+        roles: [admin, manager, accountant] }
+    - { label: Commission to Put on Salary, report: commissions_by_worker, metric: Not on a sheet, agg: sum, icon: tools,      color: grape,
         roles: [admin, manager, accountant] }
   charts:
     - sales_by_month
@@ -5676,6 +5985,35 @@ guide:
             - fa: "سطر ورق در فهرست اجناس، ورق‌های کامل، نیم‌ورق‌ها و یک‌سوم‌ها و مجموع **به حساب ورق** را نشان می‌دهد."
               ps: "د توکو په لېست کې د تختې کرښه بشپړې تختې، نیمې او دریمې برخې او ټول **په تختو حساب** ښيي."
               en: "A sheet's row in Products shows whole sheets, loose halves and thirds, and all of it **In sheets**."
+
+        - id: services
+          title: { fa: خدمات و سهم کارگر, ps: خدمتونه او د کارګر برخه, en: Services and the worker's commission }
+          summary:
+            fa: "CNC، نوار، فارسی‌بُری و دیگر کارها روی همان فاکتور فروش، با کارگری که آن را انجام داد."
+            ps: "CNC، نوار، فارسي پرې کول او نور کارونه په همغه د پلور بل کې، د هغه کارګر سره چې ترسره کړی یې دی."
+            en: "CNC, edge banding, miter cuts and other work on the same sale factor, with the worker who did it."
+          pages: [sales, products, worker_commissions, employees]
+          roles: [manager, accountant]
+          steps:
+            - fa: "هر خدمت یک جنس است با تیک **خدمت (بدون موجودی)**: واحد آن (دقیقه، متر، قطعه، برش)، **قیمت فروش** برای هر واحد و **فیصدی کارگر ٪**. در **اجناس** زیر تب **خدمات** پیدا می‌شوند."
+              ps: "هر خدمت یو توکی دی چې **خدمت (بې موجودۍ)** یې نښه شوی: واحد یې (دقیقه، متر، ټوټه، پرې کول)، د هر واحد **د پلور بیه** او **د کارګر فیصدي ٪**. په **توکو** کې د **خدمتونه** تب لاندې دي."
+              en: "Each service is a product ticked **Service (no stock)**: its unit (minute, meter, piece, cut), the **Sale price** per unit and the **Worker's commission %**. Find them under **Products** › **Services**."
+            - fa: "در فاکتور فروش، خدمت را مثل یک جنس در یک سطر انتخاب کنید، مقدار (مثلاً ۳۵ دقیقه CNC) را بنویسید و در **انجام‌دهنده** کارگر را انتخاب کنید."
+              ps: "د پلور په بل کې، خدمت د یو توکي په څېر په یوه کرښه کې وټاکئ، مقدار (لکه ۳۵ دقیقې CNC) ولیکئ او په **ترسره کوونکی** کې کارګر وټاکئ."
+              en: "On the sale factor, pick the service on a line like any product, type the quantity (say 35 minutes of CNC) and choose the worker in **Done by**."
+            - fa: "با **ثبت در حسابات**، سهم هر کارگر در **کار انجام‌شده** او نوشته می‌شود. خدمات موجودی را تغییر نمی‌دهند و به تحویل جنس یا برگشت فروش نمی‌روند."
+              ps: "په **په حساباتو کې ثبتول** سره، د هر کارګر برخه د هغه په **ترسره شوی کار** کې لیکل کېږي. خدمتونه موجودي نه بدلوي او د توکو سپارلو یا د پلور بېرته راګرځولو ته نه ځي."
+              en: "**Post to accounts** writes each worker's share into their **Work done**. Services move no stock and stay off the delivery and the sale return."
+            - fa: "در لیست معاش بعدی، با انتخاب کارمند ستون **سهم کار** خودش پُر می‌شود و با معاش پرداخت می‌شود."
+              ps: "د معاش په راتلونکي لیست کې، د کارکوونکي په ټاکلو سره **د کار برخه** پخپله ډکېږي او له معاش سره ورکول کېږي."
+              en: "On the next salary sheet, choosing the employee fills **Commission** by itself, and it is paid with the salary."
+          tips:
+            - fa: "سهم از مبلغ همان سطر حساب می‌شود (پیش از تخفیف فاکتور). گزارش **سهم کارگران** نشان می‌دهد هر کس چقدر کار کرده و چقدر هنوز در لیست معاش نیست."
+              ps: "برخه د همغې کرښې له مبلغ حسابېږي (د بل له تخفیف مخکې). د **د کارګرانو برخه** راپور ښيي چې هر چا څومره کار کړی او څومره لا د معاش په لیست کې نه ده."
+              en: "The share is worked out on the line's own amount (before the factor's discount). The **Commission by Worker** report shows each person's work and what is not on a salary sheet yet."
+            - fa: "فاکتوری که سهم کارگرانش در لیست معاش رفته باشد، لغو ثبت نمی‌شود؛ اول سطر آن کارمند را از لیست (پیش‌نویس) بردارید."
+              ps: "هغه بل چې د کارګرانو برخه یې د معاش لیست ته تللې وي، ثبت یې نه لغوه کېږي؛ لومړی د هغه کارکوونکي کرښه له (مسودې) لیست لرې کړئ."
+              en: "A factor whose commission is already on a salary sheet cannot be unposted; first remove that employee's line from the (draft) sheet."
 
         - id: worker_settlement
           title: { fa: تسویه با تحویل‌دهنده, ps: له سپارونکي سره تصفیه, en: Settle with a delivery worker }
@@ -5942,9 +6280,9 @@ guide:
             - fa: "**لیست‌های معاش** را باز کنید و **جدید** را بزنید. **نوع لیست** (ماهانه یا هفته‌وار) و **از تاریخ** / **تا تاریخ** را تعیین کنید."
               ps: "**د معاش لیستونه** پرانیزئ او **نوی** کېکاږئ. **د لیست ډول** (میاشتنی یا اونیز) او **له نېټې** / **تر نېټې** وټاکئ."
               en: "Open **Salary Sheets** and press **New**. Set **Sheet for** (monthly or weekly) and the **From** / **To** dates."
-            - fa: "برای هر کارمند: **روز / ساعت**، **نرخ**، **پاداش**، **کسر** و **کسر پیش‌پرداخت**."
-              ps: "د هر کارکوونکي لپاره: **ورځې / ساعتونه**، **نرخ**، **انعام**، **کمښت** او **د مخکې ورکړې کمښت**."
-              en: "For each employee: **Days / hours**, **Rate**, **Bonus**, **Deduction** and **Advance back**."
+            - fa: "برای هر کارمند: **روز / ساعت**، **نرخ**، **پاداش**، **کسر** و **کسر پیش‌پرداخت**. **سهم کار** (خدماتی که انجام داده و هنوز در لیست نیست) خودش پُر می‌شود."
+              ps: "د هر کارکوونکي لپاره: **ورځې / ساعتونه**، **نرخ**، **انعام**، **کمښت** او **د مخکې ورکړې کمښت**. **د کار برخه** (هغه خدمتونه چې ترسره کړي او لا په لیست کې نه دي) پخپله ډکېږي."
+              en: "For each employee: **Days / hours**, **Rate**, **Bonus**, **Deduction** and **Advance back**. **Commission** (their service work not on a sheet yet) fills itself."
             - fa: "**ذخیره و تایید** را بزنید. معاشات به عنوان بدهی ثبت می‌شوند و برای پرداخت آماده‌اند."
               ps: "**خوندي کول او تاییدول** کېکاږئ. معاشونه د پور په توګه ثبتېږي او د ورکړې لپاره چمتو دي."
               en: "Press **Save & Approve**. The salaries are booked as owed and ready to pay."

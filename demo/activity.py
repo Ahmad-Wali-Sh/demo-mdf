@@ -18,7 +18,10 @@ takes out, collecting the rest ("With worker") and settling when back;
 halves and thirds cut from sheets as they sell; customer and supplier
 payments; expenses; weekly salary sheets for the drivers, cutter and
 loader, a monthly one for the office, paid in full or in parts, with an
-advance taken back. The last days' deliveries are still with the workers,
+advance taken back. The workshop sells its work on the same factors - CNC by
+the minute, edge banding (navar) by the meter, miter cuts (farsi), panel
+cuts, hinge drilling - each line naming the worker who did it; posting the
+factor gives the worker their share, which the next salary sheet pays. The last days' deliveries are still with the workers,
 and part of the month's salaries is still owed.
 
 Every write goes through the API with the right person's login, so stock
@@ -178,6 +181,21 @@ for i, (name, cat, br, mm, size, colour, unit, cost, sale, mn, opening, sup) in 
     products[name] = {"id": p["id"], "cost": cost, "sale": sale, "half": 0, "third": 0, "opening": opening,
                       "supplier": sup, "sheet": False}
 
+# The workshop's work: (name, unit, price per unit, worker's commission %, who does it)
+SERVICES = [
+    ("CNC Cutting", "Minute", 45, 20, ["Zabih Rahmani"]),
+    ("Edge Banding Service (Navar)", "Meter", 25, 15, ["Habib Noorzai"]),
+    ("Miter Cut (Farsi)", "Piece", 60, 25, ["Habib Noorzai", "Sharif Hotak"]),
+    ("Panel Cutting", "Cut", 20, 30, ["Sharif Hotak"]),
+    ("Hinge Drilling", "Piece", 30, 25, ["Zabih Rahmani", "Habib Noorzai"]),
+]
+services = {}
+for i, (name, unit, price, pct, _) in enumerate(SERVICES):
+    p = create("/products", {"name": name, "is_service": True, "category_id": cats["Services"], "unit_id": units[unit],
+                             "sale_price": price, "commission_percent": pct, "cost_price": 0,
+                             "code": f"S-{i + 1:02d}", "default_warehouse_id": MAIN_WH})
+    services[name] = {"id": p["id"], "price": price}
+
 # The showroom keeps a few boards on display, with their pieces' cards.
 for name in ["MDF 18mm White", "MDF 18mm Walnut", "MDF 18mm High Gloss Grey", "Chipboard 16mm Melamine White"]:
     create("/stock_items", {"product_id": products[name]["id"], "warehouse_id": SHOWROOM})
@@ -200,6 +218,10 @@ cards = load_cards()
 
 def card(name, pieces=1, wh_id=MAIN_WH):
     return cards[products[name]["id"]][wh_id][pieces]
+
+
+def service_card(name):
+    return cards[services[name]["id"]][MAIN_WH][1]
 
 
 # (name, shop, city, credit limit, opening receivable)
@@ -233,6 +255,9 @@ STAFF = [
     ("Mariam Rahimi", "Accountant", "monthly", 18000, False),
     ("Farhad Azizi", "Storekeeper", "monthly", 13500, False),
     ("Omid Karimi", "Sales counter", "monthly", 15000, False),
+    # The workshop: a small wage and a share of the work they do.
+    ("Zabih Rahmani", "CNC operator", "weekly", 2500, False),
+    ("Habib Noorzai", "Edge banding and miter", "weekly", 1500, False),
 ]
 staff = {}
 for name, pos, basis, rate, driver in STAFF:
@@ -302,14 +327,31 @@ def pick_lines(n, pieces_ok=True):
     return out
 
 
+def service_lines(n):
+    """n lines of workshop work, each with who did it."""
+    out = []
+    for name, unit, price, _, workers in rng.sample(SERVICES, n):
+        qty = {"Minute": rng.choice([15, 20, 30, 45, 60, 90]), "Meter": rng.choice([10, 18, 25, 40, 60]),
+               "Piece": rng.choice([4, 6, 8, 12, 20]), "Cut": rng.choice([6, 10, 14, 20, 30])}[unit]
+        out.append({"stock_item_id": service_card(name)["id"], "quantity": qty, "price": price,
+                    "worker_id": staff[rng.choice(workers)]["id"]})
+    return out
+
+
 def sell(offset, kind):
-    """kind: walkin | credit | delivery | later"""
+    """kind: walkin | credit | delivery | later | service (the customer brought their own boards)"""
     global invoices, cuts
     as_("manager")
-    cust = walk_in if kind == "walkin" else rng.choice(customers)
+    cust = walk_in if kind in ("walkin", "service") else rng.choice(customers)
     n = rng.choice([1, 1, 2, 2, 3]) if kind == "walkin" else rng.choice([2, 3, 3, 4, 5])
+    # Service lines first: a line refused for stock is dropped from the end.
     body_lines = []
-    for name, pieces, qty, price in pick_lines(n):
+    if kind == "service":
+        body_lines = service_lines(rng.choice([1, 2, 2, 3]))
+        n = 0
+    elif rng.random() < (0.25 if kind == "walkin" else 0.45):
+        body_lines = service_lines(rng.choice([1, 1, 2]))
+    for name, pieces, qty, price in (pick_lines(n) if n else []):
         c = card(name, pieces)
         if float(c["available"]) < qty:
             continue
@@ -320,9 +362,11 @@ def sell(offset, kind):
     total = sum(l["quantity"] * l["price"] for l in body_lines)
     doc = {"customer_id": cust["id"], "sale_date": day(offset), "warehouse_id": MAIN_WH, "currency": "AFN",
            "exchange_rate": 1, "cash_account_id": MAIN, "sale_lines": body_lines}
-    if kind == "walkin":
+    if kind in ("walkin", "service"):
         doc |= {"customer_name": rng.choice(WALKIN_NAMES), "customer_phone": f"079{rng.randint(1000000, 9999999)}",
                 "paid_now": total}
+        if kind == "service":
+            doc["note"] = "Customer's own boards"
     elif kind == "credit":
         doc |= {"paid_now": rng.choice([0, 0, round(total * 0.3, -2), round(total * 0.5, -2)]),
                 "due_date": day(offset - 30)}
@@ -337,8 +381,10 @@ def sell(offset, kind):
     def payment(doc):
         # Paid in full, part paid or on credit - what the factor's form asks.
         net = sum(l["quantity"] * l["price"] for l in doc["sale_lines"]) - doc.get("discount_amount", 0)
-        if kind == "walkin":
+        if kind in ("walkin", "service"):
             doc["paid_now"] = net
+        if kind == "delivery" and doc.get("paid_now", 0) >= net:
+            doc["paid_now"] = 0   # the worker collects it all
         paid = doc.get("paid_now", 0)
         doc["payment"] = "credit" if paid == 0 else "full" if paid >= net else "part"
     # The local count does not follow the sheets a half or third cuts, so the
@@ -355,7 +401,7 @@ def sell(offset, kind):
             if not doc["sale_lines"]:
                 return None
             total = sum(l["quantity"] * l["price"] for l in doc["sale_lines"])
-            doc["paid_now"] = total if kind == "walkin" else min(doc.get("paid_now", 0), total)
+            doc["paid_now"] = total if kind in ("walkin", "service") else min(doc.get("paid_now", 0), total)
             doc.pop("discount_amount", None)
     invoices += 1
     s = move("/sales", s["id"], "posted")
@@ -473,7 +519,7 @@ for offset in range(DAYS - 1, -1, -1):
         sl = rows("/sale_lines", f"&f[sale]={s['id']}")
         create("/sale_deliveries", {"sale_id": s["id"], "delivery_date": day(offset), "delivered_by": "Customer's own truck",
                                     "sale_delivery_lines": [{"stock_item_id": l["stock_item_id"], "quantity": l["quantity"]}
-                                                            for l in sl]})
+                                                            for l in sl if not l["is_service"]]})
         later.remove((o, s))
         cards = load_cards()
 
@@ -492,7 +538,7 @@ for offset in range(DAYS - 1, -1, -1):
 
     # Selling.
     for _ in range(rng.choice([4, 5, 5, 6, 7])):
-        kind = rng.choices(["walkin", "credit", "delivery", "later"], [40, 27, 30, 3])[0]
+        kind = rng.choices(["walkin", "credit", "delivery", "later", "service"], [38, 26, 28, 3, 5])[0]
         sell(offset, kind)
 
     if offset % 3 == 0:
@@ -573,8 +619,10 @@ for offset in range(DAYS - 1, -1, -1):
 
 # Something comes back, and something breaks.
 as_("manager")
-s = next(x for x in rows("/sales", "&f[status]=posted") if x["customer_id"] != walk_in["id"] and float(x["worker_pending"]) == 0)
-sl = rows("/sale_lines", f"&f[sale]={s['id']}")[0]
+for s in [x for x in rows("/sales", "&f[status]=posted") if x["customer_id"] != walk_in["id"] and float(x["worker_pending"]) == 0]:
+    sl = next((l for l in rows("/sale_lines", f"&f[sale]={s['id']}") if not l["is_service"]), None)
+    if sl:
+        break
 r = create("/sale_returns", {"customer_id": s["customer_id"], "sale_id": s["id"], "return_date": day(8), "warehouse_id": MAIN_WH,
                              "currency": "AFN", "exchange_rate": 1, "reason": "Wrong colour",
                              "sale_return_lines": [{"stock_item_id": sl["stock_item_id"], "quantity": 1, "price": sl["price"]}]})
