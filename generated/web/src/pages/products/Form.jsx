@@ -38,14 +38,27 @@ import { useT } from '../../i18n.jsx';
 import { defaultsFor, useFieldDefaults } from '../../hooks/useFieldDefaults.js';
 import { ManageButton, canManage } from '../../managers.jsx';
 import { useAuth } from '../../auth/AuthContext.jsx';
+// ui.show_if: a field drawn - and sent - only while its condition holds.
+const SHOW_IF = {
+  commission_percent: (row) => row.is_service,
+  half_price: (row) => (!row.is_service),
+  third_price: (row) => (!row.is_service),
+  thickness_mm: (row) => (!row.is_service),
+  size: (row) => (!row.is_service),
+  color: (row) => (!row.is_service),
+  brand_id: (row) => (!row.is_service),
+};
+const shown = (key, row) => !SHOW_IF[key] || Boolean(SHOW_IF[key](row));
 
 // A new record starts at the schema's own defaults, not at blank. A
 // required enum whose column declares `default: open` has to arrive as
 // 'open', or saving it unchanged trips the column's CHECK constraint.
 const DEFAULT_VALUES = {
   name: '',
+  is_service: false,
   category_id: null,
   sale_price: 0,
+  commission_percent: 0,
   half_price: 0,
   third_price: 0,
   cost_price: 0,
@@ -74,6 +87,8 @@ const DEFAULT_VALUES = {
 // of as a failed request.
 function validate(values, t) {
   const errors = {};
+  // A hidden field is never wrong.
+  const hide = (key) => SHOW_IF[key] && !shown(key, values);
   if (values.name === '' || values.name === null || values.name === undefined) {
     errors.name = t('ui.is_required', '{field} is required', { field: t("products.name", "Name") });
   }
@@ -85,6 +100,19 @@ function validate(values, t) {
       errors.sale_price = t('ui.must_be_at_least', '{field} must be at least {min}', { field: t("products.sale_price", "Sale Price"), min: 0 });
     }
   }
+  if (!hide("commission_percent")) {
+  if (values.commission_percent !== '' && values.commission_percent !== null && values.commission_percent !== undefined) {
+    const n = Number(values.commission_percent);
+    if (!Number.isFinite(n)) {
+      errors.commission_percent = t('ui.must_be_number', '{field} must be a number', { field: t("products.commission_percent", "Commission Percent") });
+    } else if (n < 0) {
+      errors.commission_percent = t('ui.must_be_at_least', '{field} must be at least {min}', { field: t("products.commission_percent", "Commission Percent"), min: 0 });
+    } else if (n > 100) {
+      errors.commission_percent = t('ui.must_be_at_most', '{field} must be at most {max}', { field: t("products.commission_percent", "Commission Percent"), max: 100 });
+    }
+  }
+  }
+  if (!hide("half_price")) {
   if (values.half_price !== '' && values.half_price !== null && values.half_price !== undefined) {
     const n = Number(values.half_price);
     if (!Number.isFinite(n)) {
@@ -93,6 +121,8 @@ function validate(values, t) {
       errors.half_price = t('ui.must_be_at_least', '{field} must be at least {min}', { field: t("products.half_price", "Half Price"), min: 0 });
     }
   }
+  }
+  if (!hide("third_price")) {
   if (values.third_price !== '' && values.third_price !== null && values.third_price !== undefined) {
     const n = Number(values.third_price);
     if (!Number.isFinite(n)) {
@@ -100,6 +130,7 @@ function validate(values, t) {
     } else if (n < 0) {
       errors.third_price = t('ui.must_be_at_least', '{field} must be at least {min}', { field: t("products.third_price", "Third Price"), min: 0 });
     }
+  }
   }
   if (values.cost_price !== '' && values.cost_price !== null && values.cost_price !== undefined) {
     const n = Number(values.cost_price);
@@ -109,6 +140,7 @@ function validate(values, t) {
       errors.cost_price = t('ui.must_be_at_least', '{field} must be at least {min}', { field: t("products.cost_price", "Cost Price"), min: 0 });
     }
   }
+  if (!hide("thickness_mm")) {
   if (values.thickness_mm !== '' && values.thickness_mm !== null && values.thickness_mm !== undefined) {
     const n = Number(values.thickness_mm);
     if (!Number.isFinite(n)) {
@@ -116,6 +148,13 @@ function validate(values, t) {
     } else if (n < 0) {
       errors.thickness_mm = t('ui.must_be_at_least', '{field} must be at least {min}', { field: t("products.thickness_mm", "Thickness Mm"), min: 0 });
     }
+  }
+  }
+  if (!hide("size")) {
+  }
+  if (!hide("color")) {
+  }
+  if (!hide("brand_id")) {
   }
   if (values.cut === '' || values.cut === null || values.cut === undefined) {
     errors.cut = t('ui.is_required', '{field} is required', { field: t("products.cut", "Cut") });
@@ -238,7 +277,9 @@ function ProductsFormInner({ initial, record, isNew, id, navigate, queryClient, 
   const andNew = useRef(false);
 
   async function handleSubmit(submitted) {
-    const values = submitted;
+    // A hidden field is not an answer: it goes as it started.
+    const values = { ...submitted };
+    for (const key of Object.keys(SHOW_IF)) if (!shown(key, values)) values[key] = DEFAULT_VALUES[key] ?? null;
     const startNext = andNew.current;
     andNew.current = false;
     setSaving(true);
@@ -379,6 +420,11 @@ function ProductsFormInner({ initial, record, isNew, id, navigate, queryClient, 
               required={ true }
               {...form.getInputProps("name")}
             />
+            <Switch
+              label={t("products.is_service", "Is Service")}
+              mt="lg"
+              {...form.getInputProps("is_service", { type: 'checkbox' })}
+            />
             <RelationSelect
               table="product_categories"
               labelKey="name"
@@ -396,6 +442,18 @@ function ProductsFormInner({ initial, record, isNew, id, navigate, queryClient, 
               min={ 0 }
               {...form.getInputProps("sale_price")}
             />
+            {shown("commission_percent", form.values) && (<>
+            <NumberInput
+              label={t("products.commission_percent", "Commission Percent")}
+              required={ false }
+              decimalScale={2}
+              fixedDecimalScale
+              min={ 0 }
+              max={ 100 }
+              {...form.getInputProps("commission_percent")}
+            />
+            </>)}
+            {shown("half_price", form.values) && (<>
             <NumberInput
               label={t("products.half_price", "Half Price")}
               required={ false }
@@ -404,6 +462,8 @@ function ProductsFormInner({ initial, record, isNew, id, navigate, queryClient, 
               min={ 0 }
               {...form.getInputProps("half_price")}
             />
+            </>)}
+            {shown("third_price", form.values) && (<>
             <NumberInput
               label={t("products.third_price", "Third Price")}
               required={ false }
@@ -412,6 +472,7 @@ function ProductsFormInner({ initial, record, isNew, id, navigate, queryClient, 
               min={ 0 }
               {...form.getInputProps("third_price")}
             />
+            </>)}
             <NumberInput
               label={t("products.cost_price", "Cost Price")}
               required={ false }
@@ -429,6 +490,7 @@ function ProductsFormInner({ initial, record, isNew, id, navigate, queryClient, 
               error={form.errors.unit_id}
               onChange={(v) => form.setFieldValue("unit_id", v)}
             />
+            {shown("thickness_mm", form.values) && (<>
             <NumberInput
               label={t("products.thickness_mm", "Thickness Mm")}
               required={ false }
@@ -437,16 +499,22 @@ function ProductsFormInner({ initial, record, isNew, id, navigate, queryClient, 
               min={ 0 }
               {...form.getInputProps("thickness_mm")}
             />
+            </>)}
+            {shown("size", form.values) && (<>
             <TextInput
               label={t("products.size", "Size")}
               required={ false }
               {...form.getInputProps("size")}
             />
+            </>)}
+            {shown("color", form.values) && (<>
             <TextInput
               label={t("products.color", "Color")}
               required={ false }
               {...form.getInputProps("color")}
             />
+            </>)}
+            {shown("brand_id", form.values) && (<>
             <RelationSelect
               table="brands"
               labelKey="name"
@@ -456,6 +524,7 @@ function ProductsFormInner({ initial, record, isNew, id, navigate, queryClient, 
               error={form.errors.brand_id}
               onChange={(v) => form.setFieldValue("brand_id", v)}
             />
+            </>)}
             <RelationSelect
               table="warehouses"
               labelKey="name"

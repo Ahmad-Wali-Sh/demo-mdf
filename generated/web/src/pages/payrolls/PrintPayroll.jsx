@@ -52,6 +52,7 @@ const LINES_2 = [
   { key: "employee_label", labelKey: "payroll_lines.employee", label: "Employee", kind: "string", numeric: false },
   { key: "days", labelKey: "payroll_lines.days", label: "Days", kind: "decimal", numeric: true },
   { key: "rate", labelKey: "payroll_lines.rate", label: "Rate", kind: "decimal", numeric: true },
+  { key: "commission", labelKey: "payroll_lines.commission", label: "Commission", kind: "decimal", numeric: true },
   { key: "bonus", labelKey: "payroll_lines.bonus", label: "Bonus", kind: "decimal", numeric: true },
   { key: "deduction", labelKey: "payroll_lines.deduction", label: "Deduction", kind: "decimal", numeric: true },
   { key: "advance_recovered", labelKey: "payroll_lines.advance_recovered", label: "Advance Recovered", kind: "decimal", numeric: true },
@@ -59,6 +60,7 @@ const LINES_2 = [
 
 const TOTALS_3 = [
   { key: "gross_total", labelKey: "payrolls.gross_total", label: "Gross Total", kind: "decimal" },
+  { key: "commission_total", labelKey: "payrolls.commission_total", label: "Commission Total", kind: "decimal" },
   { key: "bonus_total", labelKey: "payrolls.bonus_total", label: "Bonus Total", kind: "decimal" },
   { key: "deduction_total", labelKey: "payrolls.deduction_total", label: "Deduction Total", kind: "decimal" },
   { key: "advance_total", labelKey: "payrolls.advance_total", label: "Advance Total", kind: "decimal" },
@@ -227,7 +229,7 @@ export default function PayrollsPrintPayroll({ embedded = false, onReady } = {})
               {/* Compiled from the document's line_total, so the printed
                   amount is the same arithmetic the grid showed and the
                   server stored. */}
-              <Table.Td className="numeric-cell">{formatDecimal(Number(((((line.days * line.rate) + line.bonus) - line.deduction) - line.advance_recovered) ?? 0))}</Table.Td>
+              <Table.Td className="numeric-cell">{formatDecimal(Number((((((line.days * line.rate) + line.commission) + line.bonus) - line.deduction) - line.advance_recovered) ?? 0))}</Table.Td>
             </Table.Tr>
           ))}
         </Table.Tbody>

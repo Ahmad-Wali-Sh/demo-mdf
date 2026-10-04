@@ -9,7 +9,7 @@
 // below it, which is the one thing a dashboard must never do.
 import { useQuery } from '@tanstack/react-query';
 import { Box, Group, Paper, SimpleGrid, Skeleton, Stack, Text } from '@mantine/core';
-import { IconBuildingWarehouse, IconCashBanknote, IconCashRegister, IconDashboard, IconFileInvoice, IconReportMoney, IconScale, IconTrendingDown, IconTrendingUp, IconTruckDelivery } from '@tabler/icons-react';
+import { IconBuildingWarehouse, IconCashBanknote, IconCashRegister, IconDashboard, IconFileInvoice, IconReportMoney, IconScale, IconTools, IconTrendingDown, IconTrendingUp, IconTruckDelivery } from '@tabler/icons-react';
 import { apiGet } from '../api/client.js';
 import { formatDecimal, formatInteger } from '../format.js';
 import { accentVars, styleTokens } from '../theme.js';
@@ -127,6 +127,28 @@ const CARDS = [
     color: "grape",
     roles: ["admin", "manager", "accountant"],
     Icon: IconCashBanknote,
+  },
+  {
+    labelKey: "card.Services This Month",
+    label: "Services This Month",
+    report: "services_by_month",
+    metric: "work",
+    kind: "decimal",
+    agg: "last",
+    color: "cyan",
+    roles: ["admin", "manager", "accountant"],
+    Icon: IconTools,
+  },
+  {
+    labelKey: "card.Commission to Put on Salary",
+    label: "Commission to Put on Salary",
+    report: "commissions_by_worker",
+    metric: "not_on_a_sheet",
+    kind: "decimal",
+    agg: "sum",
+    color: "grape",
+    roles: ["admin", "manager", "accountant"],
+    Icon: IconTools,
   },
 ];
 

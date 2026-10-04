@@ -110,6 +110,28 @@ const COLUMNS = [
     fit: "nowrap",
   },
   {
+    key: "worker_label",
+    // labelKey is what a translation overrides; label is the English
+    // text the schema produced, used when there is no translation.
+    labelKey: "sale_lines.worker",
+    label: "Worker",
+    kind: "string",
+    numeric: false,
+    isLink: false,
+    fit: "name",
+  },
+  {
+    key: "commission",
+    // labelKey is what a translation overrides; label is the English
+    // text the schema produced, used when there is no translation.
+    labelKey: "sale_lines.commission",
+    label: "Commission",
+    kind: "decimal",
+    numeric: true,
+    isLink: false,
+    fit: "nowrap",
+  },
+  {
     key: "sheets_cut",
     // labelKey is what a translation overrides; label is the English
     // text the schema produced, used when there is no translation.
@@ -160,6 +182,20 @@ const FILTERS = [
     optionsTable: "products",
     optionsLabelKey: "name",
   },
+  {
+    field: "worker",
+    labelKey: "sale_lines.worker",
+    label: "Worker",
+    type: "select",
+    optionsTable: "employees",
+    optionsLabelKey: "name",
+  },
+  {
+    field: "is_service",
+    labelKey: "sale_lines.is_service",
+    label: "Is Service",
+    type: "boolean",
+  },
 ];
 
 // Enum values get a stable color by position rather than a semantic one -
@@ -195,8 +231,11 @@ const IMPORT_FIELDS = [
   { key: "price", label: "Price", labelKey: "sale_lines.price", kind: "decimal", required: true },
   { key: "cost_price", label: "Cost Price", labelKey: "sale_lines.cost_price", kind: "decimal", required: false },
   { key: "sheets_cut", label: "Sheets Cut", labelKey: "sale_lines.sheets_cut", kind: "decimal", required: false },
+  { key: "is_service", label: "Is Service", labelKey: "sale_lines.is_service", kind: "boolean", required: false },
+  { key: "commission_percent", label: "Commission Percent", labelKey: "sale_lines.commission_percent", kind: "decimal", required: false },
   { key: "sale_id", label: "Sale", labelKey: "sale_lines.sale", kind: "relation", required: false, table: "sales", targetLabel: "sale_no" },
   { key: "stock_item_id", label: "Stock Item", labelKey: "sale_lines.stock_item", kind: "relation", required: false, table: "stock_items", targetLabel: "title" },
+  { key: "worker_id", label: "Worker", labelKey: "sale_lines.worker", kind: "relation", required: false, table: "employees", targetLabel: "name" },
   { key: "product_id", label: "Product", labelKey: "sale_lines.product", kind: "relation", required: false, table: "products", targetLabel: "name" },
 ];
 

@@ -23,6 +23,7 @@ const PRINT_LIMIT = 2000;
 const SUMMARY = {
   totals: [
     { key: "salary_owed", labelKey: "employees.salary_owed", label: "Salary Owed", kind: "decimal" },
+    { key: "commission_due", labelKey: "employees.commission_due", label: "Commission Due", kind: "decimal" },
     { key: "unpaid_sheets", labelKey: "employees.unpaid_sheets", label: "Unpaid Sheets", kind: "decimal" },
     { key: "advance_balance", labelKey: "employees.advance_balance", label: "Advance Balance", kind: "decimal" },
   ],
@@ -38,6 +39,7 @@ const COLUMNS = [
   { key: "pay_basis", labelKey: "employees.pay_basis", label: "Pay Basis", kind: "enum", numeric: false },
   { key: "pay_rate", labelKey: "employees.pay_rate", label: "Pay Rate", kind: "decimal", numeric: true },
   { key: "salary_owed", labelKey: "employees.salary_owed", label: "Salary Owed", kind: "decimal", numeric: true },
+  { key: "commission_due", labelKey: "employees.commission_due", label: "Commission Due", kind: "decimal", numeric: true },
   { key: "unpaid_sheets", labelKey: "employees.unpaid_sheets", label: "Unpaid Sheets", kind: "decimal", numeric: true },
   { key: "advance_balance", labelKey: "employees.advance_balance", label: "Advance Balance", kind: "decimal", numeric: true },
   { key: "is_delivery_worker", labelKey: "employees.is_delivery_worker", label: "Is Delivery Worker", kind: "boolean", numeric: false },

@@ -34,6 +34,7 @@ const SUMMARY = {
 const COLUMNS = [
   { key: "employee_label", labelKey: "payroll_lines.employee", label: "Employee", kind: "string", numeric: false },
   { key: "payroll_label", labelKey: "payroll_lines.payroll", label: "Payroll", kind: "string", numeric: false },
+  { key: "commission", labelKey: "payroll_lines.commission", label: "Commission", kind: "decimal", numeric: true },
   { key: "net_pay", labelKey: "payroll_lines.net_pay", label: "Net Pay", kind: "decimal", numeric: true },
   { key: "paid_amount", labelKey: "payroll_lines.paid_amount", label: "Paid Amount", kind: "decimal", numeric: true },
   { key: "owed", labelKey: "payroll_lines.owed", label: "Owed", kind: "decimal", numeric: true },

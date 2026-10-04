@@ -47,7 +47,7 @@ import {
 } from '@mantine/core';
 import { useDebouncedValue } from '@mantine/hooks';
 import { notifications } from '@mantine/notifications';
-import { IconAlertCircle, IconAlertTriangle, IconArrowLeft, IconArrowRight, IconArrowsExchange, IconBookmark, IconBuildingFactory2, IconBuildingWarehouse, IconCalendarStats, IconCash, IconCashBanknote, IconCashRegister, IconChartBar, IconChartLine, IconCoins, IconFileExport, IconFileSpreadsheet, IconFileTypeCsv, IconFilter, IconLayoutColumns, IconPrinter, IconReceipt, IconReceipt2, IconReportMoney, IconScale, IconSearch, IconStack2, IconTable, IconTruck, IconTruckDelivery, IconTruckLoading, IconUsers, IconWallet, IconX } from '@tabler/icons-react';
+import { IconAlertCircle, IconAlertTriangle, IconArrowLeft, IconArrowRight, IconArrowsExchange, IconBookmark, IconBuildingFactory2, IconBuildingWarehouse, IconCalendarStats, IconCash, IconCashBanknote, IconCashRegister, IconChartBar, IconChartLine, IconCoins, IconFileExport, IconFileSpreadsheet, IconFileTypeCsv, IconFilter, IconLayoutColumns, IconPrinter, IconReceipt, IconReceipt2, IconReportMoney, IconScale, IconSearch, IconStack2, IconTable, IconTools, IconTruck, IconTruckDelivery, IconTruckLoading, IconUsers, IconWallet, IconX } from '@tabler/icons-react';
 import { apiDownload, apiGet } from '../../api/client.js';
 import { writeFilters } from '../../api/listParams.js';
 import { formatValue, isNumericKind } from '../../format.js';
@@ -364,13 +364,14 @@ const TABLES = [
       { key: "pay_basis", label: "Pay Basis", kind: "enum" },
       { key: "pay_rate", label: "Pay Rate", kind: "decimal" },
       { key: "salary_owed", label: "Salary Owed", kind: "decimal" },
+      { key: "commission_due", label: "Commission Due", kind: "decimal" },
       { key: "unpaid_sheets", label: "Unpaid Sheets", kind: "decimal" },
       { key: "advance_balance", label: "Advance Balance", kind: "decimal" },
       { key: "is_delivery_worker", label: "Is Delivery Worker", kind: "boolean" },
       { key: "active", label: "Active", kind: "boolean" },
     ],
-    exportable: ["name", "position", "pay_basis", "pay_rate", "salary_owed", "unpaid_sheets", "advance_balance", "is_delivery_worker", "active"],
-    sortKeys: ["id", "active", "code", "father_name", "hire_date", "is_delivery_worker", "name", "note", "pay_basis", "pay_rate", "phone", "position", "company_id", "created_at", "updated_at", "advance_balance", "advances_given", "day_rate", "owes_salary", "salary_owed", "total_earned", "total_paid", "unpaid_sheets", "usual_days"],
+    exportable: ["name", "position", "pay_basis", "pay_rate", "salary_owed", "commission_due", "unpaid_sheets", "advance_balance", "is_delivery_worker", "active"],
+    sortKeys: ["id", "active", "code", "father_name", "hire_date", "is_delivery_worker", "name", "note", "pay_basis", "pay_rate", "phone", "position", "company_id", "created_at", "updated_at", "advance_balance", "advances_given", "commission_due", "commission_earned", "day_rate", "owes_salary", "salary_owed", "total_earned", "total_paid", "unpaid_sheets", "usual_days"],
     searchable: true,
     filters: [
       {
@@ -549,13 +550,14 @@ const TABLES = [
     columns: [
       { key: "employee_label", label: "Employee", kind: "string" },
       { key: "payroll_label", label: "Payroll", kind: "string" },
+      { key: "commission", label: "Commission", kind: "decimal" },
       { key: "net_pay", label: "Net Pay", kind: "decimal" },
       { key: "paid_amount", label: "Paid Amount", kind: "decimal" },
       { key: "owed", label: "Owed", kind: "decimal" },
       { key: "pay_status", label: "Pay Status", kind: "enum" },
     ],
-    exportable: ["employee_label", "payroll_label", "net_pay", "paid_amount", "owed", "pay_status"],
-    sortKeys: ["id", "advance_recovered", "bonus", "days", "deduction", "paid_advance", "paid_amount", "pay_status", "rate", "company_id", "employee_id", "payroll_id", "created_at", "updated_at", "earned", "gross_pay", "net_pay", "owed", "salary_cost", "title", "unpaid_flag", "employee_label", "payroll_label"],
+    exportable: ["employee_label", "payroll_label", "commission", "net_pay", "paid_amount", "owed", "pay_status"],
+    sortKeys: ["id", "advance_recovered", "bonus", "commission", "days", "deduction", "paid_advance", "paid_amount", "pay_status", "rate", "company_id", "employee_id", "payroll_id", "created_at", "updated_at", "earned", "gross_pay", "net_pay", "owed", "salary_cost", "title", "unpaid_flag", "employee_label", "payroll_label"],
     searchable: true,
     filters: [
       {
@@ -596,7 +598,7 @@ const TABLES = [
       { key: "status", label: "Status", kind: "enum" },
     ],
     exportable: ["payroll_no", "period", "pay_basis", "sheet_date", "employee_count", "net_total", "paid_total", "owed_total", "unpaid_count", "status"],
-    sortKeys: ["id", "from_date", "note", "pay_basis", "payroll_no", "period", "posted_advance", "posted_expense", "posted_net", "sheet_date", "status", "to_date", "company_id", "created_at", "updated_at", "advance_total", "bonus_total", "deduction_total", "employee_count", "expense_total", "gross_total", "net_total", "owed_total", "paid_total", "unpaid_count"],
+    sortKeys: ["id", "from_date", "note", "pay_basis", "payroll_no", "period", "posted_advance", "posted_commission", "posted_expense", "posted_net", "sheet_date", "status", "to_date", "company_id", "created_at", "updated_at", "advance_total", "bonus_total", "commission_total", "deduction_total", "employee_count", "expense_total", "gross_total", "net_total", "owed_total", "paid_total", "unpaid_count"],
     searchable: true,
     filters: [
       {
@@ -649,7 +651,7 @@ const TABLES = [
       { key: "is_low", label: "Is Low", kind: "boolean" },
     ],
     exportable: ["code", "name", "category_label", "thickness_mm", "size", "stock", "loose_halves", "loose_thirds", "stock_in_sheets", "sale_price", "half_price", "is_low"],
-    sortKeys: ["id", "active", "barcode", "code", "color", "cost_price", "cut", "half_price", "max_stock", "min_stock", "name", "note", "photo", "sale_price", "size", "thickness_mm", "third_price", "company_id", "brand_id", "category_id", "default_warehouse_id", "half_product_id", "sheet_id", "sheet_card_id", "third_product_id", "unit_id", "created_at", "updated_at", "is_low", "is_over", "loose_halves", "loose_thirds", "stock", "stock_in_sheets", "stock_value", "brand_label", "category_label", "default_warehouse_label", "half_product_label", "sheet_label", "sheet_card_label", "third_product_label", "unit_label"],
+    sortKeys: ["id", "active", "barcode", "code", "color", "commission_percent", "cost_price", "cut", "half_price", "is_service", "max_stock", "min_stock", "name", "note", "photo", "sale_price", "size", "thickness_mm", "third_price", "company_id", "brand_id", "category_id", "default_warehouse_id", "half_product_id", "sheet_id", "sheet_card_id", "third_product_id", "unit_id", "created_at", "updated_at", "is_low", "is_over", "loose_halves", "loose_thirds", "stock", "stock_in_sheets", "stock_value", "brand_label", "category_label", "default_warehouse_label", "half_product_label", "sheet_label", "sheet_card_label", "third_product_label", "unit_label"],
     searchable: true,
     filters: [
       {
@@ -707,6 +709,11 @@ const TABLES = [
       {
         field: "active",
         label: "Active",
+        type: "boolean",
+      },
+      {
+        field: "is_service",
+        label: "Is Service",
         type: "boolean",
       },
     ],
@@ -984,11 +991,13 @@ const TABLES = [
       { key: "quantity", label: "Quantity", kind: "decimal" },
       { key: "price", label: "Price", kind: "decimal" },
       { key: "line_total", label: "Line Total", kind: "decimal" },
+      { key: "worker_label", label: "Worker", kind: "string" },
+      { key: "commission", label: "Commission", kind: "decimal" },
       { key: "sheets_cut", label: "Sheets Cut", kind: "decimal" },
       { key: "line_profit", label: "Line Profit", kind: "decimal" },
     ],
-    exportable: ["sale_label", "stock_item_label", "quantity", "price", "line_total", "sheets_cut", "line_profit"],
-    sortKeys: ["id", "cost_price", "price", "price_base", "quantity", "sheets_cut", "company_id", "product_id", "sale_id", "stock_item_id", "created_at", "updated_at", "line_cost", "line_profit", "line_total", "line_total_base", "product_label", "sale_label", "stock_item_label"],
+    exportable: ["sale_label", "stock_item_label", "quantity", "price", "line_total", "worker_label", "commission", "sheets_cut", "line_profit"],
+    sortKeys: ["id", "commission_percent", "cost_price", "is_service", "price", "price_base", "quantity", "sheets_cut", "company_id", "product_id", "sale_id", "stock_item_id", "worker_id", "created_at", "updated_at", "commission", "line_cost", "line_profit", "line_total", "line_total_base", "product_label", "sale_label", "stock_item_label", "worker_label"],
     searchable: true,
     filters: [
       {
@@ -1011,6 +1020,18 @@ const TABLES = [
         type: "select",
         optionsTable: "products",
         optionsLabelKey: "name",
+      },
+      {
+        field: "worker",
+        label: "Worker",
+        type: "select",
+        optionsTable: "employees",
+        optionsLabelKey: "name",
+      },
+      {
+        field: "is_service",
+        label: "Is Service",
+        type: "boolean",
       },
     ],
   },
@@ -1095,7 +1116,7 @@ const TABLES = [
       { key: "status", label: "Status", kind: "enum" },
     ],
     exportable: ["sale_no", "sale_date", "customer_label", "customer_name", "net_total_base", "payment", "balance_due", "delivery_worker_label", "worker_pending", "status"],
-    sortKeys: ["id", "currency", "customer_name", "customer_phone", "discount_amount", "discount_percent", "due_date", "exchange_rate", "goods_taken", "note", "paid_now", "payment", "posted_cost", "posted_paid", "posted_total", "sale_date", "sale_no", "status", "company_id", "cash_account_id", "customer_id", "delivery_worker_id", "warehouse_id", "created_at", "updated_at", "balance_due", "delivered_qty", "discount_total", "gross_profit", "gross_total", "item_count", "net_total", "net_total_base", "paid_base", "total_cost", "total_qty", "worker_amount", "worker_pending", "worker_received", "cash_account_label", "customer_label", "delivery_worker_label", "warehouse_label"],
+    sortKeys: ["id", "currency", "customer_name", "customer_phone", "discount_amount", "discount_percent", "due_date", "exchange_rate", "goods_taken", "note", "paid_now", "payment", "posted_commission", "posted_cost", "posted_paid", "posted_total", "sale_date", "sale_no", "status", "company_id", "cash_account_id", "customer_id", "delivery_worker_id", "warehouse_id", "created_at", "updated_at", "balance_due", "commission_on_sheet", "commission_total", "delivered_qty", "discount_total", "gross_profit", "gross_total", "item_count", "net_total", "net_total_base", "paid_base", "total_cost", "total_qty", "worker_amount", "worker_pending", "worker_received", "cash_account_label", "customer_label", "delivery_worker_label", "warehouse_label"],
     searchable: true,
     filters: [
       {
@@ -1246,7 +1267,7 @@ const TABLES = [
       { key: "stock_value", label: "Stock Value", kind: "decimal" },
     ],
     exportable: ["title", "product_label", "warehouse_label", "quantity", "sheet_stock", "available", "unit_cost", "stock_value"],
-    sortKeys: ["id", "cost_price", "pieces", "quantity", "company_id", "product_id", "sheet_item_id", "sheet_product_id", "warehouse_id", "created_at", "updated_at", "available", "half_qty", "sale_price", "sheet_equiv", "sheet_stock", "stock_value", "third_qty", "title", "unit_cost", "product_label", "sheet_item_label", "sheet_product_label", "warehouse_label"],
+    sortKeys: ["id", "cost_price", "pieces", "quantity", "company_id", "product_id", "sheet_item_id", "sheet_product_id", "warehouse_id", "created_at", "updated_at", "available", "commission_percent", "half_qty", "is_service", "sale_price", "sheet_equiv", "sheet_stock", "stock_value", "third_qty", "title", "unit_cost", "product_label", "sheet_item_label", "sheet_product_label", "warehouse_label"],
     searchable: true,
     filters: [
       {
@@ -1279,6 +1300,11 @@ const TABLES = [
         field: "quantity",
         label: "Quantity",
         type: "range",
+      },
+      {
+        field: "is_service",
+        label: "Is Service",
+        type: "boolean",
       },
     ],
   },
@@ -1545,6 +1571,50 @@ const TABLES = [
     sortKeys: ["id", "active", "address", "is_default", "keeper", "name", "company_id", "created_at", "updated_at"],
     searchable: true,
     filters: [
+    ],
+  },
+  {
+    name: "worker_commissions",
+    label: "Worker Commissions",
+    columns: [
+      { key: "entry_date", label: "Entry Date", kind: "date" },
+      { key: "product_label", label: "Product", kind: "string" },
+      { key: "quantity", label: "Quantity", kind: "decimal" },
+      { key: "commission", label: "Commission", kind: "decimal" },
+      { key: "amount", label: "Amount", kind: "decimal" },
+      { key: "percent", label: "Percent", kind: "decimal" },
+      { key: "employee_label", label: "Employee", kind: "string" },
+      { key: "doc_no", label: "Doc No", kind: "string" },
+      { key: "payroll_line_label", label: "Payroll Line", kind: "string" },
+    ],
+    exportable: ["entry_date", "product_label", "quantity", "commission", "amount", "percent", "employee_label", "doc_no", "payroll_line_label"],
+    sortKeys: ["id", "amount", "commission", "doc_no", "entry_date", "percent", "quantity", "company_id", "employee_id", "payroll_line_id", "product_id", "sale_id", "sale_line_id", "created_at", "updated_at", "on_sheet", "on_sheet_flag", "unbilled", "employee_label", "payroll_line_label", "product_label", "sale_label", "sale_line_label"],
+    searchable: true,
+    filters: [
+      {
+        field: "employee",
+        label: "Employee",
+        type: "select",
+        optionsTable: "employees",
+        optionsLabelKey: "name",
+      },
+      {
+        field: "product",
+        label: "Product",
+        type: "select",
+        optionsTable: "products",
+        optionsLabelKey: "name",
+      },
+      {
+        field: "entry_date",
+        label: "Entry Date",
+        type: "date_range",
+      },
+      {
+        field: "on_sheet",
+        label: "On Sheet",
+        type: "boolean",
+      },
     ],
   },
   {

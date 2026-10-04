@@ -18,7 +18,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { Box, Button, Card, Group, Loader, Stack, Text, Title } from '@mantine/core';
-import { IconAlertCircle, IconAlertTriangle, IconArrowLeft, IconArrowRight, IconArrowsExchange, IconBookmark, IconBuildingFactory2, IconBuildingWarehouse, IconCalendarStats, IconCash, IconCashBanknote, IconCashRegister, IconChartBar, IconChartLine, IconCoins, IconFileExport, IconFileSpreadsheet, IconFileTypeCsv, IconFilter, IconLayoutColumns, IconPrinter, IconReceipt, IconReceipt2, IconReportMoney, IconScale, IconSearch, IconStack2, IconTable, IconTruck, IconTruckDelivery, IconTruckLoading, IconUsers, IconWallet, IconX } from '@tabler/icons-react';
+import { IconAlertCircle, IconAlertTriangle, IconArrowLeft, IconArrowRight, IconArrowsExchange, IconBookmark, IconBuildingFactory2, IconBuildingWarehouse, IconCalendarStats, IconCash, IconCashBanknote, IconCashRegister, IconChartBar, IconChartLine, IconCoins, IconFileExport, IconFileSpreadsheet, IconFileTypeCsv, IconFilter, IconLayoutColumns, IconPrinter, IconReceipt, IconReceipt2, IconReportMoney, IconScale, IconSearch, IconStack2, IconTable, IconTools, IconTruck, IconTruckDelivery, IconTruckLoading, IconUsers, IconWallet, IconX } from '@tabler/icons-react';
 import { apiGet } from '../../api/client.js';
 import { styleTokens, accentVars } from '../../theme.js';
 import PageHeader from '../../components/PageHeader.jsx';
@@ -59,6 +59,12 @@ const CHROME = {
     name: "cash_book_report",
     title: "Cash Book Summary",
     Icon: IconCash,
+    color: "brand",
+  },
+  commissions_by_worker: {
+    name: "commissions_by_worker",
+    title: "Commission by Worker",
+    Icon: IconTools,
     color: "brand",
   },
   customer_balances: {
@@ -203,6 +209,20 @@ const CHROME = {
     name: "sales_by_warehouse",
     title: "Sales by Warehouse",
     Icon: IconBuildingWarehouse,
+    color: "brand",
+  },
+  services_by_month: {
+    name: "services_by_month",
+    title: "Services by Month",
+    Icon: IconTools,
+    color: "brand",
+    type: "bar",
+    series: ["work", "commission"],
+  },
+  services_by_service: {
+    name: "services_by_service",
+    title: "Work by Service",
+    Icon: IconTools,
     color: "brand",
   },
   stock_by_warehouse: {

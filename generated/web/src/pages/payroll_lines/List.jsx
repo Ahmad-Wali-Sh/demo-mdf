@@ -79,6 +79,17 @@ const COLUMNS = [
     fit: "name",
   },
   {
+    key: "commission",
+    // labelKey is what a translation overrides; label is the English
+    // text the schema produced, used when there is no translation.
+    labelKey: "payroll_lines.commission",
+    label: "Commission",
+    kind: "decimal",
+    numeric: true,
+    isLink: false,
+    fit: "nowrap",
+  },
+  {
     key: "net_pay",
     // labelKey is what a translation overrides; label is the English
     // text the schema produced, used when there is no translation.
@@ -207,6 +218,7 @@ const IMPORT_FIELDS = [
   { key: "bonus", label: "Bonus", labelKey: "payroll_lines.bonus", kind: "decimal", required: false },
   { key: "deduction", label: "Deduction", labelKey: "payroll_lines.deduction", kind: "decimal", required: false },
   { key: "advance_recovered", label: "Advance Recovered", labelKey: "payroll_lines.advance_recovered", kind: "decimal", required: false },
+  { key: "commission", label: "Commission", labelKey: "payroll_lines.commission", kind: "decimal", required: false },
   { key: "paid_advance", label: "Paid Advance", labelKey: "payroll_lines.paid_advance", kind: "decimal", required: false },
   { key: "paid_amount", label: "Paid Amount", labelKey: "payroll_lines.paid_amount", kind: "decimal", required: false },
   { key: "pay_status", label: "Pay Status", labelKey: "payroll_lines.pay_status", kind: "enum", required: true, values: ["draft", "unpaid", "partly_paid", "paid"] },

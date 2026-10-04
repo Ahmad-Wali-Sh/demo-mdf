@@ -304,6 +304,7 @@ function StockTransferLinesFormInner({ initial, record, isNew, id, navigate, que
               value={form.values.from_item_id}
               error={form.errors.from_item_id}
               onChange={(v) => form.setFieldValue("from_item_id", v)}
+              only="&f[is_service]=false"
             />
             <RelationSelect
               table="stock_items"
@@ -313,6 +314,7 @@ function StockTransferLinesFormInner({ initial, record, isNew, id, navigate, que
               value={form.values.to_item_id}
               error={form.errors.to_item_id}
               onChange={(v) => form.setFieldValue("to_item_id", v)}
+              only="&f[is_service]=false"
             />
           </SimpleGrid>
         </Card>

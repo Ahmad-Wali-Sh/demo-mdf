@@ -264,13 +264,13 @@ const VIEWS = [
         index: 2,
         labelKey: "ui.print_block_lines",
         label: "Lines",
-        fields: [{ key: "employee_label", labelKey: "payroll_lines.employee", label: "Employee" }, { key: "days", labelKey: "payroll_lines.days", label: "Days" }, { key: "rate", labelKey: "payroll_lines.rate", label: "Rate" }, { key: "bonus", labelKey: "payroll_lines.bonus", label: "Bonus" }, { key: "deduction", labelKey: "payroll_lines.deduction", label: "Deduction" }, { key: "advance_recovered", labelKey: "payroll_lines.advance_recovered", label: "Advance Recovered" }],
+        fields: [{ key: "employee_label", labelKey: "payroll_lines.employee", label: "Employee" }, { key: "days", labelKey: "payroll_lines.days", label: "Days" }, { key: "rate", labelKey: "payroll_lines.rate", label: "Rate" }, { key: "commission", labelKey: "payroll_lines.commission", label: "Commission" }, { key: "bonus", labelKey: "payroll_lines.bonus", label: "Bonus" }, { key: "deduction", labelKey: "payroll_lines.deduction", label: "Deduction" }, { key: "advance_recovered", labelKey: "payroll_lines.advance_recovered", label: "Advance Recovered" }],
       },
       {
         index: 3,
         labelKey: "ui.print_block_totals",
         label: "Totals",
-        fields: [{ key: "gross_total", labelKey: "payrolls.gross_total", label: "Gross Total" }, { key: "bonus_total", labelKey: "payrolls.bonus_total", label: "Bonus Total" }, { key: "deduction_total", labelKey: "payrolls.deduction_total", label: "Deduction Total" }, { key: "advance_total", labelKey: "payrolls.advance_total", label: "Advance Total" }, { key: "net_total", labelKey: "payrolls.net_total", label: "Net Total" }, { key: "paid_total", labelKey: "payrolls.paid_total", label: "Paid Total" }, { key: "owed_total", labelKey: "payrolls.owed_total", label: "Owed Total" }],
+        fields: [{ key: "gross_total", labelKey: "payrolls.gross_total", label: "Gross Total" }, { key: "commission_total", labelKey: "payrolls.commission_total", label: "Commission Total" }, { key: "bonus_total", labelKey: "payrolls.bonus_total", label: "Bonus Total" }, { key: "deduction_total", labelKey: "payrolls.deduction_total", label: "Deduction Total" }, { key: "advance_total", labelKey: "payrolls.advance_total", label: "Advance Total" }, { key: "net_total", labelKey: "payrolls.net_total", label: "Net Total" }, { key: "paid_total", labelKey: "payrolls.paid_total", label: "Paid Total" }, { key: "owed_total", labelKey: "payrolls.owed_total", label: "Owed Total" }],
       },
       {
         index: 4,

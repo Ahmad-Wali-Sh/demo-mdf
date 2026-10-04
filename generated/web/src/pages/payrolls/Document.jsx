@@ -67,7 +67,7 @@ const EMPTY_HEADER = {
 
 // How many editable cells a row has. The LAST one is the only cell that
 // starts a new line - see handleLineKeyDown.
-const LINE_FIELD_COUNT = 6;
+const LINE_FIELD_COUNT = 7;
 
 // "Print after": the sheets a reader chose to print, together, when a
 // Payroll is done - moved into "approved".
@@ -77,8 +77,8 @@ const PRINT_SHEETS = [
 ];
 // Each cell's line key, and whether the line cannot be saved without it:
 // Tab and Enter do not leave such a cell empty on a line being filled in.
-const LINE_KEYS = ["employee_id", "days", "rate", "bonus", "deduction", "advance_recovered"];
-const LINE_REQUIRED = [true, true, true, false, false, false];
+const LINE_KEYS = ["employee_id", "days", "rate", "commission", "bonus", "deduction", "advance_recovered"];
+const LINE_REQUIRED = [true, true, true, false, false, false, false];
 const isBlankValue = (v) => v === null || v === undefined || v === '';
 
 // The same compiled list the route enforces. A button that appears is a
@@ -156,6 +156,7 @@ function emptyLine() {
     employee_id: null,
     days: '',
     rate: '',
+    commission: 0,
     bonus: 0,
     deduction: 0,
     advance_recovered: 0,
@@ -169,7 +170,7 @@ function emptyLine() {
 // the picked row]. Only ever into an EMPTY field: a value already typed is
 // the deliberate one, and re-picking the product must not discard it.
 const AUTO_FILL = {
-  employee_id: [["days", "usual_days"], ["rate", "day_rate"]],
+  employee_id: [["days", "usual_days"], ["rate", "day_rate"], ["commission", "commission_due"]],
 };
 
 
@@ -182,7 +183,7 @@ const AUTO_FILL = {
 // component: LineRow is memoized, and a function rebuilt on every render
 // would defeat that.
 function lineAmount(line) {
-  const amount = Number(((((line.days * line.rate) + line.bonus) - line.deduction) - line.advance_recovered) ?? 0);
+  const amount = Number((((((line.days * line.rate) + line.commission) + line.bonus) - line.deduction) - line.advance_recovered) ?? 0);
   return Number.isFinite(amount) ? amount : 0;
 }
 
@@ -491,6 +492,10 @@ function PayrollsDocumentInner({ record, isNew, id, navigate, queryClient, heade
       // Number() || 0 rather than the bare expression: a half-typed
       // grid has empty cells, and one NaN would take the whole panel
       // with it rather than the one figure it belongs to.
+      commission_total: Number((((lines).map((payroll_lines) => Number(payroll_lines.commission) || 0)).reduce((_a, _v) => _a + _v, 0) ?? 0)) || 0,
+      // Number() || 0 rather than the bare expression: a half-typed
+      // grid has empty cells, and one NaN would take the whole panel
+      // with it rather than the one figure it belongs to.
       bonus_total: Number((((lines).map((payroll_lines) => Number(payroll_lines.bonus) || 0)).reduce((_a, _v) => _a + _v, 0) ?? 0)) || 0,
       // Number() || 0 rather than the bare expression: a half-typed
       // grid has empty cells, and one NaN would take the whole panel
@@ -503,7 +508,7 @@ function PayrollsDocumentInner({ record, isNew, id, navigate, queryClient, heade
       // Number() || 0 rather than the bare expression: a half-typed
       // grid has empty cells, and one NaN would take the whole panel
       // with it rather than the one figure it belongs to.
-      net_total: Number((((lines).map((payroll_lines) => Number((((((payroll_lines.days * payroll_lines.rate) + payroll_lines.bonus) - payroll_lines.deduction) - payroll_lines.advance_recovered))) || 0)).reduce((_a, _v) => _a + _v, 0) ?? 0)) || 0,
+      net_total: Number((((lines).map((payroll_lines) => Number(((((((payroll_lines.days * payroll_lines.rate) + payroll_lines.commission) + payroll_lines.bonus) - payroll_lines.deduction) - payroll_lines.advance_recovered))) || 0)).reduce((_a, _v) => _a + _v, 0) ?? 0)) || 0,
       // Number() || 0 rather than the bare expression: a half-typed
       // grid has empty cells, and one NaN would take the whole panel
       // with it rather than the one figure it belongs to.
@@ -511,7 +516,7 @@ function PayrollsDocumentInner({ record, isNew, id, navigate, queryClient, heade
       // Number() || 0 rather than the bare expression: a half-typed
       // grid has empty cells, and one NaN would take the whole panel
       // with it rather than the one figure it belongs to.
-      owed_total: Number((((lines).map((payroll_lines) => Number(((((payroll_lines.pay_status === "unpaid") || (payroll_lines.pay_status === "partly_paid")) ? (((((payroll_lines.days * payroll_lines.rate) + payroll_lines.bonus) - payroll_lines.deduction) - payroll_lines.advance_recovered) - payroll_lines.paid_amount) : 0))) || 0)).reduce((_a, _v) => _a + _v, 0) ?? 0)) || 0,
+      owed_total: Number((((lines).map((payroll_lines) => Number(((((payroll_lines.pay_status === "unpaid") || (payroll_lines.pay_status === "partly_paid")) ? ((((((payroll_lines.days * payroll_lines.rate) + payroll_lines.commission) + payroll_lines.bonus) - payroll_lines.deduction) - payroll_lines.advance_recovered) - payroll_lines.paid_amount) : 0))) || 0)).reduce((_a, _v) => _a + _v, 0) ?? 0)) || 0,
       // Number() || 0 rather than the bare expression: a half-typed
       // grid has empty cells, and one NaN would take the whole panel
       // with it rather than the one figure it belongs to.
@@ -794,13 +799,14 @@ function PayrollsDocumentInner({ record, isNew, id, navigate, queryClient, heade
             column (what the line IS - the product) takes the rest, never
             less than its minimum: below the sum the grid scrolls sideways
             instead of squeezing the name away, with the item pinned. */}
-        <Table.ScrollContainer minWidth={phone ? 0 : 936} maxHeight={phone ? undefined : 'min(58vh, 620px)'} type="native">
+        <Table.ScrollContainer minWidth={phone ? 0 : 1036} maxHeight={phone ? undefined : 'min(58vh, 620px)'} type="native">
           <Table {...styleTokens.table} layout={phone ? undefined : 'fixed'} stickyHeader className="line-grid stack-table" onFocus={(e) => keepCellInView(e.target)}>
             <Table.Thead>
               <Table.Tr>
                 <Table.Th data-pin title={t("payroll_lines.employee", "Employee")}>{t("payroll_lines.employee.short", t("payroll_lines.employee", "Employee"))}<span className="req-mark" aria-hidden="true">*</span></Table.Th>
                 <Table.Th w={100} ta="end" title={t("payroll_lines.days", "Days")}>{t("payroll_lines.days.short", t("payroll_lines.days", "Days"))}<span className="req-mark" aria-hidden="true">*</span></Table.Th>
                 <Table.Th w={100} ta="end" title={t("payroll_lines.rate", "Rate")}>{t("payroll_lines.rate.short", t("payroll_lines.rate", "Rate"))}<span className="req-mark" aria-hidden="true">*</span></Table.Th>
+                <Table.Th w={100} ta="end" title={t("payroll_lines.commission", "Commission")}>{t("payroll_lines.commission.short", t("payroll_lines.commission", "Commission"))}</Table.Th>
                 <Table.Th w={100} ta="end" title={t("payroll_lines.bonus", "Bonus")}>{t("payroll_lines.bonus.short", t("payroll_lines.bonus", "Bonus"))}</Table.Th>
                 <Table.Th w={100} ta="end" title={t("payroll_lines.deduction", "Deduction")}>{t("payroll_lines.deduction.short", t("payroll_lines.deduction", "Deduction"))}</Table.Th>
                 <Table.Th w={100} ta="end" title={t("payroll_lines.advance_recovered", "Advance Recovered")}>{t("payroll_lines.advance_recovered.short", t("payroll_lines.advance_recovered", "Advance Recovered"))}</Table.Th>
@@ -867,6 +873,14 @@ function PayrollsDocumentInner({ record, isNew, id, navigate, queryClient, heade
             </Text>
             <Text fw={600} fz="lg">
               {formatValue(liveTotals.gross_total, "decimal")}
+            </Text>
+          </Stack>
+          <Stack gap={2}>
+            <Text size="xs" c="dimmed" tt="uppercase" fw={600}>
+              {t("payrolls.commission_total", "Commission Total")}
+            </Text>
+            <Text fw={600} fz="lg">
+              {formatValue(liveTotals.commission_total, "decimal")}
             </Text>
           </Stack>
           <Stack gap={2}>
@@ -1009,7 +1023,7 @@ function PayrollsDocumentInner({ record, isNew, id, navigate, queryClient, heade
             </Menu>
           </Group>
 
-          {!isNew && canDelete && !locked && (
+          {!isNew && canDelete && (!locked) && (
             <Button
                 size={phone ? 'sm' : undefined}
               color="red"
@@ -1112,40 +1126,53 @@ const LineRow = memo(function LineRow({ line, index, setLine, removeLine, onKeyD
           </Text>
         )}
       </Table.Td>
-      <Table.Td data-cell={3} data-label={t("payroll_lines.bonus", "Bonus")}>
+      <Table.Td data-cell={3} data-label={t("payroll_lines.commission", "Commission")}>
         <NumberInput
           decimalScale={2}
           fixedDecimalScale
           min={ 0 }
-          value={line.bonus}
-          onChange={(v) => setLine(index, { bonus: v })}
+          value={line.commission}
+          onChange={(v) => setLine(index, { commission: v })}
           onKeyDown={(e) => onKeyDown(e, index, 3)}
           size="xs"
           ta="end"
           hideControls
         />
       </Table.Td>
-      <Table.Td data-cell={4} data-label={t("payroll_lines.deduction", "Deduction")}>
+      <Table.Td data-cell={4} data-label={t("payroll_lines.bonus", "Bonus")}>
         <NumberInput
           decimalScale={2}
           fixedDecimalScale
           min={ 0 }
-          value={line.deduction}
-          onChange={(v) => setLine(index, { deduction: v })}
+          value={line.bonus}
+          onChange={(v) => setLine(index, { bonus: v })}
           onKeyDown={(e) => onKeyDown(e, index, 4)}
           size="xs"
           ta="end"
           hideControls
         />
       </Table.Td>
-      <Table.Td data-cell={5} data-label={t("payroll_lines.advance_recovered", "Advance Recovered")}>
+      <Table.Td data-cell={5} data-label={t("payroll_lines.deduction", "Deduction")}>
+        <NumberInput
+          decimalScale={2}
+          fixedDecimalScale
+          min={ 0 }
+          value={line.deduction}
+          onChange={(v) => setLine(index, { deduction: v })}
+          onKeyDown={(e) => onKeyDown(e, index, 5)}
+          size="xs"
+          ta="end"
+          hideControls
+        />
+      </Table.Td>
+      <Table.Td data-cell={6} data-label={t("payroll_lines.advance_recovered", "Advance Recovered")}>
         <NumberInput
           decimalScale={2}
           fixedDecimalScale
           min={ 0 }
           value={line.advance_recovered}
           onChange={(v) => setLine(index, { advance_recovered: v })}
-          onKeyDown={(e) => onKeyDown(e, index, 5)}
+          onKeyDown={(e) => onKeyDown(e, index, 6)}
           size="xs"
           ta="end"
           hideControls
@@ -1245,9 +1272,17 @@ function applyAutoFill(line, relationKey, value, row) {
   const fields = AUTO_FILL[relationKey];
   if (!row || !fields) return patch;
 
+  // A new line's cell still holding the default it was made with is as
+  // untouched as an empty one: a commission column that starts at 0 is
+  // not a figure anybody typed.
+  const blank = line.id == null ? emptyLine() : null;
   for (const [field, from] of fields) {
     const current = line[field];
-    const isEmpty = current === '' || current === null || current === undefined;
+    const isEmpty =
+      current === '' ||
+      current === null ||
+      current === undefined ||
+      (blank !== null && blank[field] !== '' && blank[field] != null && String(current) === String(blank[field]));
     if (isEmpty && row[from] !== undefined && row[from] !== null) {
       patch[field] = row[from];
     }

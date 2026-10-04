@@ -90,6 +90,8 @@ import UnitsList from './pages/units/List.jsx';
 import UnitsForm from './pages/units/Form.jsx';
 import WarehousesList from './pages/warehouses/List.jsx';
 import WarehousesForm from './pages/warehouses/Form.jsx';
+import WorkerCommissionsList from './pages/worker_commissions/List.jsx';
+import WorkerCommissionsForm from './pages/worker_commissions/Form.jsx';
 import WorkerSettlementLinesList from './pages/worker_settlement_lines/List.jsx';
 import WorkerSettlementLinesForm from './pages/worker_settlement_lines/Form.jsx';
 
@@ -287,6 +289,12 @@ export const MANAGERS = {
     titleKey: "warehouses",
     List: WarehousesList,
     Form: WarehousesForm,
+  },
+  worker_commissions: {
+    title: "Worker Commissions",
+    titleKey: "worker_commissions",
+    List: WorkerCommissionsList,
+    Form: WorkerCommissionsForm,
   },
   worker_settlement_lines: {
     title: "Worker Settlement Lines",

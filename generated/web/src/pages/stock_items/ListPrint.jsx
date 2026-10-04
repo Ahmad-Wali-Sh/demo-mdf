@@ -49,6 +49,7 @@ const FILTERS = [
   { field: "sheet_product", labelKey: "stock_items.sheet_product", label: "Sheet Product", type: "select" },
   { field: "pieces", labelKey: "stock_items.pieces", label: "Pieces", type: "range" },
   { field: "quantity", labelKey: "stock_items.quantity", label: "Quantity", type: "range" },
+  { field: "is_service", labelKey: "stock_items.is_service", label: "Is Service", type: "boolean" },
 ];
 
 export default function StockItemsListPrint() {

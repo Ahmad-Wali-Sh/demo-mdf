@@ -46,6 +46,7 @@ const PAGE_SIZES = ['25', '50', '100', '200'];
 const SUMMARY = {
   totals: [
     { key: "salary_owed", labelKey: "employees.salary_owed", label: "Salary Owed", kind: "decimal" },
+    { key: "commission_due", labelKey: "employees.commission_due", label: "Commission Due", kind: "decimal" },
     { key: "unpaid_sheets", labelKey: "employees.unpaid_sheets", label: "Unpaid Sheets", kind: "decimal" },
     { key: "advance_balance", labelKey: "employees.advance_balance", label: "Advance Balance", kind: "decimal" },
   ],
@@ -108,6 +109,17 @@ const COLUMNS = [
     // text the schema produced, used when there is no translation.
     labelKey: "employees.salary_owed",
     label: "Salary Owed",
+    kind: "decimal",
+    numeric: true,
+    isLink: false,
+    fit: "nowrap",
+  },
+  {
+    key: "commission_due",
+    // labelKey is what a translation overrides; label is the English
+    // text the schema produced, used when there is no translation.
+    labelKey: "employees.commission_due",
+    label: "Commission Due",
     kind: "decimal",
     numeric: true,
     isLink: false,

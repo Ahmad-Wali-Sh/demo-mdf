@@ -304,6 +304,8 @@ const PREFILL = {
     lines: {
       from: "sale_lines",
       fields: [["price", "price"], ["quantity", "quantity"], ["stock_item_id", "stock_item_id"]],
+      // Only the source lines holding these values travel.
+      only: [["is_service", false]],
     },
   },
 };
@@ -443,7 +445,12 @@ export default function SaleReturnsDocument() {
   const prefillLines = spec?.lines
     ? (sourceRows ?? []).flatMap((row) =>
         Array.isArray(row?.[spec.lines.from])
-          ? row[spec.lines.from].map((line) => mapFields(spec.lines.fields, line))
+          ? row[spec.lines.from]
+              // A boolean arrives as true/false or, from SQLite, 1/0.
+              .filter((line) =>
+                (spec.lines.only ?? []).every(([k, v]) => (typeof v === 'boolean' ? Boolean(line?.[k]) : line?.[k]) === v),
+              )
+              .map((line) => mapFields(spec.lines.fields, line))
           : [],
       )
     : null;
@@ -1255,7 +1262,7 @@ function SaleReturnsDocumentInner({ record, isNew, id, navigate, queryClient, pr
             </Menu>
           </Group>
 
-          {!isNew && canDelete && !locked && (
+          {!isNew && canDelete && (!locked) && (
             <Button
                 size={phone ? 'sm' : undefined}
               color="red"
@@ -1311,6 +1318,7 @@ const LineRow = memo(function LineRow({ line, index, setLine, removeLine, onKeyD
         <RelationSelect
           table="stock_items"
           labelKey="title"
+          only="&f[is_service]=false"
           value={line.stock_item_id}
           onChange={(v, row) => setLine(index, applyAutoFill(line, "stock_item_id", v, row))}
           onKeyDown={(e) => onKeyDown(e, index, 0)}
@@ -1467,9 +1475,17 @@ function applyAutoFill(line, relationKey, value, row) {
   const fields = AUTO_FILL[relationKey];
   if (!row || !fields) return patch;
 
+  // A new line's cell still holding the default it was made with is as
+  // untouched as an empty one: a commission column that starts at 0 is
+  // not a figure anybody typed.
+  const blank = line.id == null ? emptyLine() : null;
   for (const [field, from] of fields) {
     const current = line[field];
-    const isEmpty = current === '' || current === null || current === undefined;
+    const isEmpty =
+      current === '' ||
+      current === null ||
+      current === undefined ||
+      (blank !== null && blank[field] !== '' && blank[field] != null && String(current) === String(blank[field]));
     if (isEmpty && row[from] !== undefined && row[from] !== null) {
       patch[field] = row[from];
     }

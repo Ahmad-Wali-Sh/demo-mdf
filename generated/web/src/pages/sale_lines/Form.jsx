@@ -46,8 +46,11 @@ const DEFAULT_VALUES = {
   price: '',
   cost_price: 0,
   sheets_cut: 0,
+  is_service: false,
+  commission_percent: 0,
   sale_id: null,
   stock_item_id: null,
+  worker_id: null,
   product_id: null,
 };
 
@@ -92,6 +95,16 @@ function validate(values, t) {
       errors.sheets_cut = t('ui.must_be_number', '{field} must be a number', { field: t("sale_lines.sheets_cut", "Sheets Cut") });
     } else if (n < 0) {
       errors.sheets_cut = t('ui.must_be_at_least', '{field} must be at least {min}', { field: t("sale_lines.sheets_cut", "Sheets Cut"), min: 0 });
+    }
+  }
+  if (values.commission_percent !== '' && values.commission_percent !== null && values.commission_percent !== undefined) {
+    const n = Number(values.commission_percent);
+    if (!Number.isFinite(n)) {
+      errors.commission_percent = t('ui.must_be_number', '{field} must be a number', { field: t("sale_lines.commission_percent", "Commission Percent") });
+    } else if (n < 0) {
+      errors.commission_percent = t('ui.must_be_at_least', '{field} must be at least {min}', { field: t("sale_lines.commission_percent", "Commission Percent"), min: 0 });
+    } else if (n > 100) {
+      errors.commission_percent = t('ui.must_be_at_most', '{field} must be at most {max}', { field: t("sale_lines.commission_percent", "Commission Percent"), max: 100 });
     }
   }
   return errors;
@@ -341,6 +354,20 @@ function SaleLinesFormInner({ initial, record, isNew, id, navigate, queryClient,
               min={ 0 }
               {...form.getInputProps("sheets_cut")}
             />
+            <Switch
+              label={t("sale_lines.is_service", "Is Service")}
+              mt="lg"
+              {...form.getInputProps("is_service", { type: 'checkbox' })}
+            />
+            <NumberInput
+              label={t("sale_lines.commission_percent", "Commission Percent")}
+              required={ false }
+              decimalScale={2}
+              fixedDecimalScale
+              min={ 0 }
+              max={ 100 }
+              {...form.getInputProps("commission_percent")}
+            />
             <RelationSelect
               table="sales"
               labelKey="sale_no"
@@ -358,6 +385,16 @@ function SaleLinesFormInner({ initial, record, isNew, id, navigate, queryClient,
               value={form.values.stock_item_id}
               error={form.errors.stock_item_id}
               onChange={(v) => form.setFieldValue("stock_item_id", v)}
+            />
+            <RelationSelect
+              table="employees"
+              labelKey="name"
+              label={t("sale_lines.worker", "Worker")}
+              required={ false }
+              value={form.values.worker_id}
+              error={form.errors.worker_id}
+              onChange={(v) => form.setFieldValue("worker_id", v)}
+              only="&f[active]=true"
             />
             <RelationSelect
               table="products"

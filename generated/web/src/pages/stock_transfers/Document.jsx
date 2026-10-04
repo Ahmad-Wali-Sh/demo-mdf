@@ -850,6 +850,7 @@ const LineRow = memo(function LineRow({ line, index, setLine, removeLine, onKeyD
         <RelationSelect
           table="stock_items"
           labelKey="title"
+          only="&f[is_service]=false"
           value={line.from_item_id}
           onChange={(v, row) => setLine(index, applyAutoFill(line, "from_item_id", v, row))}
           onKeyDown={(e) => onKeyDown(e, index, 0)}
@@ -865,6 +866,7 @@ const LineRow = memo(function LineRow({ line, index, setLine, removeLine, onKeyD
         <RelationSelect
           table="stock_items"
           labelKey="title"
+          only="&f[is_service]=false"
           value={line.to_item_id}
           onChange={(v, row) => setLine(index, applyAutoFill(line, "to_item_id", v, row))}
           onKeyDown={(e) => onKeyDown(e, index, 1)}
@@ -993,9 +995,17 @@ function applyAutoFill(line, relationKey, value, row) {
   const fields = AUTO_FILL[relationKey];
   if (!row || !fields) return patch;
 
+  // A new line's cell still holding the default it was made with is as
+  // untouched as an empty one: a commission column that starts at 0 is
+  // not a figure anybody typed.
+  const blank = line.id == null ? emptyLine() : null;
   for (const [field, from] of fields) {
     const current = line[field];
-    const isEmpty = current === '' || current === null || current === undefined;
+    const isEmpty =
+      current === '' ||
+      current === null ||
+      current === undefined ||
+      (blank !== null && blank[field] !== '' && blank[field] != null && String(current) === String(blank[field]));
     if (isEmpty && row[from] !== undefined && row[from] !== null) {
       patch[field] = row[from];
     }

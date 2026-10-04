@@ -38,6 +38,17 @@ import { useAuth } from '../../auth/AuthContext.jsx';
 
 const RELATED = [
   {
+    key: "work_done",
+    table: "worker_commissions",
+    title: "Work Done",
+    columns: [
+      { key: "entry_date", labelKey: "worker_commissions.entry_date", label: "Entry Date", kind: "date", numeric: false },
+      { key: "product_label", labelKey: "worker_commissions.product", label: "Product", kind: "string", numeric: false },
+      { key: "quantity", labelKey: "worker_commissions.quantity", label: "Quantity", kind: "decimal", numeric: true },
+      { key: "commission", labelKey: "worker_commissions.commission", label: "Commission", kind: "decimal", numeric: true },
+    ],
+  },
+  {
     key: "delivered_sales",
     table: "sales",
     title: "Delivered Sales",
@@ -55,8 +66,8 @@ const RELATED = [
     columns: [
       { key: "employee_label", labelKey: "payroll_lines.employee", label: "Employee", kind: "string", numeric: false },
       { key: "payroll_label", labelKey: "payroll_lines.payroll", label: "Payroll", kind: "string", numeric: false },
+      { key: "commission", labelKey: "payroll_lines.commission", label: "Commission", kind: "decimal", numeric: true },
       { key: "net_pay", labelKey: "payroll_lines.net_pay", label: "Net Pay", kind: "decimal", numeric: true },
-      { key: "paid_amount", labelKey: "payroll_lines.paid_amount", label: "Paid Amount", kind: "decimal", numeric: true },
     ],
   },
   {
@@ -306,6 +317,22 @@ export default function EmployeesDetail() {
             </Text>
             <Text mt={2} className={"decimal" === 'int' || "decimal" === 'decimal' ? 'numeric-cell' : undefined}>
               {formatValue(record?.advance_balance, "decimal") || '—'}
+            </Text>
+          </Box>
+          <Box>
+            <Text component="div" className="detail-field-label">
+              {t("employees.commission_earned", "Commission Earned")}
+            </Text>
+            <Text mt={2} className={"decimal" === 'int' || "decimal" === 'decimal' ? 'numeric-cell' : undefined}>
+              {formatValue(record?.commission_earned, "decimal") || '—'}
+            </Text>
+          </Box>
+          <Box>
+            <Text component="div" className="detail-field-label">
+              {t("employees.commission_due", "Commission Due")}
+            </Text>
+            <Text mt={2} className={"decimal" === 'int' || "decimal" === 'decimal' ? 'numeric-cell' : undefined}>
+              {formatValue(record?.commission_due, "decimal") || '—'}
             </Text>
           </Box>
         </Box>

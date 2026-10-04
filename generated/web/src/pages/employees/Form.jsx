@@ -456,6 +456,8 @@ function EmployeesFormInner({ initial, record, isNew, id, navigate, queryClient,
 
       {!isNew && <PaymentsSection parentId={id} />}
 
+      {!isNew && <WorkDoneSection parentId={id} />}
+
       {/* @custom:start(page) */}
       {/* Extra content for this page goes here; preserved on regeneration. */}
       {/* @custom:end */}
@@ -724,6 +726,7 @@ function DeliveredSalesSection({ parentId }) {
       posted_total: '',
       posted_cost: '',
       posted_paid: '',
+      posted_commission: '',
       note: '',
       customer_id: null,
       warehouse_id: null,
@@ -950,6 +953,14 @@ function DeliveredSalesSection({ parentId }) {
             w={130}
             {...addForm.getInputProps("posted_paid")}
           />
+          <NumberInput
+            label={t("sales.posted_commission", "Posted Commission")}
+            required={ false }
+            decimalScale={2}
+            fixedDecimalScale
+            w={130}
+            {...addForm.getInputProps("posted_commission")}
+          />
           <TextInput label={t("sales.note", "Note")} required={ false } {...addForm.getInputProps("note")} />
           <RelationSelect
             table="customers"
@@ -1002,6 +1013,7 @@ function PayLinesSection({ parentId }) {
       bonus: '',
       deduction: '',
       advance_recovered: '',
+      commission: '',
       paid_advance: '',
       paid_amount: '',
       pay_status: '',
@@ -1060,6 +1072,7 @@ function PayLinesSection({ parentId }) {
           <Table.Thead>
             <Table.Tr>
               <Table.Th ta={ false ? 'end' : undefined}>{t("payroll_lines.payroll", "Payroll")}</Table.Th>
+              <Table.Th ta={ true ? 'end' : undefined}>{t("payroll_lines.commission", "Commission")}</Table.Th>
               <Table.Th ta={ true ? 'end' : undefined}>{t("payroll_lines.net_pay", "Net Pay")}</Table.Th>
               <Table.Th ta={ true ? 'end' : undefined}>{t("payroll_lines.paid_amount", "Paid Amount")}</Table.Th>
               <Table.Th ta={ true ? 'end' : undefined}>{t("payroll_lines.owed", "Owed")}</Table.Th>
@@ -1070,13 +1083,13 @@ function PayLinesSection({ parentId }) {
           <Table.Tbody>
             {isLoading ? (
               <Table.Tr>
-                <Table.Td colSpan={ 5 + 1}>
+                <Table.Td colSpan={ 6 + 1}>
                   <Text size="sm" c="dimmed">{t('ui.loading', 'Loading')}</Text>
                 </Table.Td>
               </Table.Tr>
             ) : (rows ?? []).length === 0 ? (
               <Table.Tr>
-                <Table.Td colSpan={ 5 + 1}>
+                <Table.Td colSpan={ 6 + 1}>
                   <Text size="sm" c="dimmed">{t('ui.nothing_yet', 'Nothing here yet')}</Text>
                 </Table.Td>
               </Table.Tr>
@@ -1085,6 +1098,9 @@ function PayLinesSection({ parentId }) {
                 <Table.Tr key={row.id}>
                   <Table.Td className={ false ? 'numeric-cell' : undefined}>
                     {formatValue(row["payroll_label"], "string")}
+                  </Table.Td>
+                  <Table.Td className={ true ? 'numeric-cell' : undefined}>
+                    {formatValue(row["commission"], "decimal")}
                   </Table.Td>
                   <Table.Td className={ true ? 'numeric-cell' : undefined}>
                     {formatValue(row["net_pay"], "decimal")}
@@ -1163,6 +1179,15 @@ function PayLinesSection({ parentId }) {
             min={ 0 }
             w={130}
             {...addForm.getInputProps("advance_recovered")}
+          />
+          <NumberInput
+            label={t("payroll_lines.commission", "Commission")}
+            required={ false }
+            decimalScale={2}
+            fixedDecimalScale
+            min={ 0 }
+            w={130}
+            {...addForm.getInputProps("commission")}
           />
           <NumberInput
             label={t("payroll_lines.paid_advance", "Paid Advance")}
@@ -1366,6 +1391,234 @@ function PaymentsSection({ parentId }) {
             onChange={(v) => addForm.setFieldValue("payment_date", v)}
           />
           <TextInput label={t("salary_payments.note", "Note")} required={ false } {...addForm.getInputProps("note")} />
+          <Button type="submit" loading={adding} leftSection={<IconPlus size={16} />}>
+            {t('ui.add', 'Add')}
+          </Button>
+        </Group>
+      </form>
+    </Card>
+  );
+}
+
+function WorkDoneSection({ parentId }) {
+  const t = useT();
+  const queryClient = useQueryClient();
+  const [adding, setAdding] = useState(false);
+  const [rowError, setRowError] = useState(null);
+
+  const { data: rows, isLoading } = useQuery({
+    queryKey: ["employees", parentId, "work_done"],
+    queryFn: () => apiGet(`/employees/${parentId}/work_done`),
+  });
+
+  const addForm = useForm({
+    initialValues: {
+      entry_date: '',
+      doc_no: '',
+      quantity: '',
+      amount: '',
+      percent: '',
+      commission: '',
+      sale_id: null,
+      sale_line_id: null,
+      product_id: null,
+      payroll_line_id: null,
+    },
+  });
+
+  function refresh() {
+    queryClient.invalidateQueries({ queryKey: ["employees", parentId, "work_done"] });
+    queryClient.invalidateQueries({ queryKey: ["employees"] });
+  }
+
+  async function handleAdd(values) {
+    setAdding(true);
+    setRowError(null);
+    try {
+      await apiPost('/worker_commissions', { ...values, employee_id: Number(parentId) });
+      refresh();
+      addForm.reset();
+    } catch (err) {
+      setRowError(err.message);
+      notifications.show({ color: 'red', title: t('ui.could_not_add', 'Could not add'), message: err.message });
+    } finally {
+      setAdding(false);
+    }
+  }
+
+  async function handleRemove(rowId) {
+    setRowError(null);
+    try {
+      await apiDelete(`/worker_commissions/${rowId}`);
+      refresh();
+    } catch (err) {
+      setRowError(err.message);
+      notifications.show({ color: 'red', title: t('ui.could_not_remove', 'Could not remove'), message: err.message });
+    }
+  }
+
+  return (
+    <Card {...styleTokens.surface}>
+      <Group justify="space-between" mb="sm">
+        <Title order={5}>{t("employees.work_done", "Work Done")}</Title>
+        <Text size="sm" c="dimmed">
+          {(rows ?? []).length} {(rows ?? []).length === 1 ? 'row' : 'rows'}
+        </Text>
+      </Group>
+
+      {rowError && (
+        <Alert color="red" mb="sm" withCloseButton onClose={() => setRowError(null)}>
+          {rowError}
+        </Alert>
+      )}
+
+      <Table.ScrollContainer minWidth={560}>
+        <Table {...styleTokens.table}>
+          <Table.Thead>
+            <Table.Tr>
+              <Table.Th ta={ false ? 'end' : undefined}>{t("worker_commissions.entry_date", "Entry Date")}</Table.Th>
+              <Table.Th ta={ false ? 'end' : undefined}>{t("worker_commissions.product", "Product")}</Table.Th>
+              <Table.Th ta={ true ? 'end' : undefined}>{t("worker_commissions.quantity", "Quantity")}</Table.Th>
+              <Table.Th ta={ true ? 'end' : undefined}>{t("worker_commissions.commission", "Commission")}</Table.Th>
+              <Table.Th ta={ true ? 'end' : undefined}>{t("worker_commissions.amount", "Amount")}</Table.Th>
+              <Table.Th ta={ true ? 'end' : undefined}>{t("worker_commissions.percent", "Percent")}</Table.Th>
+              <Table.Th ta={ false ? 'end' : undefined}>{t("worker_commissions.doc_no", "Doc No")}</Table.Th>
+              <Table.Th ta={ false ? 'end' : undefined}>{t("worker_commissions.payroll_line", "Payroll Line")}</Table.Th>
+              <Table.Th w={60} />
+            </Table.Tr>
+          </Table.Thead>
+          <Table.Tbody>
+            {isLoading ? (
+              <Table.Tr>
+                <Table.Td colSpan={ 8 + 1}>
+                  <Text size="sm" c="dimmed">{t('ui.loading', 'Loading')}</Text>
+                </Table.Td>
+              </Table.Tr>
+            ) : (rows ?? []).length === 0 ? (
+              <Table.Tr>
+                <Table.Td colSpan={ 8 + 1}>
+                  <Text size="sm" c="dimmed">{t('ui.nothing_yet', 'Nothing here yet')}</Text>
+                </Table.Td>
+              </Table.Tr>
+            ) : (
+              (rows ?? []).map((row) => (
+                <Table.Tr key={row.id}>
+                  <Table.Td className={ false ? 'numeric-cell' : undefined}>
+                    {formatValue(row["entry_date"], "date")}
+                  </Table.Td>
+                  <Table.Td className={ false ? 'numeric-cell' : undefined}>
+                    {formatValue(row["product_label"], "string")}
+                  </Table.Td>
+                  <Table.Td className={ true ? 'numeric-cell' : undefined}>
+                    {formatValue(row["quantity"], "decimal")}
+                  </Table.Td>
+                  <Table.Td className={ true ? 'numeric-cell' : undefined}>
+                    {formatValue(row["commission"], "decimal")}
+                  </Table.Td>
+                  <Table.Td className={ true ? 'numeric-cell' : undefined}>
+                    {formatValue(row["amount"], "decimal")}
+                  </Table.Td>
+                  <Table.Td className={ true ? 'numeric-cell' : undefined}>
+                    {formatValue(row["percent"], "decimal")}
+                  </Table.Td>
+                  <Table.Td className={ false ? 'numeric-cell' : undefined}>
+                    {formatValue(row["doc_no"], "string")}
+                  </Table.Td>
+                  <Table.Td className={ false ? 'numeric-cell' : undefined}>
+                    {formatValue(row["payroll_line_label"], "string")}
+                  </Table.Td>
+                  <Table.Td>
+                    <Button
+                      size="compact-xs"
+                      color="red"
+                      variant="subtle"
+                      onClick={() => handleRemove(row.id)}
+                    >
+                      <IconX size={14} />
+                    </Button>
+                  </Table.Td>
+                </Table.Tr>
+              ))
+            )}
+          </Table.Tbody>
+        </Table>
+      </Table.ScrollContainer>
+
+      <Divider my="sm" />
+
+      <form onSubmit={addForm.onSubmit(handleAdd)}>
+        <Group align="flex-end" gap="sm" wrap="wrap">
+          <DateField
+            label={t("worker_commissions.entry_date", "Entry Date")}
+            required={ true }
+            value={addForm.values.entry_date}
+            onChange={(v) => addForm.setFieldValue("entry_date", v)}
+          />
+          <TextInput label={t("worker_commissions.doc_no", "Doc No")} required={ false } {...addForm.getInputProps("doc_no")} />
+          <NumberInput
+            label={t("worker_commissions.quantity", "Quantity")}
+            required={ false }
+            decimalScale={2}
+            fixedDecimalScale
+            w={130}
+            {...addForm.getInputProps("quantity")}
+          />
+          <NumberInput
+            label={t("worker_commissions.amount", "Amount")}
+            required={ false }
+            decimalScale={2}
+            fixedDecimalScale
+            w={130}
+            {...addForm.getInputProps("amount")}
+          />
+          <NumberInput
+            label={t("worker_commissions.percent", "Percent")}
+            required={ false }
+            decimalScale={2}
+            fixedDecimalScale
+            w={130}
+            {...addForm.getInputProps("percent")}
+          />
+          <NumberInput
+            label={t("worker_commissions.commission", "Commission")}
+            required={ false }
+            decimalScale={2}
+            fixedDecimalScale
+            w={130}
+            {...addForm.getInputProps("commission")}
+          />
+          <RelationSelect
+            table="sales"
+            labelKey="sale_no"
+            label={t("worker_commissions.sale", "Sale")}
+            required={ false }
+            value={addForm.values.sale_id}
+            onChange={(v) => addForm.setFieldValue("sale_id", v)}
+          />
+          <RelationSelect
+            table="sale_lines"
+            labelKey="id"
+            label={t("worker_commissions.sale_line", "Sale Line")}
+            required={ false }
+            value={addForm.values.sale_line_id}
+            onChange={(v) => addForm.setFieldValue("sale_line_id", v)}
+          />
+          <RelationSelect
+            table="products"
+            labelKey="name"
+            label={t("worker_commissions.product", "Product")}
+            required={ false }
+            value={addForm.values.product_id}
+            onChange={(v) => addForm.setFieldValue("product_id", v)}
+          />
+          <RelationSelect
+            table="payroll_lines"
+            labelKey="title"
+            label={t("worker_commissions.payroll_line", "Payroll Line")}
+            required={ false }
+            value={addForm.values.payroll_line_id}
+            onChange={(v) => addForm.setFieldValue("payroll_line_id", v)}
+          />
           <Button type="submit" loading={adding} leftSection={<IconPlus size={16} />}>
             {t('ui.add', 'Add')}
           </Button>

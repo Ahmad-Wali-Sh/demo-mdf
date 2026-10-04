@@ -260,6 +260,12 @@ const FILTERS = [
     label: "Active",
     type: "boolean",
   },
+  {
+    field: "is_service",
+    labelKey: "products.is_service",
+    label: "Is Service",
+    type: "boolean",
+  },
 ];
 
 // Enum values get a stable color by position rather than a semantic one -
@@ -281,9 +287,10 @@ function humanizeValue(value) {
 // ui.views: tabs above the list, each the filter state it writes - the
 // same state the Filters panel keeps in the URL.
 const VIEWS = [
-  { key: 'v0', labelKey: "view.products.Sheets", label: "Sheets", state: { "cut": "sheet" }, isDefault: true },
+  { key: 'v0', labelKey: "view.products.Sheets", label: "Sheets", state: { "cut": "sheet", "is_service": "false" }, isDefault: true },
   { key: 'v1', labelKey: "view.products.Half pieces", label: "Half pieces", state: { "cut": "half" }, isDefault: false },
   { key: 'v2', labelKey: "view.products.Third pieces", label: "Third pieces", state: { "cut": "third" }, isDefault: false },
+  { key: 'v3', labelKey: "view.products.Services", label: "Services", state: { "is_service": "true" }, isDefault: false },
 ];
 
 // Which view the filters currently are, if any: every field the view sets
@@ -311,8 +318,10 @@ function activeView(state) {
 // fields the form offers.
 const IMPORT_FIELDS = [
   { key: "name", label: "Name", labelKey: "products.name", kind: "string", required: true },
+  { key: "is_service", label: "Is Service", labelKey: "products.is_service", kind: "boolean", required: false },
   { key: "category_id", label: "Category", labelKey: "products.category", kind: "relation", required: false, table: "product_categories", targetLabel: "name" },
   { key: "sale_price", label: "Sale Price", labelKey: "products.sale_price", kind: "decimal", required: false },
+  { key: "commission_percent", label: "Commission Percent", labelKey: "products.commission_percent", kind: "decimal", required: false },
   { key: "half_price", label: "Half Price", labelKey: "products.half_price", kind: "decimal", required: false },
   { key: "third_price", label: "Third Price", labelKey: "products.third_price", kind: "decimal", required: false },
   { key: "cost_price", label: "Cost Price", labelKey: "products.cost_price", kind: "decimal", required: false },

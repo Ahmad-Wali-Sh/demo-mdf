@@ -343,7 +343,12 @@ export default function ExpensesDocument() {
   const prefillLines = spec?.lines
     ? (sourceRows ?? []).flatMap((row) =>
         Array.isArray(row?.[spec.lines.from])
-          ? row[spec.lines.from].map((line) => mapFields(spec.lines.fields, line))
+          ? row[spec.lines.from]
+              // A boolean arrives as true/false or, from SQLite, 1/0.
+              .filter((line) =>
+                (spec.lines.only ?? []).every(([k, v]) => (typeof v === 'boolean' ? Boolean(line?.[k]) : line?.[k]) === v),
+              )
+              .map((line) => mapFields(spec.lines.fields, line))
           : [],
       )
     : null;

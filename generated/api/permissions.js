@@ -33,7 +33,7 @@ const { db, ready: databaseReady } = require('./db.js');
 
 // The closed set. A permission row naming a table outside it is ignored
 // on read and refused on write: the roles UI cannot invent a table.
-const MANAGED_TABLES = ["account_transfers", "brands", "cash_accounts", "cash_book", "cities", "customer_ledger", "customer_payments", "customers", "employees", "expense_heads", "expense_lines", "expenses", "factor_payments", "payroll_lines", "payrolls", "product_categories", "products", "purchase_lines", "purchase_return_lines", "purchase_returns", "purchases", "salary_advances", "salary_payments", "sale_deliveries", "sale_delivery_lines", "sale_lines", "sale_return_lines", "sale_returns", "sales", "settings", "stock_entries", "stock_entry_lines", "stock_items", "stock_moves", "stock_transfer_lines", "stock_transfers", "supplier_ledger", "supplier_payments", "suppliers", "units", "users", "warehouses", "worker_settlement_lines", "worker_settlements"];
+const MANAGED_TABLES = ["account_transfers", "brands", "cash_accounts", "cash_book", "cities", "customer_ledger", "customer_payments", "customers", "employees", "expense_heads", "expense_lines", "expenses", "factor_payments", "payroll_lines", "payrolls", "product_categories", "products", "purchase_lines", "purchase_return_lines", "purchase_returns", "purchases", "salary_advances", "salary_payments", "sale_deliveries", "sale_delivery_lines", "sale_lines", "sale_return_lines", "sale_returns", "sales", "settings", "stock_entries", "stock_entry_lines", "stock_items", "stock_moves", "stock_transfer_lines", "stock_transfers", "supplier_ledger", "supplier_payments", "suppliers", "units", "users", "warehouses", "worker_commissions", "worker_settlement_lines", "worker_settlements"];
 
 // What each table is called on screen, so the roles editor does not have
 // to humanise a snake_case name in the browser.
@@ -80,6 +80,7 @@ const TABLE_LABELS = {
   "units": { label: "Units", ownable: false },
   "users": { label: "Users", ownable: true, auth: true },
   "warehouses": { label: "Warehouses", ownable: false },
+  "worker_commissions": { label: "Worker Commissions", ownable: false },
   "worker_settlement_lines": { label: "Worker Settlement Lines", ownable: false },
   "worker_settlements": { label: "Worker Settlements", ownable: false },
 };

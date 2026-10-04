@@ -21,7 +21,7 @@ import {
   useMantineColorScheme,
 } from '@mantine/core';
 import { useDisclosure } from '@mantine/hooks';
-import { IconArrowsExchange, IconAward, IconBook, IconBox, IconBuilding, IconBuildingCommunity, IconBuildingFactory2, IconBuildingWarehouse, IconCalculator, IconCalendar, IconCash, IconCashBanknote, IconCashRegister, IconChartBar, IconCheck, IconChevronDown, IconChevronRight, IconDashboard, IconDatabase, IconFileAnalytics, IconFileInvoice, IconHistory, IconLanguage, IconLayoutSidebar, IconLayoutSidebarRight, IconListDetails, IconLogout, IconMoon, IconPackage, IconReceipt, IconReceipt2, IconReceiptRefund, IconRuler, IconSearch, IconSettings, IconShoppingCart, IconStack2, IconSun, IconTags, IconTransfer, IconTruckDelivery, IconTruckLoading, IconUserCheck, IconUserCircle, IconUsers, IconWallet } from '@tabler/icons-react';
+import { IconArrowsExchange, IconAward, IconBook, IconBox, IconBuilding, IconBuildingCommunity, IconBuildingFactory2, IconBuildingWarehouse, IconCalculator, IconCalendar, IconCash, IconCashBanknote, IconCashRegister, IconChartBar, IconCheck, IconChevronDown, IconChevronRight, IconDashboard, IconDatabase, IconFileAnalytics, IconFileInvoice, IconHistory, IconLanguage, IconLayoutSidebar, IconLayoutSidebarRight, IconListDetails, IconLogout, IconMoon, IconPackage, IconReceipt, IconReceipt2, IconReceiptRefund, IconRuler, IconSearch, IconSettings, IconShoppingCart, IconStack2, IconSun, IconTags, IconTools, IconTransfer, IconTruckDelivery, IconTruckLoading, IconUserCheck, IconUserCircle, IconUsers, IconWallet } from '@tabler/icons-react';
 import CommandPalette from './components/CommandPalette.jsx';
 import NotificationBell from './components/NotificationBell.jsx';
 import NotificationsPage from './pages/Notifications.jsx';
@@ -185,6 +185,9 @@ import UnitsListPrint from './pages/units/ListPrint.jsx';
 import WarehousesList from './pages/warehouses/List.jsx';
 import WarehousesForm from './pages/warehouses/Form.jsx';
 import WarehousesListPrint from './pages/warehouses/ListPrint.jsx';
+import WorkerCommissionsList from './pages/worker_commissions/List.jsx';
+import WorkerCommissionsForm from './pages/worker_commissions/Form.jsx';
+import WorkerCommissionsListPrint from './pages/worker_commissions/ListPrint.jsx';
 import WorkerSettlementLinesList from './pages/worker_settlement_lines/List.jsx';
 import WorkerSettlementLinesForm from './pages/worker_settlement_lines/Form.jsx';
 import WorkerSettlementLinesListPrint from './pages/worker_settlement_lines/ListPrint.jsx';
@@ -266,6 +269,7 @@ const NAV_SECTIONS = [
       { path: "/payrolls", label: "Payrolls", labelKey: "payrolls", table: "payrolls", color: "grape", Icon: IconReceipt },
       { path: "/salary_advances", label: "Salary Advances", labelKey: "salary_advances", table: "salary_advances", color: "grape", Icon: IconCashBanknote },
       { path: "/employees", label: "Employees", labelKey: "employees", table: "employees", color: "grape", Icon: IconUsers },
+      { path: "/worker_commissions", label: "Worker Commissions", labelKey: "worker_commissions", table: "worker_commissions", color: "grape", Icon: IconTools },
     ],
   },
   {
@@ -884,6 +888,8 @@ function Shell() {
             <Route path="/units/:id" element={<UnitsForm />} />
             <Route path="/warehouses" element={<WarehousesList />} />
             <Route path="/warehouses/:id" element={<WarehousesForm />} />
+            <Route path="/worker_commissions" element={<WorkerCommissionsList />} />
+            <Route path="/worker_commissions/:id" element={<WorkerCommissionsForm />} />
             <Route path="/worker_settlement_lines" element={<WorkerSettlementLinesList />} />
             <Route path="/worker_settlement_lines/:id" element={<WorkerSettlementLinesForm />} />
             <Route path="/worker_settlements" element={<WorkerSettlementsList />} />
@@ -1522,6 +1528,14 @@ export default function App() {
         element={
           <ProtectedRoute>
             <WarehousesListPrint />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/worker_commissions/print"
+        element={
+          <ProtectedRoute>
+            <WorkerCommissionsListPrint />
           </ProtectedRoute>
         }
       />

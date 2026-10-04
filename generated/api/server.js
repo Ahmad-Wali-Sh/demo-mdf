@@ -74,6 +74,7 @@ const supplierPaymentsRouter = require('./routes/supplier_payments.js');
 const suppliersRouter = require('./routes/suppliers.js');
 const unitsRouter = require('./routes/units.js');
 const warehousesRouter = require('./routes/warehouses.js');
+const workerCommissionsRouter = require('./routes/worker_commissions.js');
 const workerSettlementLinesRouter = require('./routes/worker_settlement_lines.js');
 const workerSettlementsRouter = require('./routes/worker_settlements.js');
 
@@ -196,7 +197,7 @@ api.use('/backup', backupRoutes);
 api.use('/print-layouts', printLayoutRoutes);
 api.use('/field-defaults', fieldDefaultRoutes);
 // Spreadsheet rows, each handed to its table's own router below.
-api.use('/import', importRoutes({ account_transfers: accountTransfersRouter, brands: brandsRouter, cash_accounts: cashAccountsRouter, cash_book: cashBookRouter, cities: citiesRouter, customer_ledger: customerLedgerRouter, customer_payments: customerPaymentsRouter, customers: customersRouter, employees: employeesRouter, expense_heads: expenseHeadsRouter, expense_lines: expenseLinesRouter, factor_payments: factorPaymentsRouter, payroll_lines: payrollLinesRouter, product_categories: productCategoriesRouter, products: productsRouter, purchase_lines: purchaseLinesRouter, purchase_return_lines: purchaseReturnLinesRouter, salary_advances: salaryAdvancesRouter, salary_payments: salaryPaymentsRouter, sale_delivery_lines: saleDeliveryLinesRouter, sale_lines: saleLinesRouter, sale_return_lines: saleReturnLinesRouter, stock_entry_lines: stockEntryLinesRouter, stock_items: stockItemsRouter, stock_moves: stockMovesRouter, stock_transfer_lines: stockTransferLinesRouter, supplier_ledger: supplierLedgerRouter, supplier_payments: supplierPaymentsRouter, suppliers: suppliersRouter, units: unitsRouter, warehouses: warehousesRouter, worker_settlement_lines: workerSettlementLinesRouter, }));
+api.use('/import', importRoutes({ account_transfers: accountTransfersRouter, brands: brandsRouter, cash_accounts: cashAccountsRouter, cash_book: cashBookRouter, cities: citiesRouter, customer_ledger: customerLedgerRouter, customer_payments: customerPaymentsRouter, customers: customersRouter, employees: employeesRouter, expense_heads: expenseHeadsRouter, expense_lines: expenseLinesRouter, factor_payments: factorPaymentsRouter, payroll_lines: payrollLinesRouter, product_categories: productCategoriesRouter, products: productsRouter, purchase_lines: purchaseLinesRouter, purchase_return_lines: purchaseReturnLinesRouter, salary_advances: salaryAdvancesRouter, salary_payments: salaryPaymentsRouter, sale_delivery_lines: saleDeliveryLinesRouter, sale_lines: saleLinesRouter, sale_return_lines: saleReturnLinesRouter, stock_entry_lines: stockEntryLinesRouter, stock_items: stockItemsRouter, stock_moves: stockMovesRouter, stock_transfer_lines: stockTransferLinesRouter, supplier_ledger: supplierLedgerRouter, supplier_payments: supplierPaymentsRouter, suppliers: suppliersRouter, units: unitsRouter, warehouses: warehousesRouter, worker_commissions: workerCommissionsRouter, worker_settlement_lines: workerSettlementLinesRouter, }));
 api.use('/notifications', notificationRoutes);
 
 api.use('/account_transfers', accountTransfersRouter);
@@ -239,6 +240,7 @@ api.use('/supplier_payments', supplierPaymentsRouter);
 api.use('/suppliers', suppliersRouter);
 api.use('/units', unitsRouter);
 api.use('/warehouses', warehousesRouter);
+api.use('/worker_commissions', workerCommissionsRouter);
 api.use('/worker_settlement_lines', workerSettlementLinesRouter);
 api.use('/worker_settlements', workerSettlementsRouter);
 

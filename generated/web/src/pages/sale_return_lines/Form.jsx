@@ -340,6 +340,7 @@ function SaleReturnLinesFormInner({ initial, record, isNew, id, navigate, queryC
               value={form.values.stock_item_id}
               error={form.errors.stock_item_id}
               onChange={(v) => form.setFieldValue("stock_item_id", v)}
+              only="&f[is_service]=false"
             />
           </SimpleGrid>
         </Card>

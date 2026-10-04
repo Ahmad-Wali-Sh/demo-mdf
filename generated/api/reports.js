@@ -419,6 +419,94 @@ const REPORTS = {
     // the permission block: it is not a permission.
     companyScoped: true,
   },
+  commissions_by_worker: {
+    name: "commissions_by_worker",
+    title: "Commission by Worker",
+    table: "worker_commissions",
+    bucket: "none",
+    groupLabel: "Worker",
+    metrics: [
+      { key: "work", label: "Work", kind: "decimal" },
+      { key: "commission", label: "Commission", kind: "decimal" },
+      { key: "not_on_a_sheet", label: "Not on a sheet", kind: "decimal" },
+      { key: "jobs", label: "Jobs", kind: "int" },
+    ],
+    sql: `
+      SELECT (SELECT employees.name FROM employees WHERE employees.id = worker_commissions.employee_id) AS bucket,
+             SUM(worker_commissions.amount) AS work,
+             SUM(worker_commissions.commission) AS commission,
+             SUM(((CASE WHEN (((CASE (worker_commissions.payroll_line_id IS NULL) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) THEN worker_commissions.commission ELSE 0 END))) AS not_on_a_sheet,
+             COUNT(*) AS jobs
+      FROM worker_commissions
+      %EXTRA%
+      GROUP BY bucket
+      
+      ORDER BY commission DESC
+      LIMIT 500
+    `,
+    // Whether the compiled query already opens a WHERE, decided at
+    // generate time rather than by looking for the word in the SQL.
+    // A group axis that hops a belongs_to compiles to a correlated
+    // subquery, and that subquery has a WHERE of its own - so sniffing
+    // the string says "yes" for a query whose top level has none, and
+    // the spliced predicate arrives as `FROM t AND x = ?`.
+    hasWhere: false,
+    // Compiled from params:. A ?f[...] key outside this set is a 400
+    // rather than a no-op, exactly as it is on a list - a typo'd
+    // parameter must never quietly widen a report.
+    paramFields: new Set(["entry_date", "employee", "product"]),
+    // What the report page draws its filter bar from. The same
+    // descriptors a list page compiles, so it is the same component.
+    params: [
+      {
+        field: "entry_date",
+        labelKey: "worker_commissions.entry_date",
+        label: "Entry Date",
+        type: "date_range",
+      },
+      {
+        field: "employee",
+        labelKey: "worker_commissions.employee",
+        label: "Employee",
+        type: "select",
+        optionsTable: "employees",
+        optionsLabelKey: "name",
+      },
+      {
+        field: "product",
+        labelKey: "worker_commissions.product",
+        label: "Product",
+        type: "select",
+        optionsTable: "products",
+        optionsLabelKey: "name",
+      },
+    ],
+    // One literal fragment per declared param, over a column that came
+    // from the schema. Nothing here is assembled from the request.
+    readerWhere(f, clauses, values) {
+      // Dates are stored as ISO text, so these are string comparisons -
+      // which is precisely why ISO is the storage format.
+      if (present(f["entry_date"]?.from)) {
+        clauses.push('entry_date >= ?');
+        values.push(stringValue(f["entry_date"].from, "entry_date" + '.from'));
+      }
+      if (present(f["entry_date"]?.to)) {
+        clauses.push('entry_date <= ?');
+        values.push(stringValue(f["entry_date"].to, "entry_date" + '.to'));
+      }
+      if (present(f["employee"])) {
+        clauses.push('employee_id = ?');
+        values.push(numberValue(f["employee"], "employee"));
+      }
+      if (present(f["product"])) {
+        clauses.push('product_id = ?');
+        values.push(numberValue(f["product"], "product"));
+      }
+    },
+    // The partition applies whatever the role, so this is not inside
+    // the permission block: it is not a permission.
+    companyScoped: true,
+  },
   customer_balances: {
     name: "customer_balances",
     title: "Customer Balances",
@@ -1519,7 +1607,7 @@ const REPORTS = {
              (SELECT employees.name FROM employees WHERE employees.id = payroll_lines.employee_id) AS split,
              SUM(((((payroll_lines.days * payroll_lines.rate) + payroll_lines.bonus) - payroll_lines.deduction))) AS salary,
              SUM(payroll_lines.paid_amount) AS paid,
-             SUM(((CASE WHEN (((CASE ((((CASE (payroll_lines.pay_status = 'unpaid') WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) OR (((CASE (payroll_lines.pay_status = 'partly_paid') WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0)) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) THEN (((((payroll_lines.days * payroll_lines.rate) + payroll_lines.bonus) - payroll_lines.deduction) - payroll_lines.advance_recovered) - payroll_lines.paid_amount) ELSE 0 END))) AS owed
+             SUM(((CASE WHEN (((CASE ((((CASE (payroll_lines.pay_status = 'unpaid') WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) OR (((CASE (payroll_lines.pay_status = 'partly_paid') WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0)) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) THEN ((((((payroll_lines.days * payroll_lines.rate) + payroll_lines.commission) + payroll_lines.bonus) - payroll_lines.deduction) - payroll_lines.advance_recovered) - payroll_lines.paid_amount) ELSE 0 END))) AS owed
       FROM payroll_lines
       WHERE ((((CASE ((SELECT payrolls.status FROM payrolls WHERE payrolls.id = payroll_lines.payroll_id) = 'approved') WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0))%EXTRA%
       GROUP BY bucket, split
@@ -1601,10 +1689,10 @@ const REPORTS = {
     ],
     sql: `
       SELECT (SELECT employees.name FROM employees WHERE employees.id = payroll_lines.employee_id) AS bucket,
-             SUM(((CASE WHEN (((CASE ((((CASE (payroll_lines.pay_status = 'unpaid') WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) OR (((CASE (payroll_lines.pay_status = 'partly_paid') WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0)) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) THEN (((((payroll_lines.days * payroll_lines.rate) + payroll_lines.bonus) - payroll_lines.deduction) - payroll_lines.advance_recovered) - payroll_lines.paid_amount) ELSE 0 END))) AS owed,
+             SUM(((CASE WHEN (((CASE ((((CASE (payroll_lines.pay_status = 'unpaid') WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) OR (((CASE (payroll_lines.pay_status = 'partly_paid') WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0)) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) THEN ((((((payroll_lines.days * payroll_lines.rate) + payroll_lines.commission) + payroll_lines.bonus) - payroll_lines.deduction) - payroll_lines.advance_recovered) - payroll_lines.paid_amount) ELSE 0 END))) AS owed,
              COUNT(*) AS sheets
       FROM payroll_lines
-      WHERE ((((CASE (((CASE WHEN (((CASE ((((CASE (payroll_lines.pay_status = 'unpaid') WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) OR (((CASE (payroll_lines.pay_status = 'partly_paid') WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0)) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) THEN (((((payroll_lines.days * payroll_lines.rate) + payroll_lines.bonus) - payroll_lines.deduction) - payroll_lines.advance_recovered) - payroll_lines.paid_amount) ELSE 0 END)) > 0.005) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0))%EXTRA%
+      WHERE ((((CASE (((CASE WHEN (((CASE ((((CASE (payroll_lines.pay_status = 'unpaid') WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) OR (((CASE (payroll_lines.pay_status = 'partly_paid') WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0)) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) THEN ((((((payroll_lines.days * payroll_lines.rate) + payroll_lines.commission) + payroll_lines.bonus) - payroll_lines.deduction) - payroll_lines.advance_recovered) - payroll_lines.paid_amount) ELSE 0 END)) > 0.005) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0))%EXTRA%
       GROUP BY bucket
       
       ORDER BY owed DESC
@@ -2174,6 +2262,164 @@ const REPORTS = {
     // the permission block: it is not a permission.
     companyScoped: true,
   },
+  services_by_month: {
+    name: "services_by_month",
+    title: "Services by Month",
+    table: "worker_commissions",
+    bucket: "month",
+    groupLabel: "Month",
+    metrics: [
+      { key: "work", label: "Work", kind: "decimal" },
+      { key: "commission", label: "Commission", kind: "decimal" },
+    ],
+    sql: `
+      SELECT jalali_period(worker_commissions.entry_date, 'month') AS bucket,
+             SUM(worker_commissions.amount) AS work,
+             SUM(worker_commissions.commission) AS commission
+      FROM worker_commissions
+      %EXTRA%
+      GROUP BY bucket
+      
+      ORDER BY bucket
+      LIMIT 500
+    `,
+    // Whether the compiled query already opens a WHERE, decided at
+    // generate time rather than by looking for the word in the SQL.
+    // A group axis that hops a belongs_to compiles to a correlated
+    // subquery, and that subquery has a WHERE of its own - so sniffing
+    // the string says "yes" for a query whose top level has none, and
+    // the spliced predicate arrives as `FROM t AND x = ?`.
+    hasWhere: false,
+    // Compiled from params:. A ?f[...] key outside this set is a 400
+    // rather than a no-op, exactly as it is on a list - a typo'd
+    // parameter must never quietly widen a report.
+    paramFields: new Set(["entry_date", "employee", "product"]),
+    // What the report page draws its filter bar from. The same
+    // descriptors a list page compiles, so it is the same component.
+    params: [
+      {
+        field: "entry_date",
+        labelKey: "worker_commissions.entry_date",
+        label: "Entry Date",
+        type: "date_range",
+      },
+      {
+        field: "employee",
+        labelKey: "worker_commissions.employee",
+        label: "Employee",
+        type: "select",
+        optionsTable: "employees",
+        optionsLabelKey: "name",
+      },
+      {
+        field: "product",
+        labelKey: "worker_commissions.product",
+        label: "Product",
+        type: "select",
+        optionsTable: "products",
+        optionsLabelKey: "name",
+      },
+    ],
+    // One literal fragment per declared param, over a column that came
+    // from the schema. Nothing here is assembled from the request.
+    readerWhere(f, clauses, values) {
+      // Dates are stored as ISO text, so these are string comparisons -
+      // which is precisely why ISO is the storage format.
+      if (present(f["entry_date"]?.from)) {
+        clauses.push('entry_date >= ?');
+        values.push(stringValue(f["entry_date"].from, "entry_date" + '.from'));
+      }
+      if (present(f["entry_date"]?.to)) {
+        clauses.push('entry_date <= ?');
+        values.push(stringValue(f["entry_date"].to, "entry_date" + '.to'));
+      }
+      if (present(f["employee"])) {
+        clauses.push('employee_id = ?');
+        values.push(numberValue(f["employee"], "employee"));
+      }
+      if (present(f["product"])) {
+        clauses.push('product_id = ?');
+        values.push(numberValue(f["product"], "product"));
+      }
+    },
+    // The partition applies whatever the role, so this is not inside
+    // the permission block: it is not a permission.
+    companyScoped: true,
+  },
+  services_by_service: {
+    name: "services_by_service",
+    title: "Work by Service",
+    table: "worker_commissions",
+    bucket: "none",
+    groupLabel: "Service",
+    metrics: [
+      { key: "quantity", label: "Quantity", kind: "decimal" },
+      { key: "work", label: "Work", kind: "decimal" },
+      { key: "commission", label: "Commission", kind: "decimal" },
+    ],
+    sql: `
+      SELECT (SELECT products.name FROM products WHERE products.id = worker_commissions.product_id) AS bucket,
+             SUM(worker_commissions.quantity) AS quantity,
+             SUM(worker_commissions.amount) AS work,
+             SUM(worker_commissions.commission) AS commission
+      FROM worker_commissions
+      %EXTRA%
+      GROUP BY bucket
+      
+      ORDER BY work DESC
+      LIMIT 200
+    `,
+    // Whether the compiled query already opens a WHERE, decided at
+    // generate time rather than by looking for the word in the SQL.
+    // A group axis that hops a belongs_to compiles to a correlated
+    // subquery, and that subquery has a WHERE of its own - so sniffing
+    // the string says "yes" for a query whose top level has none, and
+    // the spliced predicate arrives as `FROM t AND x = ?`.
+    hasWhere: false,
+    // Compiled from params:. A ?f[...] key outside this set is a 400
+    // rather than a no-op, exactly as it is on a list - a typo'd
+    // parameter must never quietly widen a report.
+    paramFields: new Set(["entry_date", "employee"]),
+    // What the report page draws its filter bar from. The same
+    // descriptors a list page compiles, so it is the same component.
+    params: [
+      {
+        field: "entry_date",
+        labelKey: "worker_commissions.entry_date",
+        label: "Entry Date",
+        type: "date_range",
+      },
+      {
+        field: "employee",
+        labelKey: "worker_commissions.employee",
+        label: "Employee",
+        type: "select",
+        optionsTable: "employees",
+        optionsLabelKey: "name",
+      },
+    ],
+    // One literal fragment per declared param, over a column that came
+    // from the schema. Nothing here is assembled from the request.
+    readerWhere(f, clauses, values) {
+      // Dates are stored as ISO text, so these are string comparisons -
+      // which is precisely why ISO is the storage format.
+      if (present(f["entry_date"]?.from)) {
+        clauses.push('entry_date >= ?');
+        values.push(stringValue(f["entry_date"].from, "entry_date" + '.from'));
+      }
+      if (present(f["entry_date"]?.to)) {
+        clauses.push('entry_date <= ?');
+        values.push(stringValue(f["entry_date"].to, "entry_date" + '.to'));
+      }
+      if (present(f["employee"])) {
+        clauses.push('employee_id = ?');
+        values.push(numberValue(f["employee"], "employee"));
+      }
+    },
+    // The partition applies whatever the role, so this is not inside
+    // the permission block: it is not a permission.
+    companyScoped: true,
+  },
   stock_by_warehouse: {
     name: "stock_by_warehouse",
     title: "Stock by Warehouse",
@@ -2720,7 +2966,7 @@ const { areaAllowed } = require('./permissions.js');
 // the reports the dashboard draws stay available - the dashboard is not
 // the reporting area.
 const MONEY_REPORTS = new Set(["salaries_by_month", "salaries_owed", "salary_payments_report"]);
-const ON_DASHBOARD = new Set(["sales_by_month", "customer_payments_report", "unpaid_sales", "money_with_workers", "customer_balances", "supplier_balances", "stock_valuation", "salaries_owed", "factor_collections_daily", "sales_by_product", "expenses_by_head"]);
+const ON_DASHBOARD = new Set(["sales_by_month", "customer_payments_report", "unpaid_sales", "money_with_workers", "customer_balances", "supplier_balances", "stock_valuation", "salaries_owed", "services_by_month", "commissions_by_worker", "factor_collections_daily", "sales_by_product", "expenses_by_head"]);
 
 function areaRefuses(report, role) {
   if (MONEY_REPORTS.has(report.name) && !areaAllowed(role, 'money')) return true;

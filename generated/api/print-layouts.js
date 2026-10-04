@@ -52,8 +52,8 @@ const VIEWS = {
   "payrolls.payroll": [
     [],
     ["payroll_no", "period", "pay_basis", "from_date", "to_date", "sheet_date", "status"],
-    ["employee_label", "days", "rate", "bonus", "deduction", "advance_recovered"],
-    ["gross_total", "bonus_total", "deduction_total", "advance_total", "net_total", "paid_total", "owed_total"],
+    ["employee_label", "days", "rate", "commission", "bonus", "deduction", "advance_recovered"],
+    ["gross_total", "commission_total", "bonus_total", "deduction_total", "advance_total", "net_total", "paid_total", "owed_total"],
     [],
     [],
   ],

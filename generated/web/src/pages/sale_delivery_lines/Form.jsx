@@ -321,6 +321,7 @@ function SaleDeliveryLinesFormInner({ initial, record, isNew, id, navigate, quer
               value={form.values.stock_item_id}
               error={form.errors.stock_item_id}
               onChange={(v) => form.setFieldValue("stock_item_id", v)}
+              only="&f[is_service]=false"
             />
             <RelationSelect
               table="sales"

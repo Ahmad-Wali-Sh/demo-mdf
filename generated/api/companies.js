@@ -229,6 +229,7 @@ async function numbered(id) {
   if (await db.get(`SELECT 1 FROM supplier_payments WHERE company_id = ? LIMIT 1`, [id])) return true;
   if (await db.get(`SELECT 1 FROM suppliers WHERE company_id = ? LIMIT 1`, [id])) return true;
   if (await db.get(`SELECT 1 FROM warehouses WHERE company_id = ? LIMIT 1`, [id])) return true;
+  if (await db.get(`SELECT 1 FROM worker_commissions WHERE company_id = ? LIMIT 1`, [id])) return true;
   if (await db.get(`SELECT 1 FROM worker_settlement_lines WHERE company_id = ? LIMIT 1`, [id])) return true;
   if (await db.get(`SELECT 1 FROM worker_settlements WHERE company_id = ? LIMIT 1`, [id])) return true;
   return false;
@@ -422,6 +423,10 @@ async function holds(id) {
   {
     const n = (await db.get(`SELECT COUNT(*) AS n FROM warehouses WHERE company_id = ?`, [id])).n;
     if (n > 0) return `${n} row(s) in warehouses`;
+  }
+  {
+    const n = (await db.get(`SELECT COUNT(*) AS n FROM worker_commissions WHERE company_id = ?`, [id])).n;
+    if (n > 0) return `${n} row(s) in worker_commissions`;
   }
   {
     const n = (await db.get(`SELECT COUNT(*) AS n FROM worker_settlement_lines WHERE company_id = ?`, [id])).n;

@@ -37,6 +37,8 @@ const COLUMNS = [
   { key: "quantity", labelKey: "sale_lines.quantity", label: "Quantity", kind: "decimal", numeric: true },
   { key: "price", labelKey: "sale_lines.price", label: "Price", kind: "decimal", numeric: true },
   { key: "line_total", labelKey: "sale_lines.line_total", label: "Line Total", kind: "decimal", numeric: true },
+  { key: "worker_label", labelKey: "sale_lines.worker", label: "Worker", kind: "string", numeric: false },
+  { key: "commission", labelKey: "sale_lines.commission", label: "Commission", kind: "decimal", numeric: true },
   { key: "sheets_cut", labelKey: "sale_lines.sheets_cut", label: "Sheets Cut", kind: "decimal", numeric: true },
   { key: "line_profit", labelKey: "sale_lines.line_profit", label: "Line Profit", kind: "decimal", numeric: true },
 ];
@@ -45,6 +47,8 @@ const FILTERS = [
   { field: "sale", labelKey: "sale_lines.sale", label: "Sale", type: "select" },
   { field: "stock_item", labelKey: "sale_lines.stock_item", label: "Stock Item", type: "select" },
   { field: "product", labelKey: "sale_lines.product", label: "Product", type: "select" },
+  { field: "worker", labelKey: "sale_lines.worker", label: "Worker", type: "select" },
+  { field: "is_service", labelKey: "sale_lines.is_service", label: "Is Service", type: "boolean" },
 ];
 
 export default function SaleLinesListPrint() {

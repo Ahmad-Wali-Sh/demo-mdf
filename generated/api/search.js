@@ -180,8 +180,8 @@ const TARGETS = [
     table: "purchase_lines",
     title: "Purchase Lines",
     labelExpr: "'#' || id",
-    subtitleExpr: "(SELECT ((COALESCE(CAST((SELECT products.name FROM products WHERE products.id = stock_items.product_id) AS TEXT), '') || COALESCE(CAST(' - ' AS TEXT), '') || COALESCE(CAST((SELECT warehouses.name FROM warehouses WHERE warehouses.id = stock_items.warehouse_id) AS TEXT), ''))) FROM stock_items WHERE id = purchase_lines.stock_item_id)",
-    columns: ["(SELECT ((COALESCE(CAST((SELECT products.name FROM products WHERE products.id = stock_items.product_id) AS TEXT), '') || COALESCE(CAST(' - ' AS TEXT), '') || COALESCE(CAST((SELECT warehouses.name FROM warehouses WHERE warehouses.id = stock_items.warehouse_id) AS TEXT), ''))) FROM stock_items WHERE id = purchase_lines.stock_item_id)", "(SELECT purchase_no FROM purchases WHERE id = purchase_lines.purchase_id)"],
+    subtitleExpr: "(SELECT ((CASE WHEN (((SELECT products.is_service FROM products WHERE products.id = stock_items.product_id)) <> 0) THEN (SELECT products.name FROM products WHERE products.id = stock_items.product_id) ELSE (COALESCE(CAST((SELECT products.name FROM products WHERE products.id = stock_items.product_id) AS TEXT), '') || COALESCE(CAST(' - ' AS TEXT), '') || COALESCE(CAST((SELECT warehouses.name FROM warehouses WHERE warehouses.id = stock_items.warehouse_id) AS TEXT), '')) END)) FROM stock_items WHERE id = purchase_lines.stock_item_id)",
+    columns: ["(SELECT ((CASE WHEN (((SELECT products.is_service FROM products WHERE products.id = stock_items.product_id)) <> 0) THEN (SELECT products.name FROM products WHERE products.id = stock_items.product_id) ELSE (COALESCE(CAST((SELECT products.name FROM products WHERE products.id = stock_items.product_id) AS TEXT), '') || COALESCE(CAST(' - ' AS TEXT), '') || COALESCE(CAST((SELECT warehouses.name FROM warehouses WHERE warehouses.id = stock_items.warehouse_id) AS TEXT), '')) END)) FROM stock_items WHERE id = purchase_lines.stock_item_id)", "(SELECT purchase_no FROM purchases WHERE id = purchase_lines.purchase_id)"],
     companyScoped: true,
 
   },
@@ -189,8 +189,8 @@ const TARGETS = [
     table: "purchase_return_lines",
     title: "Purchase Return Lines",
     labelExpr: "'#' || id",
-    subtitleExpr: "(SELECT ((COALESCE(CAST((SELECT products.name FROM products WHERE products.id = stock_items.product_id) AS TEXT), '') || COALESCE(CAST(' - ' AS TEXT), '') || COALESCE(CAST((SELECT warehouses.name FROM warehouses WHERE warehouses.id = stock_items.warehouse_id) AS TEXT), ''))) FROM stock_items WHERE id = purchase_return_lines.stock_item_id)",
-    columns: ["(SELECT ((COALESCE(CAST((SELECT products.name FROM products WHERE products.id = stock_items.product_id) AS TEXT), '') || COALESCE(CAST(' - ' AS TEXT), '') || COALESCE(CAST((SELECT warehouses.name FROM warehouses WHERE warehouses.id = stock_items.warehouse_id) AS TEXT), ''))) FROM stock_items WHERE id = purchase_return_lines.stock_item_id)"],
+    subtitleExpr: "(SELECT ((CASE WHEN (((SELECT products.is_service FROM products WHERE products.id = stock_items.product_id)) <> 0) THEN (SELECT products.name FROM products WHERE products.id = stock_items.product_id) ELSE (COALESCE(CAST((SELECT products.name FROM products WHERE products.id = stock_items.product_id) AS TEXT), '') || COALESCE(CAST(' - ' AS TEXT), '') || COALESCE(CAST((SELECT warehouses.name FROM warehouses WHERE warehouses.id = stock_items.warehouse_id) AS TEXT), '')) END)) FROM stock_items WHERE id = purchase_return_lines.stock_item_id)",
+    columns: ["(SELECT ((CASE WHEN (((SELECT products.is_service FROM products WHERE products.id = stock_items.product_id)) <> 0) THEN (SELECT products.name FROM products WHERE products.id = stock_items.product_id) ELSE (COALESCE(CAST((SELECT products.name FROM products WHERE products.id = stock_items.product_id) AS TEXT), '') || COALESCE(CAST(' - ' AS TEXT), '') || COALESCE(CAST((SELECT warehouses.name FROM warehouses WHERE warehouses.id = stock_items.warehouse_id) AS TEXT), '')) END)) FROM stock_items WHERE id = purchase_return_lines.stock_item_id)"],
     companyScoped: true,
 
   },
@@ -243,8 +243,8 @@ const TARGETS = [
     table: "sale_delivery_lines",
     title: "Sale Delivery Lines",
     labelExpr: "'#' || id",
-    subtitleExpr: "(SELECT ((COALESCE(CAST((SELECT products.name FROM products WHERE products.id = stock_items.product_id) AS TEXT), '') || COALESCE(CAST(' - ' AS TEXT), '') || COALESCE(CAST((SELECT warehouses.name FROM warehouses WHERE warehouses.id = stock_items.warehouse_id) AS TEXT), ''))) FROM stock_items WHERE id = sale_delivery_lines.stock_item_id)",
-    columns: ["(SELECT ((COALESCE(CAST((SELECT products.name FROM products WHERE products.id = stock_items.product_id) AS TEXT), '') || COALESCE(CAST(' - ' AS TEXT), '') || COALESCE(CAST((SELECT warehouses.name FROM warehouses WHERE warehouses.id = stock_items.warehouse_id) AS TEXT), ''))) FROM stock_items WHERE id = sale_delivery_lines.stock_item_id)"],
+    subtitleExpr: "(SELECT ((CASE WHEN (((SELECT products.is_service FROM products WHERE products.id = stock_items.product_id)) <> 0) THEN (SELECT products.name FROM products WHERE products.id = stock_items.product_id) ELSE (COALESCE(CAST((SELECT products.name FROM products WHERE products.id = stock_items.product_id) AS TEXT), '') || COALESCE(CAST(' - ' AS TEXT), '') || COALESCE(CAST((SELECT warehouses.name FROM warehouses WHERE warehouses.id = stock_items.warehouse_id) AS TEXT), '')) END)) FROM stock_items WHERE id = sale_delivery_lines.stock_item_id)",
+    columns: ["(SELECT ((CASE WHEN (((SELECT products.is_service FROM products WHERE products.id = stock_items.product_id)) <> 0) THEN (SELECT products.name FROM products WHERE products.id = stock_items.product_id) ELSE (COALESCE(CAST((SELECT products.name FROM products WHERE products.id = stock_items.product_id) AS TEXT), '') || COALESCE(CAST(' - ' AS TEXT), '') || COALESCE(CAST((SELECT warehouses.name FROM warehouses WHERE warehouses.id = stock_items.warehouse_id) AS TEXT), '')) END)) FROM stock_items WHERE id = sale_delivery_lines.stock_item_id)"],
     companyScoped: true,
 
   },
@@ -252,8 +252,8 @@ const TARGETS = [
     table: "sale_lines",
     title: "Sale Lines",
     labelExpr: "'#' || id",
-    subtitleExpr: "(SELECT ((COALESCE(CAST((SELECT products.name FROM products WHERE products.id = stock_items.product_id) AS TEXT), '') || COALESCE(CAST(' - ' AS TEXT), '') || COALESCE(CAST((SELECT warehouses.name FROM warehouses WHERE warehouses.id = stock_items.warehouse_id) AS TEXT), ''))) FROM stock_items WHERE id = sale_lines.stock_item_id)",
-    columns: ["(SELECT ((COALESCE(CAST((SELECT products.name FROM products WHERE products.id = stock_items.product_id) AS TEXT), '') || COALESCE(CAST(' - ' AS TEXT), '') || COALESCE(CAST((SELECT warehouses.name FROM warehouses WHERE warehouses.id = stock_items.warehouse_id) AS TEXT), ''))) FROM stock_items WHERE id = sale_lines.stock_item_id)", "(SELECT sale_no FROM sales WHERE id = sale_lines.sale_id)"],
+    subtitleExpr: "(SELECT ((CASE WHEN (((SELECT products.is_service FROM products WHERE products.id = stock_items.product_id)) <> 0) THEN (SELECT products.name FROM products WHERE products.id = stock_items.product_id) ELSE (COALESCE(CAST((SELECT products.name FROM products WHERE products.id = stock_items.product_id) AS TEXT), '') || COALESCE(CAST(' - ' AS TEXT), '') || COALESCE(CAST((SELECT warehouses.name FROM warehouses WHERE warehouses.id = stock_items.warehouse_id) AS TEXT), '')) END)) FROM stock_items WHERE id = sale_lines.stock_item_id)",
+    columns: ["(SELECT ((CASE WHEN (((SELECT products.is_service FROM products WHERE products.id = stock_items.product_id)) <> 0) THEN (SELECT products.name FROM products WHERE products.id = stock_items.product_id) ELSE (COALESCE(CAST((SELECT products.name FROM products WHERE products.id = stock_items.product_id) AS TEXT), '') || COALESCE(CAST(' - ' AS TEXT), '') || COALESCE(CAST((SELECT warehouses.name FROM warehouses WHERE warehouses.id = stock_items.warehouse_id) AS TEXT), '')) END)) FROM stock_items WHERE id = sale_lines.stock_item_id)", "(SELECT sale_no FROM sales WHERE id = sale_lines.sale_id)"],
     companyScoped: true,
 
   },
@@ -261,8 +261,8 @@ const TARGETS = [
     table: "sale_return_lines",
     title: "Sale Return Lines",
     labelExpr: "'#' || id",
-    subtitleExpr: "(SELECT ((COALESCE(CAST((SELECT products.name FROM products WHERE products.id = stock_items.product_id) AS TEXT), '') || COALESCE(CAST(' - ' AS TEXT), '') || COALESCE(CAST((SELECT warehouses.name FROM warehouses WHERE warehouses.id = stock_items.warehouse_id) AS TEXT), ''))) FROM stock_items WHERE id = sale_return_lines.stock_item_id)",
-    columns: ["(SELECT ((COALESCE(CAST((SELECT products.name FROM products WHERE products.id = stock_items.product_id) AS TEXT), '') || COALESCE(CAST(' - ' AS TEXT), '') || COALESCE(CAST((SELECT warehouses.name FROM warehouses WHERE warehouses.id = stock_items.warehouse_id) AS TEXT), ''))) FROM stock_items WHERE id = sale_return_lines.stock_item_id)"],
+    subtitleExpr: "(SELECT ((CASE WHEN (((SELECT products.is_service FROM products WHERE products.id = stock_items.product_id)) <> 0) THEN (SELECT products.name FROM products WHERE products.id = stock_items.product_id) ELSE (COALESCE(CAST((SELECT products.name FROM products WHERE products.id = stock_items.product_id) AS TEXT), '') || COALESCE(CAST(' - ' AS TEXT), '') || COALESCE(CAST((SELECT warehouses.name FROM warehouses WHERE warehouses.id = stock_items.warehouse_id) AS TEXT), '')) END)) FROM stock_items WHERE id = sale_return_lines.stock_item_id)",
+    columns: ["(SELECT ((CASE WHEN (((SELECT products.is_service FROM products WHERE products.id = stock_items.product_id)) <> 0) THEN (SELECT products.name FROM products WHERE products.id = stock_items.product_id) ELSE (COALESCE(CAST((SELECT products.name FROM products WHERE products.id = stock_items.product_id) AS TEXT), '') || COALESCE(CAST(' - ' AS TEXT), '') || COALESCE(CAST((SELECT warehouses.name FROM warehouses WHERE warehouses.id = stock_items.warehouse_id) AS TEXT), '')) END)) FROM stock_items WHERE id = sale_return_lines.stock_item_id)"],
     companyScoped: true,
 
   },
@@ -298,14 +298,14 @@ const TARGETS = [
     title: "Stock Entry Lines",
     labelExpr: "'#' || id",
     subtitleExpr: "memo",
-    columns: ["memo", "(SELECT ((COALESCE(CAST((SELECT products.name FROM products WHERE products.id = stock_items.product_id) AS TEXT), '') || COALESCE(CAST(' - ' AS TEXT), '') || COALESCE(CAST((SELECT warehouses.name FROM warehouses WHERE warehouses.id = stock_items.warehouse_id) AS TEXT), ''))) FROM stock_items WHERE id = stock_entry_lines.stock_item_id)"],
+    columns: ["memo", "(SELECT ((CASE WHEN (((SELECT products.is_service FROM products WHERE products.id = stock_items.product_id)) <> 0) THEN (SELECT products.name FROM products WHERE products.id = stock_items.product_id) ELSE (COALESCE(CAST((SELECT products.name FROM products WHERE products.id = stock_items.product_id) AS TEXT), '') || COALESCE(CAST(' - ' AS TEXT), '') || COALESCE(CAST((SELECT warehouses.name FROM warehouses WHERE warehouses.id = stock_items.warehouse_id) AS TEXT), '')) END)) FROM stock_items WHERE id = stock_entry_lines.stock_item_id)"],
     companyScoped: true,
 
   },
   {
     table: "stock_items",
     title: "Stock Items",
-    labelExpr: "((COALESCE(CAST((SELECT products.name FROM products WHERE products.id = stock_items.product_id) AS TEXT), '') || COALESCE(CAST(' - ' AS TEXT), '') || COALESCE(CAST((SELECT warehouses.name FROM warehouses WHERE warehouses.id = stock_items.warehouse_id) AS TEXT), '')))",
+    labelExpr: "((CASE WHEN (((SELECT products.is_service FROM products WHERE products.id = stock_items.product_id)) <> 0) THEN (SELECT products.name FROM products WHERE products.id = stock_items.product_id) ELSE (COALESCE(CAST((SELECT products.name FROM products WHERE products.id = stock_items.product_id) AS TEXT), '') || COALESCE(CAST(' - ' AS TEXT), '') || COALESCE(CAST((SELECT warehouses.name FROM warehouses WHERE warehouses.id = stock_items.warehouse_id) AS TEXT), '')) END))",
     subtitleExpr: "(SELECT name FROM products WHERE id = stock_items.product_id)",
     columns: ["(SELECT name FROM products WHERE id = stock_items.product_id)", "(SELECT name FROM warehouses WHERE id = stock_items.warehouse_id)"],
     companyScoped: true,
@@ -324,8 +324,8 @@ const TARGETS = [
     table: "stock_transfer_lines",
     title: "Stock Transfer Lines",
     labelExpr: "'#' || id",
-    subtitleExpr: "(SELECT ((COALESCE(CAST((SELECT products.name FROM products WHERE products.id = stock_items.product_id) AS TEXT), '') || COALESCE(CAST(' - ' AS TEXT), '') || COALESCE(CAST((SELECT warehouses.name FROM warehouses WHERE warehouses.id = stock_items.warehouse_id) AS TEXT), ''))) FROM stock_items WHERE id = stock_transfer_lines.from_item_id)",
-    columns: ["(SELECT ((COALESCE(CAST((SELECT products.name FROM products WHERE products.id = stock_items.product_id) AS TEXT), '') || COALESCE(CAST(' - ' AS TEXT), '') || COALESCE(CAST((SELECT warehouses.name FROM warehouses WHERE warehouses.id = stock_items.warehouse_id) AS TEXT), ''))) FROM stock_items WHERE id = stock_transfer_lines.from_item_id)", "(SELECT ((COALESCE(CAST((SELECT products.name FROM products WHERE products.id = stock_items.product_id) AS TEXT), '') || COALESCE(CAST(' - ' AS TEXT), '') || COALESCE(CAST((SELECT warehouses.name FROM warehouses WHERE warehouses.id = stock_items.warehouse_id) AS TEXT), ''))) FROM stock_items WHERE id = stock_transfer_lines.to_item_id)"],
+    subtitleExpr: "(SELECT ((CASE WHEN (((SELECT products.is_service FROM products WHERE products.id = stock_items.product_id)) <> 0) THEN (SELECT products.name FROM products WHERE products.id = stock_items.product_id) ELSE (COALESCE(CAST((SELECT products.name FROM products WHERE products.id = stock_items.product_id) AS TEXT), '') || COALESCE(CAST(' - ' AS TEXT), '') || COALESCE(CAST((SELECT warehouses.name FROM warehouses WHERE warehouses.id = stock_items.warehouse_id) AS TEXT), '')) END)) FROM stock_items WHERE id = stock_transfer_lines.from_item_id)",
+    columns: ["(SELECT ((CASE WHEN (((SELECT products.is_service FROM products WHERE products.id = stock_items.product_id)) <> 0) THEN (SELECT products.name FROM products WHERE products.id = stock_items.product_id) ELSE (COALESCE(CAST((SELECT products.name FROM products WHERE products.id = stock_items.product_id) AS TEXT), '') || COALESCE(CAST(' - ' AS TEXT), '') || COALESCE(CAST((SELECT warehouses.name FROM warehouses WHERE warehouses.id = stock_items.warehouse_id) AS TEXT), '')) END)) FROM stock_items WHERE id = stock_transfer_lines.from_item_id)", "(SELECT ((CASE WHEN (((SELECT products.is_service FROM products WHERE products.id = stock_items.product_id)) <> 0) THEN (SELECT products.name FROM products WHERE products.id = stock_items.product_id) ELSE (COALESCE(CAST((SELECT products.name FROM products WHERE products.id = stock_items.product_id) AS TEXT), '') || COALESCE(CAST(' - ' AS TEXT), '') || COALESCE(CAST((SELECT warehouses.name FROM warehouses WHERE warehouses.id = stock_items.warehouse_id) AS TEXT), '')) END)) FROM stock_items WHERE id = stock_transfer_lines.to_item_id)"],
     companyScoped: true,
 
   },
@@ -379,6 +379,15 @@ const TARGETS = [
     labelExpr: "name",
     subtitleExpr: "keeper",
     columns: ["name", "keeper"],
+    companyScoped: true,
+
+  },
+  {
+    table: "worker_commissions",
+    title: "Worker Commissions",
+    labelExpr: "doc_no",
+    subtitleExpr: "(SELECT name FROM employees WHERE id = worker_commissions.employee_id)",
+    columns: ["doc_no", "(SELECT name FROM employees WHERE id = worker_commissions.employee_id)", "(SELECT name FROM products WHERE id = worker_commissions.product_id)"],
     companyScoped: true,
 
   },

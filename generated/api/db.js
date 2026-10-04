@@ -471,6 +471,7 @@ async function seed() {
     [1, "units", "false", "true", "false", "false"],
     [1, "users", "false", "own", "own", "false"],
     [1, "warehouses", "false", "true", "false", "false"],
+    [1, "worker_commissions", "false", "true", "false", "false"],
     [1, "worker_settlement_lines", "true", "true", "true", "true"],
     [1, "worker_settlements", "true", "true", "true", "true"],
     [2, "account_transfers", "true", "true", "true", "true"],
@@ -515,6 +516,7 @@ async function seed() {
     [2, "units", "true", "true", "true", "true"],
     [2, "users", "true", "true", "true", "true"],
     [2, "warehouses", "true", "true", "true", "true"],
+    [2, "worker_commissions", "true", "true", "true", "true"],
     [2, "worker_settlement_lines", "true", "true", "true", "true"],
     [2, "worker_settlements", "true", "true", "true", "true"],
     [3, "cash_accounts", "false", "true", "false", "false"],
@@ -569,6 +571,7 @@ async function seed() {
     [4, "units", "true", "true", "true", "false"],
     [4, "users", "false", "own", "own", "false"],
     [4, "warehouses", "true", "true", "true", "false"],
+    [4, "worker_commissions", "false", "true", "false", "false"],
     [4, "worker_settlement_lines", "true", "true", "true", "true"],
     [4, "worker_settlements", "true", "true", "true", "false"],
     [5, "brands", "false", "true", "false", "false"],
@@ -602,6 +605,7 @@ async function seed() {
     ["1300", "Inventory", "asset", null],
     ["2000", "Accounts Payable", "liability", null],
     ["2100", "Salaries Payable", "liability", null],
+    ["2150", "Worker Commissions Payable", "liability", null],
     ["3000", "Owner Equity", "equity", null],
     ["4000", "Sales Revenue", "revenue", null],
     ["4050", "Sales Returns", "revenue", "4000"],
@@ -612,6 +616,7 @@ async function seed() {
     ["6000", "Operating Expenses", "expense", null],
     ["6100", "Rent", "expense", "6000"],
     ["6200", "Salaries", "expense", "6000"],
+    ["6250", "Worker Commissions", "expense", "6000"],
     ["6300", "Utilities", "expense", "6000"],
     ["6400", "Transport and Loading", "expense", "6000"],
     ["6500", "Cutting and Workshop", "expense", "6000"],
@@ -659,6 +664,7 @@ async function seed() {
     ["Plywood", null],
     ["Edge Banding", null],
     ["Hardware", null],
+    ["Services", null],
   ]);
   await seedIfEmpty("units", ["abbreviation", "name"], async () => [
     ["sht", "Sheet"],
@@ -667,6 +673,8 @@ async function seed() {
     ["roll", "Roll"],
     ["box", "Box"],
     ["kg", "Kg"],
+    ["min", "Minute"],
+    ["cut", "Cut"],
   ]);
   await seedIfEmpty("warehouses", ["active", "address", "is_default", "keeper", "name", "company_id"], async () => [
     [true, null, true, null, "Main Store", 1],

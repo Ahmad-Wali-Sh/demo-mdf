@@ -92,7 +92,7 @@ const round2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
 
 // How many editable cells a row has. The LAST one is the only cell that
 // starts a new line - see handleLineKeyDown.
-const LINE_FIELD_COUNT = 3;
+const LINE_FIELD_COUNT = 4;
 
 // "Print after": the sheets a reader chose to print, together, when a
 // Sale is done - moved into "posted".
@@ -103,18 +103,18 @@ const PRINT_SHEETS = [
 ];
 // Each cell's line key, and whether the line cannot be saved without it:
 // Tab and Enter do not leave such a cell empty on a line being filled in.
-const LINE_KEYS = ["stock_item_id", "quantity", "price"];
-const LINE_REQUIRED = [true, true, true];
+const LINE_KEYS = ["stock_item_id", "quantity", "price", "worker_id"];
+const LINE_REQUIRED = [true, true, true, false];
 const isBlankValue = (v) => v === null || v === undefined || v === '';
 
 // Two lines are the same line when all of these agree - the item, and
 // whatever else tells two of it apart (a batch, in or out). The same
 // thing twice is one line with more of it.
-const MERGE_BY = ["stock_item_id"];
+const MERGE_BY = ["stock_item_id", "worker_id"];
 // A line is not an item until these are chosen.
-const MERGE_ITEM = ["stock_item_id"];
+const MERGE_ITEM = ["stock_item_id", "worker_id"];
 // Picking one of these merges at once; a typed key merges on Save.
-const MERGE_TRIGGER = ["stock_item_id"];
+const MERGE_TRIGGER = ["stock_item_id", "worker_id"];
 // The quantities that add up. A repeat pick with none typed adds one to the first.
 const MERGE_ADD = ["quantity"];
 const MERGE_ADD_CELL = 1;
@@ -215,6 +215,7 @@ function emptyLine() {
     stock_item_id: null,
     quantity: '',
     price: '',
+    worker_id: null,
     ...lineDefaults,
   };
 }
@@ -324,10 +325,10 @@ function lineAmount(line) {
 // thing.
 const PREFILL = {
   sales: {
-    fields: [["currency", "currency"], ["customer_name", "customer_name"], ["customer_phone", "customer_phone"], ["discount_amount", "discount_amount"], ["discount_percent", "discount_percent"], ["due_date", "due_date"], ["exchange_rate", "exchange_rate"], ["goods_taken", "goods_taken"], ["note", "note"], ["paid_now", "paid_now"], ["payment", "payment"], ["posted_cost", "posted_cost"], ["posted_paid", "posted_paid"], ["posted_total", "posted_total"], ["sale_date", "sale_date"], ["cash_account_id", "cash_account_id"], ["customer_id", "customer_id"], ["delivery_worker_id", "delivery_worker_id"], ["warehouse_id", "warehouse_id"]],
+    fields: [["currency", "currency"], ["customer_name", "customer_name"], ["customer_phone", "customer_phone"], ["discount_amount", "discount_amount"], ["discount_percent", "discount_percent"], ["due_date", "due_date"], ["exchange_rate", "exchange_rate"], ["goods_taken", "goods_taken"], ["note", "note"], ["paid_now", "paid_now"], ["payment", "payment"], ["posted_commission", "posted_commission"], ["posted_cost", "posted_cost"], ["posted_paid", "posted_paid"], ["posted_total", "posted_total"], ["sale_date", "sale_date"], ["cash_account_id", "cash_account_id"], ["customer_id", "customer_id"], ["delivery_worker_id", "delivery_worker_id"], ["warehouse_id", "warehouse_id"]],
     lines: {
       from: "sale_lines",
-      fields: [["cost_price", "cost_price"], ["price", "price"], ["quantity", "quantity"], ["sheets_cut", "sheets_cut"], ["product_id", "product_id"], ["stock_item_id", "stock_item_id"]],
+      fields: [["commission_percent", "commission_percent"], ["cost_price", "cost_price"], ["is_service", "is_service"], ["price", "price"], ["quantity", "quantity"], ["sheets_cut", "sheets_cut"], ["product_id", "product_id"], ["stock_item_id", "stock_item_id"], ["worker_id", "worker_id"]],
     },
   },
 };
@@ -467,7 +468,12 @@ export default function SalesDocument() {
   const prefillLines = spec?.lines
     ? (sourceRows ?? []).flatMap((row) =>
         Array.isArray(row?.[spec.lines.from])
-          ? row[spec.lines.from].map((line) => mapFields(spec.lines.fields, line))
+          ? row[spec.lines.from]
+              // A boolean arrives as true/false or, from SQLite, 1/0.
+              .filter((line) =>
+                (spec.lines.only ?? []).every(([k, v]) => (typeof v === 'boolean' ? Boolean(line?.[k]) : line?.[k]) === v),
+              )
+              .map((line) => mapFields(spec.lines.fields, line))
           : [],
       )
     : null;
@@ -823,6 +829,10 @@ function SalesDocumentInner({ record, isNew, id, navigate, queryClient, prefillH
       // grid has empty cells, and one NaN would take the whole panel
       // with it rather than the one figure it belongs to.
       worker_amount: Number((((header.delivery_worker_id != null) && (((((((lines).map((sale_lines) => Number(((sale_lines.quantity * sale_lines.price))) || 0)).reduce((_a, _v) => _a + _v, 0) ?? 0) * (1 - (header.discount_percent / 100))) - header.discount_amount) - header.paid_now) > 0)) ? ((((((lines).map((sale_lines) => Number(((sale_lines.quantity * sale_lines.price))) || 0)).reduce((_a, _v) => _a + _v, 0) ?? 0) * (1 - (header.discount_percent / 100))) - header.discount_amount) - header.paid_now) : 0)) || 0,
+      // Number() || 0 rather than the bare expression: a half-typed
+      // grid has empty cells, and one NaN would take the whole panel
+      // with it rather than the one figure it belongs to.
+      commission_total: Number((((lines).map((sale_lines) => Number((((sale_lines.worker_id != null) ? (Math.round((((sale_lines.quantity * sale_lines.price_base) * sale_lines.commission_percent) / 100) * 10 ** 2) / 10 ** 2) : 0))) || 0)).reduce((_a, _v) => _a + _v, 0) ?? 0)) || 0,
     }),
     [header, lines]
   );
@@ -1234,13 +1244,14 @@ function SalesDocumentInner({ record, isNew, id, navigate, queryClient, prefillH
             column (what the line IS - the product) takes the rest, never
             less than its minimum: below the sum the grid scrolls sideways
             instead of squeezing the name away, with the item pinned. */}
-        <Table.ScrollContainer minWidth={phone ? 0 : 636} maxHeight={phone ? undefined : 'min(58vh, 620px)'} type="native">
+        <Table.ScrollContainer minWidth={phone ? 0 : 836} maxHeight={phone ? undefined : 'min(58vh, 620px)'} type="native">
           <Table {...styleTokens.table} layout={phone ? undefined : 'fixed'} stickyHeader className="line-grid stack-table" onFocus={(e) => keepCellInView(e.target)}>
             <Table.Thead>
               <Table.Tr>
                 <Table.Th data-pin title={t("sale_lines.stock_item", "Stock Item")}>{t("sale_lines.stock_item.short", t("sale_lines.stock_item", "Stock Item"))}<span className="req-mark" aria-hidden="true">*</span></Table.Th>
                 <Table.Th w={100} ta="end" title={t("sale_lines.quantity", "Quantity")}>{t("sale_lines.quantity.short", t("sale_lines.quantity", "Quantity"))}<span className="req-mark" aria-hidden="true">*</span></Table.Th>
                 <Table.Th w={100} ta="end" title={t("sale_lines.price", "Price")}>{t("sale_lines.price.short", t("sale_lines.price", "Price"))}<span className="req-mark" aria-hidden="true">*</span></Table.Th>
+                <Table.Th w={200} title={t("sale_lines.worker", "Worker")}>{t("sale_lines.worker.short", t("sale_lines.worker", "Worker"))}</Table.Th>
                 <Table.Th ta="end" w={112}>{t('ui.amount', 'Amount')}</Table.Th>
                 <Table.Th w={44} />
               </Table.Tr>
@@ -1376,6 +1387,14 @@ function SalesDocumentInner({ record, isNew, id, navigate, queryClient, prefillH
               {isNew ? '—' : formatValue(record?.balance_due, "decimal")}
             </Text>
           </Stack>
+          <Stack gap={2}>
+            <Text size="xs" c="dimmed" tt="uppercase" fw={600}>
+              {t("sales.commission_total", "Commission Total")}
+            </Text>
+            <Text fw={600} fz="lg">
+              {formatValue(liveTotals.commission_total, "decimal")}
+            </Text>
+          </Stack>
         </Group>
       </Card>
 
@@ -1477,7 +1496,7 @@ function SalesDocumentInner({ record, isNew, id, navigate, queryClient, prefillH
             </Menu>
           </Group>
 
-          {!isNew && canDelete && !locked && (
+          {!isNew && canDelete && (!locked) && (
             <Button
                 size={phone ? 'sm' : undefined}
               color="red"
@@ -1580,6 +1599,17 @@ const LineRow = memo(function LineRow({ line, index, setLine, removeLine, onKeyD
           </Text>
         )}
       </Table.Td>
+      <Table.Td data-cell={3} data-wide data-label={t("sale_lines.worker", "Worker")}>
+        <RelationSelect
+          table="employees"
+          labelKey="name"
+          only="&f[active]=true"
+          value={line.worker_id}
+          onChange={(v, row) => setLine(index, applyAutoFill(line, "worker_id", v, row))}
+          onKeyDown={(e) => onKeyDown(e, index, 3)}
+          compact
+        />
+      </Table.Td>
       <Table.Td className="numeric-cell" data-label={t('ui.amount', 'Amount')}>
         {formatDecimal(lineAmount(line))}
       </Table.Td>
@@ -1596,7 +1626,7 @@ const LineRow = memo(function LineRow({ line, index, setLine, removeLine, onKeyD
     </Table.Tr>
     {dupOf >= 0 && (
       <Table.Tr className="dup-note">
-        <Table.Td colSpan={ 5 }>
+        <Table.Td colSpan={ 6 }>
           <Group gap="xs" wrap="nowrap">
             <IconAlertTriangle size={14} color="var(--mantine-color-yellow-7)" />
             <Text size="xs">{t('ui.line_duplicate', 'Already on line {n}', { n: dupOf + 1 })}</Text>
@@ -1689,9 +1719,17 @@ function applyAutoFill(line, relationKey, value, row) {
   const fields = AUTO_FILL[relationKey];
   if (!row || !fields) return patch;
 
+  // A new line's cell still holding the default it was made with is as
+  // untouched as an empty one: a commission column that starts at 0 is
+  // not a figure anybody typed.
+  const blank = line.id == null ? emptyLine() : null;
   for (const [field, from] of fields) {
     const current = line[field];
-    const isEmpty = current === '' || current === null || current === undefined;
+    const isEmpty =
+      current === '' ||
+      current === null ||
+      current === undefined ||
+      (blank !== null && blank[field] !== '' && blank[field] != null && String(current) === String(blank[field]));
     if (isEmpty && row[from] !== undefined && row[from] !== null) {
       patch[field] = row[from];
     }

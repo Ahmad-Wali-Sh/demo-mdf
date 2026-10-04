@@ -17,7 +17,7 @@ import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Alert, Button, Card, Group, Loader, Menu, Stack, Table, Text } from '@mantine/core';
-import { IconAlertCircle, IconAlertTriangle, IconArrowLeft, IconArrowRight, IconArrowsExchange, IconBookmark, IconBuildingFactory2, IconBuildingWarehouse, IconCalendarStats, IconCash, IconCashBanknote, IconCashRegister, IconChartBar, IconChartLine, IconCoins, IconFileExport, IconFileSpreadsheet, IconFileTypeCsv, IconFilter, IconLayoutColumns, IconPrinter, IconReceipt, IconReceipt2, IconReportMoney, IconScale, IconSearch, IconStack2, IconTable, IconTruck, IconTruckDelivery, IconTruckLoading, IconUsers, IconWallet, IconX } from '@tabler/icons-react';
+import { IconAlertCircle, IconAlertTriangle, IconArrowLeft, IconArrowRight, IconArrowsExchange, IconBookmark, IconBuildingFactory2, IconBuildingWarehouse, IconCalendarStats, IconCash, IconCashBanknote, IconCashRegister, IconChartBar, IconChartLine, IconCoins, IconFileExport, IconFileSpreadsheet, IconFileTypeCsv, IconFilter, IconLayoutColumns, IconPrinter, IconReceipt, IconReceipt2, IconReportMoney, IconScale, IconSearch, IconStack2, IconTable, IconTools, IconTruck, IconTruckDelivery, IconTruckLoading, IconUsers, IconWallet, IconX } from '@tabler/icons-react';
 import { apiDownload, apiGet } from '../../api/client.js';
 import { formatDecimal, formatInteger } from '../../format.js';
 import { bucketLabel } from '../../charts.js';
@@ -199,6 +199,39 @@ const DEFINITIONS = {
         label: "Doc Type",
         type: "multiselect",
         options: [{ value: "customer_payment", labelKey: "cash_book.doc_type.customer_payment", label: "customer_payment" }, { value: "sale_payment", labelKey: "cash_book.doc_type.sale_payment", label: "sale_payment" }, { value: "worker_settlement", labelKey: "cash_book.doc_type.worker_settlement", label: "worker_settlement" }, { value: "supplier_payment", labelKey: "cash_book.doc_type.supplier_payment", label: "supplier_payment" }, { value: "factor_payment", labelKey: "cash_book.doc_type.factor_payment", label: "factor_payment" }, { value: "expense", labelKey: "cash_book.doc_type.expense", label: "expense" }, { value: "salary", labelKey: "cash_book.doc_type.salary", label: "salary" }, { value: "advance", labelKey: "cash_book.doc_type.advance", label: "advance" }, { value: "transfer_in", labelKey: "cash_book.doc_type.transfer_in", label: "transfer_in" }, { value: "transfer_out", labelKey: "cash_book.doc_type.transfer_out", label: "transfer_out" }, { value: "reversal", labelKey: "cash_book.doc_type.reversal", label: "reversal" }],
+      },
+    ],
+  },
+  commissions_by_worker: {
+    name: "commissions_by_worker",
+    title: "Commission by Worker",
+    bucket: "none",
+    groupLabel: "Worker",
+    metrics: [{ key: "work", label: "Work", kind: "decimal" }, { key: "commission", label: "Commission", kind: "decimal" }, { key: "not_on_a_sheet", label: "Not on a sheet", kind: "decimal" }, { key: "jobs", label: "Jobs", kind: "int" }],
+    // Compiled from params:. The same descriptor shape a list page
+    // compiles from ui.filters, because it is the same filter bar.
+    params: [
+      {
+        field: "entry_date",
+        labelKey: "worker_commissions.entry_date",
+        label: "Entry Date",
+        type: "date_range",
+      },
+      {
+        field: "employee",
+        labelKey: "worker_commissions.employee",
+        label: "Employee",
+        type: "select",
+        optionsTable: "employees",
+        optionsLabelKey: "name",
+      },
+      {
+        field: "product",
+        labelKey: "worker_commissions.product",
+        label: "Product",
+        type: "select",
+        optionsTable: "products",
+        optionsLabelKey: "name",
       },
     ],
   },
@@ -909,6 +942,66 @@ const DEFINITIONS = {
         label: "Customer",
         type: "select",
         optionsTable: "customers",
+        optionsLabelKey: "name",
+      },
+    ],
+  },
+  services_by_month: {
+    name: "services_by_month",
+    title: "Services by Month",
+    bucket: "month",
+    groupLabel: "Month",
+    metrics: [{ key: "work", label: "Work", kind: "decimal" }, { key: "commission", label: "Commission", kind: "decimal" }],
+    // Compiled from params:. The same descriptor shape a list page
+    // compiles from ui.filters, because it is the same filter bar.
+    params: [
+      {
+        field: "entry_date",
+        labelKey: "worker_commissions.entry_date",
+        label: "Entry Date",
+        type: "date_range",
+      },
+      {
+        field: "employee",
+        labelKey: "worker_commissions.employee",
+        label: "Employee",
+        type: "select",
+        optionsTable: "employees",
+        optionsLabelKey: "name",
+      },
+      {
+        field: "product",
+        labelKey: "worker_commissions.product",
+        label: "Product",
+        type: "select",
+        optionsTable: "products",
+        optionsLabelKey: "name",
+      },
+    ],
+    type: "bar",
+    series: ["work", "commission"],
+  },
+  services_by_service: {
+    name: "services_by_service",
+    title: "Work by Service",
+    bucket: "none",
+    groupLabel: "Service",
+    metrics: [{ key: "quantity", label: "Quantity", kind: "decimal" }, { key: "work", label: "Work", kind: "decimal" }, { key: "commission", label: "Commission", kind: "decimal" }],
+    // Compiled from params:. The same descriptor shape a list page
+    // compiles from ui.filters, because it is the same filter bar.
+    params: [
+      {
+        field: "entry_date",
+        labelKey: "worker_commissions.entry_date",
+        label: "Entry Date",
+        type: "date_range",
+      },
+      {
+        field: "employee",
+        labelKey: "worker_commissions.employee",
+        label: "Employee",
+        type: "select",
+        optionsTable: "employees",
         optionsLabelKey: "name",
       },
     ],

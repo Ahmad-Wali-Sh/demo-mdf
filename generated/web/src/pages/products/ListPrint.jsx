@@ -57,6 +57,7 @@ const FILTERS = [
   { field: "is_low", labelKey: "products.is_low", label: "Is Low", type: "boolean" },
   { field: "is_over", labelKey: "products.is_over", label: "Is Over", type: "boolean" },
   { field: "active", labelKey: "products.active", label: "Active", type: "boolean" },
+  { field: "is_service", labelKey: "products.is_service", label: "Is Service", type: "boolean" },
 ];
 
 export default function ProductsListPrint() {
