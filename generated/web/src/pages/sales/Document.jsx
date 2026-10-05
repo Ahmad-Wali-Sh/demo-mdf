@@ -1063,7 +1063,7 @@ function SalesDocumentInner({ record, isNew, id, navigate, queryClient, prefillH
         <SimpleGrid cols={{ base: 1, sm: 2, lg: 3 }} spacing="md">
           <RelationSelect
             table="customers"
-            labelKey="name"
+            labelKey="title"
             label={t("sales.customer", "Customer")}
             required={ false }
             value={header.customer_id}

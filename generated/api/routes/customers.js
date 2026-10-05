@@ -26,7 +26,7 @@ const { levelFor } = require('../permissions.js');
 
 const router = express.Router();
 
-const SELECT_COLUMNS = ["id", "active", "address", "code", "credit_limit", "is_default", "name", "note", "opening_balance", "phone", "phone_2", "shop_name", "company_id", "city_id", "created_at", "updated_at", "(customers.opening_balance + COALESCE((SELECT SUM(((customer_ledger.debit - customer_ledger.credit))) FROM customer_ledger WHERE customer_ledger.customer_id = customers.id), 0)) AS balance", "(CASE ((((CASE (customers.credit_limit > 0) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) AND (((CASE ((customers.opening_balance + COALESCE((SELECT SUM(((customer_ledger.debit - customer_ledger.credit))) FROM customer_ledger WHERE customer_ledger.customer_id = customers.id), 0)) > customers.credit_limit) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0)) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END) AS over_limit", "(SELECT cities.name FROM cities WHERE cities.id = customers.city_id) AS city_label"];
+const SELECT_COLUMNS = ["id", "active", "address", "code", "credit_limit", "is_default", "name", "note", "opening_balance", "phone", "phone_2", "shop_name", "company_id", "city_id", "created_at", "updated_at", "(customers.opening_balance + COALESCE((SELECT SUM(((customer_ledger.debit - customer_ledger.credit))) FROM customer_ledger WHERE customer_ledger.customer_id = customers.id), 0)) AS balance", "(CASE ((((CASE (customers.credit_limit > 0) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) AND (((CASE ((customers.opening_balance + COALESCE((SELECT SUM(((customer_ledger.debit - customer_ledger.credit))) FROM customer_ledger WHERE customer_ledger.customer_id = customers.id), 0)) > customers.credit_limit) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0)) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END) AS over_limit", "(COALESCE(CAST(customers.code AS TEXT), '') || COALESCE(CAST(' - ' AS TEXT), '') || COALESCE(CAST(customers.name AS TEXT), '')) AS title", "(SELECT cities.name FROM cities WHERE cities.id = customers.city_id) AS city_label"];
 const WRITABLE_COLUMNS = ["active", "address", "code", "credit_limit", "is_default", "name", "note", "opening_balance", "phone", "phone_2", "shop_name", "city_id"];
 
 // Optional text an untouched input sent as "" is stored as NULL: "" is a
@@ -84,7 +84,7 @@ const SEQUENCE_COLUMNS = [];
 // Every name a row in the list response can be keyed by: real columns,
 // computed aliases, and joined <relation>_label columns alike. This is
 // the only set ?sort= is allowed to name.
-const SORTABLE_KEYS = new Set(["id", "active", "address", "code", "credit_limit", "is_default", "name", "note", "opening_balance", "phone", "phone_2", "shop_name", "company_id", "city_id", "created_at", "updated_at", "balance", "over_limit", "city_label"]);
+const SORTABLE_KEYS = new Set(["id", "active", "address", "code", "credit_limit", "is_default", "name", "note", "opening_balance", "phone", "phone_2", "shop_name", "company_id", "city_id", "created_at", "updated_at", "balance", "over_limit", "title", "city_label"]);
 const SEARCH_COLUMNS = ["code", "name", "shop_name", "phone", "city_label"];
 const DEFAULT_SORT = "name";
 const DEFAULT_DIR = "asc";
@@ -574,7 +574,7 @@ router.delete('/:id', async (req, res) => {
   }
 });
 
-const ledgerEntriesColumns = ["id", "credit", "debit", "doc_no", "doc_type", "entry_date", "memo", "company_id", "customer_id", "created_at", "updated_at", "(customer_ledger.debit - customer_ledger.credit) AS net_amount", "(SELECT customers.name FROM customers WHERE customers.id = customer_ledger.customer_id) AS customer_label"];
+const ledgerEntriesColumns = ["id", "credit", "debit", "doc_no", "doc_type", "entry_date", "memo", "company_id", "customer_id", "created_at", "updated_at", "(customer_ledger.debit - customer_ledger.credit) AS net_amount", "(SELECT ((COALESCE(CAST(customers.code AS TEXT), '') || COALESCE(CAST(' - ' AS TEXT), '') || COALESCE(CAST(customers.name AS TEXT), ''))) FROM customers WHERE customers.id = customer_ledger.customer_id) AS customer_label"];
 
 // A document's lines are never paginated: you always need all of them.
 router.get('/:id/ledger_entries', async (req, res) => {

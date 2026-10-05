@@ -167,7 +167,7 @@ const FILTERS = [
     label: "Customer",
     type: "select",
     optionsTable: "customers",
-    optionsLabelKey: "name",
+    optionsLabelKey: "title",
   },
   {
     field: "doc_type",
@@ -225,7 +225,7 @@ const IMPORT_FIELDS = [
   { key: "memo", label: "Memo", labelKey: "customer_ledger.memo", kind: "string", required: false },
   { key: "debit", label: "Debit", labelKey: "customer_ledger.debit", kind: "decimal", required: false },
   { key: "credit", label: "Credit", labelKey: "customer_ledger.credit", kind: "decimal", required: false },
-  { key: "customer_id", label: "Customer", labelKey: "customer_ledger.customer", kind: "relation", required: false, table: "customers", targetLabel: "name" },
+  { key: "customer_id", label: "Customer", labelKey: "customer_ledger.customer", kind: "relation", required: false, table: "customers", targetLabel: "title" },
 ];
 
 export default function CustomerLedgerList({ embedded = false, onOpen, onNew } = {}) {

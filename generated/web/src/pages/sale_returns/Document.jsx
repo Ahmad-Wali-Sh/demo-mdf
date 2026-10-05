@@ -975,7 +975,7 @@ function SaleReturnsDocumentInner({ record, isNew, id, navigate, queryClient, pr
         <SimpleGrid cols={{ base: 1, sm: 2, lg: 3 }} spacing="md">
           <RelationSelect
             table="customers"
-            labelKey="name"
+            labelKey="title"
             label={t("sale_returns.customer", "Customer")}
             required={ false }
             value={header.customer_id}

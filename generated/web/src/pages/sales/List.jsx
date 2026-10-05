@@ -177,7 +177,7 @@ const FILTERS = [
     label: "Customer",
     type: "select",
     optionsTable: "customers",
-    optionsLabelKey: "name",
+    optionsLabelKey: "title",
   },
   {
     field: "status",

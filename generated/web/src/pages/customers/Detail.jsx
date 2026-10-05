@@ -105,7 +105,7 @@ export default function CustomersDetail() {
       </Paper>
     );
   }
-  const heading = String(record?.name ?? `Customer #${id}`);
+  const heading = String(record?.title ?? `Customer #${id}`);
 
   return (
     <Stack gap="md">

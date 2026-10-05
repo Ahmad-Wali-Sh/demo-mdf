@@ -61,7 +61,7 @@ const COLUMNS = [
     label: "Code",
     kind: "sequence",
     numeric: false,
-    isLink: false,
+    isLink: true,
     fit: "nowrap",
   },
   {
@@ -72,8 +72,8 @@ const COLUMNS = [
     label: "Name",
     kind: "string",
     numeric: false,
-    isLink: true,
-    fit: "name",
+    isLink: false,
+    fit: "",
   },
   {
     key: "shop_name",

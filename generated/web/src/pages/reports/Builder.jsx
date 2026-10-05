@@ -235,7 +235,7 @@ const TABLES = [
         label: "Customer",
         type: "select",
         optionsTable: "customers",
-        optionsLabelKey: "name",
+        optionsLabelKey: "title",
       },
       {
         field: "doc_type",
@@ -276,7 +276,7 @@ const TABLES = [
         label: "Customer",
         type: "select",
         optionsTable: "customers",
-        optionsLabelKey: "name",
+        optionsLabelKey: "title",
       },
       {
         field: "sale",
@@ -328,7 +328,7 @@ const TABLES = [
       { key: "over_limit", label: "Over Limit", kind: "boolean" },
     ],
     exportable: ["code", "name", "shop_name", "phone", "balance", "over_limit"],
-    sortKeys: ["id", "active", "address", "code", "credit_limit", "is_default", "name", "note", "opening_balance", "phone", "phone_2", "shop_name", "company_id", "city_id", "created_at", "updated_at", "balance", "over_limit", "city_label"],
+    sortKeys: ["id", "active", "address", "code", "credit_limit", "is_default", "name", "note", "opening_balance", "phone", "phone_2", "shop_name", "company_id", "city_id", "created_at", "updated_at", "balance", "over_limit", "title", "city_label"],
     searchable: true,
     filters: [
       {
@@ -1085,7 +1085,7 @@ const TABLES = [
         label: "Customer",
         type: "select",
         optionsTable: "customers",
-        optionsLabelKey: "name",
+        optionsLabelKey: "title",
       },
       {
         field: "status",
@@ -1124,7 +1124,7 @@ const TABLES = [
         label: "Customer",
         type: "select",
         optionsTable: "customers",
-        optionsLabelKey: "name",
+        optionsLabelKey: "title",
       },
       {
         field: "status",

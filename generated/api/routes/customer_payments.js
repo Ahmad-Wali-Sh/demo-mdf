@@ -37,7 +37,7 @@ function need(row, table, relation) {
 
 const router = express.Router();
 
-const SELECT_COLUMNS = ["id", "amount", "amount_base", "currency", "exchange_rate", "method", "note", "payment_date", "payment_no", "ref_no", "company_id", "cash_account_id", "customer_id", "sale_id", "created_at", "updated_at", "(SELECT cash_accounts.name FROM cash_accounts WHERE cash_accounts.id = customer_payments.cash_account_id) AS cash_account_label", "(SELECT customers.name FROM customers WHERE customers.id = customer_payments.customer_id) AS customer_label", "(SELECT sales.sale_no FROM sales WHERE sales.id = customer_payments.sale_id) AS sale_label"];
+const SELECT_COLUMNS = ["id", "amount", "amount_base", "currency", "exchange_rate", "method", "note", "payment_date", "payment_no", "ref_no", "company_id", "cash_account_id", "customer_id", "sale_id", "created_at", "updated_at", "(SELECT cash_accounts.name FROM cash_accounts WHERE cash_accounts.id = customer_payments.cash_account_id) AS cash_account_label", "(SELECT ((COALESCE(CAST(customers.code AS TEXT), '') || COALESCE(CAST(' - ' AS TEXT), '') || COALESCE(CAST(customers.name AS TEXT), ''))) FROM customers WHERE customers.id = customer_payments.customer_id) AS customer_label", "(SELECT sales.sale_no FROM sales WHERE sales.id = customer_payments.sale_id) AS sale_label"];
 const WRITABLE_COLUMNS = ["amount", "currency", "exchange_rate", "method", "note", "payment_date", "ref_no", "cash_account_id", "customer_id", "sale_id"];
 
 // Optional text an untouched input sent as "" is stored as NULL: "" is a

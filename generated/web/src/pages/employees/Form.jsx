@@ -964,7 +964,7 @@ function DeliveredSalesSection({ parentId }) {
           <TextInput label={t("sales.note", "Note")} required={ false } {...addForm.getInputProps("note")} />
           <RelationSelect
             table="customers"
-            labelKey="name"
+            labelKey="title"
             label={t("sales.customer", "Customer")}
             required={ false }
             value={addForm.values.customer_id}

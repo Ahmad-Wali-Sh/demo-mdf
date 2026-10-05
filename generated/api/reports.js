@@ -623,7 +623,7 @@ const REPORTS = {
         label: "Customer",
         type: "select",
         optionsTable: "customers",
-        optionsLabelKey: "name",
+        optionsLabelKey: "title",
       },
       {
         field: "cash_account",
@@ -1229,7 +1229,7 @@ const REPORTS = {
         label: "Customer",
         type: "select",
         optionsTable: "customers",
-        optionsLabelKey: "name",
+        optionsLabelKey: "title",
       },
       {
         field: "cash_account",
@@ -1313,7 +1313,7 @@ const REPORTS = {
         label: "Customer",
         type: "select",
         optionsTable: "customers",
-        optionsLabelKey: "name",
+        optionsLabelKey: "title",
       },
     ],
     // One literal fragment per declared param, over a column that came
@@ -1897,7 +1897,7 @@ const REPORTS = {
         label: "Customer",
         type: "select",
         optionsTable: "customers",
-        optionsLabelKey: "name",
+        optionsLabelKey: "title",
       },
       {
         field: "currency",
@@ -1982,7 +1982,7 @@ const REPORTS = {
         label: "Customer",
         type: "select",
         optionsTable: "customers",
-        optionsLabelKey: "name",
+        optionsLabelKey: "title",
       },
     ],
     // One literal fragment per declared param, over a column that came
@@ -2056,7 +2056,7 @@ const REPORTS = {
         label: "Customer",
         type: "select",
         optionsTable: "customers",
-        optionsLabelKey: "name",
+        optionsLabelKey: "title",
       },
       {
         field: "currency",
@@ -2141,7 +2141,7 @@ const REPORTS = {
         label: "Customer",
         type: "select",
         optionsTable: "customers",
-        optionsLabelKey: "name",
+        optionsLabelKey: "title",
       },
       {
         field: "sale.warehouse",
@@ -2237,7 +2237,7 @@ const REPORTS = {
         label: "Customer",
         type: "select",
         optionsTable: "customers",
-        optionsLabelKey: "name",
+        optionsLabelKey: "title",
       },
     ],
     // One literal fragment per declared param, over a column that came
@@ -2855,7 +2855,7 @@ const REPORTS = {
         label: "Customer",
         type: "select",
         optionsTable: "customers",
-        optionsLabelKey: "name",
+        optionsLabelKey: "title",
       },
     ],
     // One literal fragment per declared param, over a column that came

@@ -142,7 +142,7 @@ const FILTERS = [
     label: "Customer",
     type: "select",
     optionsTable: "customers",
-    optionsLabelKey: "name",
+    optionsLabelKey: "title",
   },
   {
     field: "sale",
@@ -217,7 +217,7 @@ function humanizeValue(value) {
 // What an imported row may fill, and how each cell is read: the same
 // fields the form offers.
 const IMPORT_FIELDS = [
-  { key: "customer_id", label: "Customer", labelKey: "customer_payments.customer", kind: "relation", required: false, table: "customers", targetLabel: "name" },
+  { key: "customer_id", label: "Customer", labelKey: "customer_payments.customer", kind: "relation", required: false, table: "customers", targetLabel: "title" },
   { key: "sale_id", label: "Sale", labelKey: "customer_payments.sale", kind: "relation", required: false, table: "sales", targetLabel: "sale_no" },
   { key: "amount", label: "Amount", labelKey: "customer_payments.amount", kind: "decimal", required: true },
   { key: "cash_account_id", label: "Cash Account", labelKey: "customer_payments.cash_account", kind: "relation", required: false, table: "cash_accounts", targetLabel: "name" },

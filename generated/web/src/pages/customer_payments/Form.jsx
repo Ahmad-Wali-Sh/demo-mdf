@@ -379,7 +379,7 @@ function CustomerPaymentsFormInner({ initial, record, isNew, id, navigate, query
           <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="md" verticalSpacing="md">
             <RelationSelect
               table="customers"
-              labelKey="name"
+              labelKey="title"
               label={t("customer_payments.customer", "Customer")}
               required={ false }
               value={form.values.customer_id}

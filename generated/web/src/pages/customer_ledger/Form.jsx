@@ -329,7 +329,7 @@ function CustomerLedgerFormInner({ initial, record, isNew, id, navigate, queryCl
             />
             <RelationSelect
               table="customers"
-              labelKey="name"
+              labelKey="title"
               label={t("customer_ledger.customer", "Customer")}
               required={ false }
               value={form.values.customer_id}

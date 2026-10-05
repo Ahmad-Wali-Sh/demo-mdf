@@ -1471,6 +1471,9 @@ tables:
     computed:
       balance:    { expr: "opening_balance + coalesce(sum(ledger_entries.net_amount), 0)", type: decimal }
       over_limit: { expr: "credit_limit > 0 && (opening_balance + coalesce(sum(ledger_entries.net_amount), 0)) > credit_limit", type: boolean }
+      # What a picker shows: the code first, so a sale finds the customer
+      # by typing either (pickers match their label).
+      title:      { expr: "concat(code, ' - ', name)", type: string }
     actions:
       on_create:
         - when: "new.opening_balance > 0"
@@ -1495,7 +1498,7 @@ tables:
     ui:
       icon: users
       color: blue
-      label: name
+      label: title
       default: is_default
       list: [code, name, shop_name, phone, balance, over_limit]
       form: [name, phone, shop_name, city, address, credit_limit, opening_balance, code]

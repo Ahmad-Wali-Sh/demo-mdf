@@ -246,7 +246,7 @@ function CustomersFormInner({ initial, record, isNew, id, navigate, queryClient,
     record: t("record.customers", "Customer"),
     id,
   });
-  const heading = isNew ? newHeading : String(record?.name ?? numberedHeading);
+  const heading = isNew ? newHeading : String(record?.title ?? numberedHeading);
 
   return (
     <Stack gap="md">

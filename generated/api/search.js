@@ -74,7 +74,7 @@ const TARGETS = [
     title: "Customer Ledger",
     labelExpr: "doc_no",
     subtitleExpr: "memo",
-    columns: ["doc_no", "memo", "(SELECT name FROM customers WHERE id = customer_ledger.customer_id)"],
+    columns: ["doc_no", "memo", "(SELECT ((COALESCE(CAST(customers.code AS TEXT), '') || COALESCE(CAST(' - ' AS TEXT), '') || COALESCE(CAST(customers.name AS TEXT), ''))) FROM customers WHERE id = customer_ledger.customer_id)"],
     companyScoped: true,
 
   },
@@ -83,14 +83,14 @@ const TARGETS = [
     title: "Customer Payments",
     labelExpr: "payment_no",
     subtitleExpr: "ref_no",
-    columns: ["payment_no", "ref_no", "note", "(SELECT name FROM customers WHERE id = customer_payments.customer_id)", "(SELECT sale_no FROM sales WHERE id = customer_payments.sale_id)"],
+    columns: ["payment_no", "ref_no", "note", "(SELECT ((COALESCE(CAST(customers.code AS TEXT), '') || COALESCE(CAST(' - ' AS TEXT), '') || COALESCE(CAST(customers.name AS TEXT), ''))) FROM customers WHERE id = customer_payments.customer_id)", "(SELECT sale_no FROM sales WHERE id = customer_payments.sale_id)"],
     companyScoped: true,
 
   },
   {
     table: "customers",
     title: "Customers",
-    labelExpr: "name",
+    labelExpr: "((COALESCE(CAST(customers.code AS TEXT), '') || COALESCE(CAST(' - ' AS TEXT), '') || COALESCE(CAST(customers.name AS TEXT), '')))",
     subtitleExpr: "code",
     columns: ["code", "name", "shop_name", "phone", "(SELECT name FROM cities WHERE id = customers.city_id)"],
     companyScoped: true,
@@ -271,7 +271,7 @@ const TARGETS = [
     title: "Sale Returns",
     labelExpr: "return_no",
     subtitleExpr: "reason",
-    columns: ["return_no", "reason", "(SELECT name FROM customers WHERE id = sale_returns.customer_id)", "(SELECT sale_no FROM sales WHERE id = sale_returns.sale_id)"],
+    columns: ["return_no", "reason", "(SELECT ((COALESCE(CAST(customers.code AS TEXT), '') || COALESCE(CAST(' - ' AS TEXT), '') || COALESCE(CAST(customers.name AS TEXT), ''))) FROM customers WHERE id = sale_returns.customer_id)", "(SELECT sale_no FROM sales WHERE id = sale_returns.sale_id)"],
     companyScoped: true,
 
   },
@@ -280,7 +280,7 @@ const TARGETS = [
     title: "Sales",
     labelExpr: "sale_no",
     subtitleExpr: "customer_name",
-    columns: ["sale_no", "customer_name", "customer_phone", "note", "(SELECT name FROM customers WHERE id = sales.customer_id)"],
+    columns: ["sale_no", "customer_name", "customer_phone", "note", "(SELECT ((COALESCE(CAST(customers.code AS TEXT), '') || COALESCE(CAST(' - ' AS TEXT), '') || COALESCE(CAST(customers.name AS TEXT), ''))) FROM customers WHERE id = sales.customer_id)"],
     companyScoped: true,
 
   },

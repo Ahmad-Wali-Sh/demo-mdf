@@ -24,7 +24,7 @@ const { levelFor } = require('../permissions.js');
 
 const router = express.Router();
 
-const SELECT_COLUMNS = ["id", "credit", "debit", "doc_no", "doc_type", "entry_date", "memo", "company_id", "customer_id", "created_at", "updated_at", "(customer_ledger.debit - customer_ledger.credit) AS net_amount", "(SELECT customers.name FROM customers WHERE customers.id = customer_ledger.customer_id) AS customer_label"];
+const SELECT_COLUMNS = ["id", "credit", "debit", "doc_no", "doc_type", "entry_date", "memo", "company_id", "customer_id", "created_at", "updated_at", "(customer_ledger.debit - customer_ledger.credit) AS net_amount", "(SELECT ((COALESCE(CAST(customers.code AS TEXT), '') || COALESCE(CAST(' - ' AS TEXT), '') || COALESCE(CAST(customers.name AS TEXT), ''))) FROM customers WHERE customers.id = customer_ledger.customer_id) AS customer_label"];
 const WRITABLE_COLUMNS = ["credit", "debit", "doc_no", "doc_type", "entry_date", "memo", "customer_id"];
 
 // Optional text an untouched input sent as "" is stored as NULL: "" is a
