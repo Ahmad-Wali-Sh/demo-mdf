@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" fill="#8A5A2B"/>
+  <g transform="translate(0,-34)">
+  <!-- two whole sheets, and a third sheet cut in half on top -->
+  <polygon points="96,330 256,394 256,418 96,354" fill="#C9A27A"/>
+  <polygon points="256,394 416,330 416,354 256,418" fill="#A97D4F"/>
+  <polygon points="96,330 256,266 416,330 256,394" fill="#E8D3B5"/>
+  <polygon points="96,282 256,346 256,370 96,306" fill="#C9A27A"/>
+  <polygon points="256,346 416,282 416,306 256,370" fill="#A97D4F"/>
+  <polygon points="96,282 256,218 416,282 256,346" fill="#F3E6D3"/>
+  <g transform="translate(18,-8)">
+    <polygon points="176,226 336,290 336,314 176,250" fill="#5FB3A9"/>
+    <polygon points="336,290 416,258 416,282 336,314" fill="#0F766E"/>
+    <polygon points="176,226 256,194 416,258 336,290" fill="#A7DCD4"/>
+  </g>
+  <polygon points="96,258 256,322 256,346 96,282" fill="#5FB3A9"/>
+  <polygon points="256,322 336,290 336,314 256,346" fill="#0F766E"/>
+  <polygon points="96,258 176,226 336,290 256,322" fill="#A7DCD4"/>
+</g>
+</svg>

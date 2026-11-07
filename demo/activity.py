@@ -447,9 +447,11 @@ def collect(offset):
                                       "exchange_rate": 1, "amount": amount, "cash_account_id": MAIN if rng.random() < 0.7 else BANK})
 
 
-def pay_supplier(offset, supplier, amount_afn):
+def pay_supplier(offset, supplier, amount_afn, purchase=None):
     as_("accounts")
     sup = suppliers[supplier]
+    # Against the purchase factor it pays, with the company's own bill number.
+    against = {"purchase_id": purchase["id"], "bill_no": purchase["bill_no"]} if purchase else {}
     if sup["cur"] == "USD":
         usd = round(amount_afn / USD, 0)
         box = float(call("GET", f"/cash_accounts/{USDBOX}")["balance"])
@@ -461,10 +463,10 @@ def pay_supplier(offset, supplier, amount_afn):
                                           "note": "Dollars bought at the sarafi"})
         create("/supplier_payments", {"supplier_id": sup["id"], "payment_date": day(offset), "method": "hawala",
                                       "currency": "USD", "exchange_rate": USD, "amount": usd,
-                                      "cash_account_id": USDBOX, "ref_no": f"HW-{rng.randint(1000, 9999)}"})
+                                      "cash_account_id": USDBOX, "ref_no": f"HW-{rng.randint(1000, 9999)}", **against})
     else:
         create("/supplier_payments", {"supplier_id": sup["id"], "payment_date": day(offset), "method": "cash",
-                                      "currency": "AFN", "exchange_rate": 1, "amount": amount_afn, "cash_account_id": MAIN})
+                                      "currency": "AFN", "exchange_rate": 1, "amount": amount_afn, "cash_account_id": MAIN, **against})
 
 
 def expense(offset, description, lines):
@@ -502,6 +504,7 @@ def pay_salaries(offset, sheet_id, how):
 week = 0
 month_sheet = None
 advance_back = {"Karim Ahmadzai": False}
+transfers = {"out": False, "back": False}
 for offset in range(DAYS - 1, -1, -1):
     if not workday(offset):
         continue
@@ -533,7 +536,8 @@ for offset in range(DAYS - 1, -1, -1):
         for supplier, picks in low.items():
             doc = buy(offset, supplier, picks)
             if rng.random() < 0.6:
-                pay_supplier(max(offset - 2, 0), supplier, round(float(doc["net_total_base"]) * rng.choice([0.4, 0.5, 1.0]), -3))
+                pay_supplier(max(offset - 2, 0), supplier, min(round(float(doc["net_total_base"]) * rng.choice([0.4, 0.5, 1.0]), -3), float(doc["net_total_base"])),
+                             purchase=doc if rng.random() < 0.85 else None)
         cards = load_cards()
 
     # Selling.
@@ -609,13 +613,22 @@ for offset in range(DAYS - 1, -1, -1):
         create("/account_transfers", {"transfer_date": day(offset), "from_account_id": MAIN, "to_account_id": BANK,
                                       "amount_sent": 250000, "amount_received": 250000, "exchange_rate": 1,
                                       "note": "Cash deposited at the bank"})
-    if offset == 16:
+    # Any workday from two weeks back: offset 16 itself may be a Friday.
+    if offset <= 16 and not transfers["out"]:
+        transfers["out"] = True
         as_("store")
         create("/stock_transfers", {"transfer_date": day(offset), "carried_by": "Karim Ahmadzai", "note": "Showroom display",
+                                    "from_warehouse_id": MAIN_WH, "to_warehouse_id": SHOWROOM,
                                     "stock_transfer_lines": [
-                                        {"from_item_id": card(n)["id"], "to_item_id": card(n, 1, SHOWROOM)["id"], "quantity": q}
+                                        {"from_item_id": card(n)["id"], "quantity": q}
                                         for n, q in [("MDF 18mm White", 4), ("MDF 18mm Walnut", 3), ("MDF 18mm High Gloss Grey", 2),
                                                      ("Chipboard 16mm Melamine White", 3)]]})
+    if offset <= 6 and not transfers["back"]:
+        transfers["back"] = True
+        as_("store")
+        create("/stock_transfers", {"transfer_date": day(offset), "carried_by": "Karim Ahmadzai", "note": "Back from the showroom",
+                                    "from_warehouse_id": SHOWROOM, "to_warehouse_id": MAIN_WH,
+                                    "stock_transfer_lines": [{"from_item_id": card("MDF 18mm White", 1, SHOWROOM)["id"], "quantity": 1}]})
 
 # Something comes back, and something breaks.
 as_("manager")

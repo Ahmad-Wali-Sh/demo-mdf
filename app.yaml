@@ -83,6 +83,15 @@ companies:
   seed:
     - { name: "Pamir Board House", code: PBH }
 
+# Installable on a phone: Install app in the user menu (iPhone: Share >
+# Add to Home Screen). Nothing kept offline: factors and payments are
+# entered with a connection.
+pwa:
+  name: "MDF Trading"
+  short_name: "MDF"
+  icon: pwa/icon.png
+  theme_color: "#8A5A2B"
+
 currencies:
   base: AFN
   others: [USD]
@@ -94,6 +103,80 @@ i18n:
   calendar: both
   jalali_names: afghan
   strings:
+    # Phone home, cards and links (appgen v2.26)
+    "record.sales": { en: "Sale factor", fa: "فاکتور فروش", ps: "د پلور بل" }
+    "record.customer_payments": { en: "Customer payment", fa: "دریافت از مشتری", ps: "له پیرودونکي ترلاسه" }
+    "record.purchases": { en: "Purchase factor", fa: "فاکتور خرید", ps: "د پیرود بل" }
+    "record.supplier_payments": { en: "Supplier payment", fa: "پرداخت به کمپنی", ps: "کمپنۍ ته ورکړه" }
+    "record.expenses": { en: "Expense", fa: "مصرف", ps: "لګښت" }
+    "record.stock_transfers": { en: "Stock transfer", fa: "انتقال گدام", ps: "د ګدام لېږد" }
+    "record.sale_returns": { en: "Sale return", fa: "برگشت فروش", ps: "د پلور بېرته راګرځول" }
+    "record.purchase_returns": { en: "Purchase return", fa: "برگشت خرید", ps: "د پېرود بېرته ورکول" }
+    "record.factor_payments": { en: "Sales department receipt", fa: "دریافت فاکتور بخش فروش", ps: "د پلور څانګې د بل ترلاسه" }
+    "record.stock_entries": { en: "Stock entry", fa: "ورود و خروج گدام", ps: "د ګدام داخلېدل او وتل" }
+    "record.account_transfers": { en: "Money transfer", fa: "انتقال پول", ps: "د پیسو لېږد" }
+    "detail.Contact": { en: "Contact", fa: "تماس", ps: "اړیکه" }
+    "detail.Credit": { en: "Credit", fa: "اعتبار", ps: "اعتبار" }
+    "detail.Notes": { en: "Notes", fa: "یادداشت", ps: "یادښتونه" }
+    "detail.Balance": { en: "Balance", fa: "بیلانس", ps: "بیلانس" }
+    "detail.Pay": { en: "Pay", fa: "معاش", ps: "معاش" }
+    "nav.Stock and money": { en: "Stock and money", fa: "گدام و پول", ps: "ګدام او پیسې" }
+    "card.Unpaid factors": { en: "Unpaid factors", fa: "فاکتورهای باقی‌دار", ps: "پاتې بلونه" }
+    "card.Money with workers": { en: "Money with workers", fa: "پول نزد تحویل‌دهنده‌ها", ps: "د سپارونکو سره پیسې" }
+    "card.Goods to deliver": { en: "Goods to deliver", fa: "اجناس برای تحویل", ps: "د سپارلو توکي" }
+    "card.Draft factors": { en: "Draft factors", fa: "فاکتورهای مسوده", ps: "مسوده بلونه" }
+    "card.Low stock": { en: "Low stock", fa: "موجودی کم", ps: "لږه موجودي" }
+    "card.Purchases to pay": { en: "Purchases to pay", fa: "خریدهای قابل پرداخت", ps: "د ورکړې وړ پیرودونه" }
+    "card.Salaries unpaid": { en: "Salaries unpaid", fa: "معاشات پرداخت‌نشده", ps: "نه ورکړل شوي معاشونه" }
+    "card.Latest factors": { en: "Latest factors", fa: "آخرین فاکتورها", ps: "وروستي بلونه" }
+    "view.sales.Drafts": { en: "Drafts", fa: "مسوده", ps: "مسوده" }
+    "view.sales.Unpaid": { en: "Unpaid", fa: "باقی‌دار", ps: "پاتې" }
+    "view.sales.With worker": { en: "With worker", fa: "نزد تحویل‌دهنده", ps: "د سپارونکي سره" }
+    "view.sales.To deliver": { en: "To deliver", fa: "برای تحویل", ps: "د سپارلو" }
+    "sales.buyer": { en: "Buyer", fa: "خریدار", ps: "پیرودونکی" }
+    "sales.is_unpaid": { en: "Unpaid", fa: "باقی‌دار", ps: "پاتې" }
+    "sales.with_worker": { en: "Money with worker", fa: "پول نزد تحویل‌دهنده", ps: "پیسې د سپارونکي سره" }
+    "sales.to_deliver": { en: "Goods to deliver", fa: "اجناس برای تحویل", ps: "د سپارلو توکي" }
+    "customers.owes_us": { en: "Owes us", fa: "باقی دارد", ps: "پور لري" }
+    "view.customers.Owe us": { en: "Owe us", fa: "باقی‌دار", ps: "پوروړي" }
+    "view.customers.Over the limit": { en: "Over the limit", fa: "بالاتر از حد", ps: "له حد پورته" }
+    "link.customers.Factors": { en: "Factors", fa: "فاکتورها", ps: "بلونه" }
+    "link.customers.Payments": { en: "Payments", fa: "دریافت‌ها", ps: "ترلاسې" }
+    "link.customers.Statement": { en: "Statement", fa: "صورت حساب", ps: "د حساب صورت" }
+    "convert.New sale": { en: "New sale", fa: "فاکتور فروش جدید", ps: "نوی د پلور بل" }
+    "suppliers.we_owe": { en: "We owe", fa: "قرضدار هستیم", ps: "پوروړي یو" }
+    "view.suppliers.We owe": { en: "We owe", fa: "قرضدار هستیم", ps: "پوروړي یو" }
+    "link.suppliers.Purchases": { en: "Purchases", fa: "خریدها", ps: "پیرودونه" }
+    "link.suppliers.Payments": { en: "Payments", fa: "پرداخت‌ها", ps: "ورکړې" }
+    "link.suppliers.Statement": { en: "Statement", fa: "صورت حساب", ps: "د حساب صورت" }
+    "convert.New purchase": { en: "New purchase", fa: "فاکتور خرید جدید", ps: "نوی د پیرود بل" }
+    "convert.Pay supplier": { en: "Pay supplier", fa: "پرداخت به کمپنی", ps: "کمپنۍ ته ورکړه" }
+    "view.products.Low stock": { en: "Low stock", fa: "موجودی کم", ps: "لږه موجودي" }
+    # Supplier payment against a purchase factor
+    "purchases.payments": { en: "Payments", fa: "پرداخت‌ها", ps: "ورکړې" }
+    "purchases.paid_base": { en: "Paid (AFN)", fa: "پرداخت‌شده (افغانی)", ps: "ورکړل شوي (افغانۍ)" }
+    "purchases.remaining_base": { en: "Remaining (AFN)", fa: "باقی (افغانی)", ps: "پاتې (افغانۍ)" }
+    "purchases.owing": { en: "To pay", fa: "قابل پرداخت", ps: "د ورکړې وړ" }
+    "purchases.title": { en: "Purchase factor", fa: "فاکتور خرید", ps: "د پیرود بل" }
+    "purchases.pay_status": { en: "Payment", fa: "پرداخت", ps: "ورکړه" }
+    "purchases.pay_status.not_posted": { en: "Not posted", fa: "ثبت‌نشده", ps: "نه دی ثبت شوی" }
+    "purchases.pay_status.unpaid": { en: "Unpaid", fa: "پرداخت‌نشده", ps: "نه دی ورکړل شوی" }
+    "purchases.pay_status.partly_paid": { en: "Partly paid", fa: "قسمتی پرداخت‌شده", ps: "یوه برخه ورکړل شوې" }
+    "purchases.pay_status.paid": { en: "Paid", fa: "پرداخت‌شده", ps: "ورکړل شوی" }
+    "view.purchases.To pay": { en: "To pay", fa: "قابل پرداخت", ps: "د ورکړې وړ" }
+    "view.purchases.Drafts": { en: "Drafts", fa: "مسوده", ps: "مسوده" }
+    "supplier_payments.purchase": { en: "Purchase factor", fa: "فاکتور خرید", ps: "د پیرود بل" }
+    "supplier_payments.bill_no": { en: "Company's factor no.", fa: "شماره فاکتور کمپنی", ps: "د کمپنۍ د بل شمېره" }
+    "error.That purchase factor belongs to a different company.": { en: "That purchase factor belongs to a different company.", fa: "این فاکتور خرید از کمپنی دیگری است.", ps: "دا د پیرود بل د بلې کمپنۍ دی." }
+    "error.Post the purchase factor before paying it.": { en: "Post the purchase factor before paying it.", fa: "اول فاکتور خرید را در حسابات ثبت کنید، بعد پرداخت کنید.", ps: "لومړی د پیرود بل په حساباتو کې ثبت کړئ، بیا یې ورکړئ." }
+    # Stock transfer: warehouses on the header
+    "stock_transfers.from_warehouse": { en: "From warehouse", fa: "از گدام", ps: "له ګدامه" }
+    "stock_transfers.to_warehouse": { en: "To warehouse", fa: "به گدام", ps: "ګدام ته" }
+    "error.Choose two different warehouses.": { en: "Choose two different warehouses.", fa: "دو گدام مختلف انتخاب کنید.", ps: "دوه بېل ګدامونه وټاکئ." }
+    "error.Remove the lines before changing the warehouses.": { en: "Remove the lines before changing the warehouses.", fa: "قبل از تغییر گدام‌ها، اقلام را حذف کنید.", ps: "د ګدامونو له بدلولو مخکې قلمونه لرې کړئ." }
+    "error.Pick the product's card in the warehouse the goods leave from.": { en: "Pick the product's card in the warehouse the goods leave from.", fa: "کارت جنس را در گدامی انتخاب کنید که جنس از آن خارج می‌شود.", ps: "د توکي کارت په هغه ګدام کې وټاکئ چې توکي ترې وځي." }
+    "error.The source warehouse does not hold that much.": { en: "The source warehouse does not hold that much.", fa: "گدام مبدأ این مقدار را ندارد.", ps: "د وتلو ګدام دومره نه لري." }
+    "error.A transfer line has to move some quantity.": { en: "A transfer line has to move some quantity.", fa: "هر سطر انتقال باید مقداری داشته باشد.", ps: "د لېږد هره کرښه باید مقدار ولري." }
     # Services and worker commission
     "products.is_service": { en: "Service (no stock)", fa: "خدمت (بدون موجودی)", ps: "خدمت (بې موجودۍ)" }
     "products.commission_percent": { en: "Worker's commission %", fa: "فیصدی کارگر ٪", ps: "د کارګر فیصدي ٪" }
@@ -708,10 +791,10 @@ i18n:
     "stock_moves.value": { fa: "ارزش", ps: "ارزښت" }
     "stock_moves.warehouse": { fa: "گدام", ps: "ګدام" }
     "stock_transfer_lines": { en: "Stock Transfer Lines", fa: "اقلام انتقال گدام", ps: "د ګدام د لېږد قلمونه" }
-    "stock_transfer_lines.from_item": { en: "From Stock Card", fa: "از کارت موجودی", ps: "له موجودۍ کارته" }
+    "stock_transfer_lines.from_item": { en: "Product (stock card)", fa: "جنس (کارت موجودی)", ps: "توکی (د موجودۍ کارت)" }
     "stock_transfer_lines.quantity": { fa: "مقدار", ps: "مقدار" }
     "stock_transfer_lines.stock_transfer": { fa: "انتقال گدام", ps: "د ګدام لېږد" }
-    "stock_transfer_lines.to_item": { en: "To Stock Card", fa: "به کارت موجودی", ps: "د موجودۍ کارت ته" }
+    "stock_transfer_lines.to_item": { en: "Arrives at", fa: "به کارت", ps: "کارت ته" }
     "stock_transfers": { en: "Stock Transfers", fa: "انتقال بین گدام‌ها", ps: "د ګدامونو ترمنځ لېږد" }
     "stock_transfers.carried_by": { fa: "انتقال‌دهنده", ps: "لېږدوونکی" }
     "stock_transfers.item_count": { en: "Lines", fa: "تعداد اقلام", ps: "د قلمونو شمېر" }
@@ -1093,6 +1176,15 @@ ui:
   # "only after typing" in Settings > Preferences.
   pickers: open
   collapsible: true
+  # A WhatsApp button beside every call button (local 07... numbers get 93).
+  whatsapp: "93"
+  # The foot of a phone's screen: Home, factors, a new factor, customers, stock.
+  tabbar: [dashboard, sales, "new:sales", customers, products]
+  # "+ New" in the header: what is started most, a click from anywhere.
+  create:
+    - { label: Sales, tables: [sales, customer_payments, sale_returns, factor_payments] }
+    - { label: Purchases, tables: [purchases, supplier_payments, purchase_returns] }
+    - { label: Stock and money, tables: [stock_transfers, stock_entries, expenses, account_transfers] }
   groups:
     - label: Sales
       icon: shopping-cart
@@ -1474,6 +1566,7 @@ tables:
       # What a picker shows: the code first, so a sale finds the customer
       # by typing either (pickers match their label).
       title:      { expr: "concat(code, ' - ', name)", type: string }
+      owes_us:    { expr: "opening_balance + coalesce(sum(ledger_entries.net_amount), 0) > 0.01", type: boolean }
     actions:
       on_create:
         - when: "new.opening_balance > 0"
@@ -1488,6 +1581,15 @@ tables:
           lines:
             - { account: "3000", debit:  "0 - new.opening_balance" }
             - { account: "1200", credit: "0 - new.opening_balance" }
+    convert:
+      - to: sales
+        label: "New sale"
+        icon: file-invoice
+        fields: { customer: id }
+      - to: customer_payments
+        label: "Receive payment"
+        icon: cash-register
+        fields: { customer: id }
     detail:
       hero: [name, code, balance]
       groups:
@@ -1502,12 +1604,22 @@ tables:
       default: is_default
       list: [code, name, shop_name, phone, balance, over_limit]
       form: [name, phone, shop_name, city, address, credit_limit, opening_balance, code]
+      card: { title: name, subtitle: shop_name, amount: balance, meta: [code, city, over_limit], tel: phone }
+      tel: [phone, phone_2]
+      links:
+        - { label: Factors, icon: file-invoice, table: sales, filter: { customer: id } }
+        - { label: Payments, icon: cash-register, table: customer_payments, filter: { customer: id } }
+        - { label: Statement, icon: file-analytics, table: customer_ledger, filter: { customer: id } }
+      views:
+        - { label: Owe us, filter: { owes_us: true }, color: orange }
+        - { label: Over the limit, filter: { over_limit: true }, color: red }
       search: [code, name, shop_name, phone, city]
       sort: name
       filters:
         - { field: city,       type: select }
         - { field: active,     type: boolean }
         - { field: over_limit, type: boolean }
+        - { field: owes_us,    type: boolean }
         - { field: balance,    type: range }
 
   # The companies boards are bought from.
@@ -1528,6 +1640,7 @@ tables:
       ledger_entries: { type: has_many, table: supplier_ledger, foreign_key: supplier_id }
     computed:
       balance: { expr: "opening_balance + coalesce(sum(ledger_entries.net_amount), 0)", type: decimal }
+      we_owe:  { expr: "opening_balance + coalesce(sum(ledger_entries.net_amount), 0) > 0.01", type: boolean }
     actions:
       on_create:
         - when: "new.opening_balance > 0"
@@ -1536,6 +1649,15 @@ tables:
           lines:
             - { account: "3000", debit:  "new.opening_balance" }
             - { account: "2000", credit: "new.opening_balance" }
+    convert:
+      - to: supplier_payments
+        label: "Pay"
+        icon: cash-banknote
+        fields: { supplier: id }
+      - to: purchases
+        label: "New purchase"
+        icon: truck-loading
+        fields: { supplier: id }
     detail:
       hero: [name, code, balance]
       groups:
@@ -1549,11 +1671,20 @@ tables:
       label: name
       list: [code, name, contact_person, phone, country, balance, active]
       form: [name, phone, contact_person, country, address, opening_balance, code]
+      card: { title: name, subtitle: contact_person, amount: balance, meta: [code, country], tel: phone }
+      tel: [phone]
+      links:
+        - { label: Purchases, icon: truck-loading, table: purchases, filter: { supplier: id } }
+        - { label: Payments, icon: cash-banknote, table: supplier_payments, filter: { supplier: id } }
+        - { label: Statement, icon: file-analytics, table: supplier_ledger, filter: { supplier: id } }
+      views:
+        - { label: We owe, filter: { we_owe: true }, color: red }
       search: [code, name, contact_person, phone]
       sort: name
       filters:
         - { field: active,  type: boolean }
         - { field: balance, type: range }
+        - { field: we_owe,  type: boolean }
 
   # ==================================================================
   # CATALOGUE AND STOCK
@@ -1834,6 +1965,7 @@ tables:
         size:               "!is_service"
         color:              "!is_service"
         brand:              "!is_service"
+      card: { title: name, subtitle: code, image: photo, amount: sale_price, meta: [stock_in_sheets, loose_halves, loose_thirds, is_low] }
       search: [code, barcode, name, color, category, brand]
       sort: name
       filters:
@@ -1853,6 +1985,7 @@ tables:
         - { label: Half pieces, filter: { cut: half } }
         - { label: Third pieces, filter: { cut: third } }
         - { label: Services, filter: { is_service: true } }
+        - { label: Low stock, filter: { is_low: true }, color: red }
 
   # One product in one warehouse. Its quantity is moved only by documents:
   # purchases, sales, stock entries and transfers - and by cutting, which
@@ -1933,6 +2066,7 @@ tables:
       label: title
       list: [title, product, warehouse, quantity, sheet_stock, available, unit_cost, stock_value]
       form: [product, warehouse, sheet_item]
+      card: { title: product, subtitle: warehouse, amount: stock_value, meta: [quantity, available, unit_cost] }
       search: [product, warehouse]
       sort: id
       filters:
@@ -2075,8 +2209,12 @@ tables:
       color: lime
       label: entry_no
       list: [entry_no, entry_date, direction, reason, item_count, total_qty, total_value, status]
+      card: { title: reason, subtitle: entry_no, amount: total_value, badge: direction, meta: [entry_date, total_qty, status] }
+      badges:
+        direction: { stock_in: green, stock_out: red }
+        status:    { draft: gray, posted: green, cancelled: red }
       search: [entry_no, note]
-      sort: entry_date
+      sort: -entry_date
       filters:
         - { field: direction,  type: select }
         - { field: reason,     type: select }
@@ -2171,21 +2309,37 @@ tables:
       carried_by:    { type: string }
       note:          { type: text }
     relations:
+      # Where the goods leave and where they arrive - for every line.
+      from_warehouse:       { type: belongs_to, table: warehouses, required: true }
+      to_warehouse:         { type: belongs_to, table: warehouses, required: true }
       stock_transfer_lines: { type: has_many, table: stock_transfer_lines, foreign_key: stock_transfer_id }
     computed:
       item_count: { expr: "count(stock_transfer_lines)", type: int }
       total_qty:  { expr: "coalesce(sum(stock_transfer_lines.quantity), 0)", type: decimal }
     document:
       lines: stock_transfer_lines
-      header: [transfer_date, carried_by, note]
+      header: [from_warehouse, to_warehouse, transfer_date, carried_by, note]
+      header_summary: [from_warehouse, to_warehouse, transfer_date]
       totals: [item_count, total_qty]
-      line_fields: [from_item, to_item, quantity]
+      # A line picks the card it leaves from; the card it arrives at - the
+      # same product in the destination warehouse - is found by the server,
+      # and opened there when the warehouse has none yet.
+      line_fields: [from_item, quantity]
+    actions:
+      on_create:
+        - guard: "new.from_warehouse_id != new.to_warehouse_id"
+          error: "Choose two different warehouses."
+      on_update:
+        - guard: "new.from_warehouse_id != new.to_warehouse_id"
+          error: "Choose two different warehouses."
+        - guard: "(new.from_warehouse_id == old.from_warehouse_id && new.to_warehouse_id == old.to_warehouse_id) || old.item_count == 0"
+          error: "Remove the lines before changing the warehouses."
     print:
       note:
         title: "Stock Transfer Note"
         blocks:
           - { block: letterhead }
-          - { block: meta, fields: [transfer_no, transfer_date, carried_by] }
+          - { block: meta, fields: [transfer_no, transfer_date, from_warehouse, to_warehouse, carried_by] }
           - { block: lines, columns: [from_item, to_item, quantity], amount: false, numbered: true }
           - { block: notes, field: note }
           - { block: spacer, size: lg }
@@ -2194,31 +2348,127 @@ tables:
       icon: transfer
       color: orange
       label: transfer_no
-      list: [transfer_no, transfer_date, carried_by, item_count, total_qty]
+      list: [transfer_no, transfer_date, from_warehouse, to_warehouse, carried_by, item_count, total_qty]
+      card: { title: to_warehouse, subtitle: transfer_no, meta: [from_warehouse, transfer_date, total_qty] }
       search: [transfer_no, carried_by, note]
-      sort: transfer_date
+      sort: -transfer_date
       filters:
-        - { field: transfer_date, type: date_range }
+        - { field: from_warehouse, type: select }
+        - { field: to_warehouse,   type: select }
+        - { field: transfer_date,  type: date_range }
 
   # A transfer moves nothing in the books: the business owns what it owned.
+  # to_item is never typed: it is the line's product in the transfer's
+  # destination warehouse, opened there (with the sheet's card, for a
+  # piece) when that warehouse has never held it.
   stock_transfer_lines:
     company_scoped: true
     columns:
       quantity: { type: decimal, required: true, min: 0 }
     relations:
       stock_transfer: { type: belongs_to, table: stock_transfers }
-      from_item:      { type: belongs_to, table: stock_items, only: { is_service: false } }
-      to_item:        { type: belongs_to, table: stock_items, only: { is_service: false } }
+      from_item:      { type: belongs_to, table: stock_items, only: { is_service: false }, info: [quantity] }
+      to_item:        { type: belongs_to, table: stock_items }
     actions:
       on_create:
         - guard: "new.quantity > 0"
           error: "A transfer line has to move some quantity."
-        - guard: "from_item.product_id == to_item.product_id"
-          error: "Both stock cards have to be the same product."
-        - guard: "from_item.warehouse_id != to_item.warehouse_id"
-          error: "Choose two different warehouses."
+        - guard: "!from_item.is_service"
+          error: "A service has no stock to move."
+        - guard: "from_item.warehouse_id == stock_transfer.from_warehouse_id"
+          error: "Pick the product's card in the warehouse the goods leave from."
         - guard: "new.quantity <= from_item.quantity"
           error: "The source warehouse does not hold that much."
+        # The destination card, or the cards to open for it.
+        - do: lookup
+          as: dest
+          table: stock_items
+          where: "product_id == from_item.product_id && warehouse_id == stock_transfer.to_warehouse_id"
+        - do: lookup
+          as: board
+          table: products
+          where: "id == from_item.sheet_product_id"
+        # A piece needs its sheet's card in the destination first.
+        - when: "dest.id == null && from_item.pieces > 1"
+          do: lookup
+          as: src_sheet
+          table: stock_items
+          where: "id == from_item.sheet_item_id"
+        - when: "dest.id == null && from_item.pieces > 1"
+          do: lookup
+          as: dest_sheet
+          table: stock_items
+          where: "product_id == from_item.sheet_product_id && warehouse_id == stock_transfer.to_warehouse_id"
+        - when: "dest.id == null && from_item.pieces > 1 && dest_sheet.id == null"
+          do: insert
+          table: stock_items
+          set:
+            product_id:       "from_item.sheet_product_id"
+            warehouse_id:     "stock_transfer.to_warehouse_id"
+            quantity:         "0"
+            cost_price:       "coalesce(src_sheet.cost_price, 0)"
+            pieces:           "1"
+            sheet_product_id: "from_item.sheet_product_id"
+        - when: "dest.id == null && from_item.pieces > 1"
+          do: lookup
+          as: new_sheet
+          table: stock_items
+          where: "product_id == from_item.sheet_product_id && warehouse_id == stock_transfer.to_warehouse_id"
+        - when: "dest.id == null && from_item.pieces > 1"
+          do: insert
+          table: stock_items
+          set:
+            product_id:       "from_item.product_id"
+            warehouse_id:     "stock_transfer.to_warehouse_id"
+            quantity:         "0"
+            cost_price:       "0"
+            pieces:           "from_item.pieces"
+            sheet_item_id:    "new_sheet.id"
+            sheet_product_id: "from_item.sheet_product_id"
+        # A sheet (or a single item) gets its card, and its pieces' cards
+        # beside it, as a card added on the Stock cards list would.
+        - when: "dest.id == null && from_item.pieces == 1"
+          do: insert
+          as: opened
+          table: stock_items
+          set:
+            product_id:       "from_item.product_id"
+            warehouse_id:     "stock_transfer.to_warehouse_id"
+            quantity:         "0"
+            cost_price:       "from_item.cost_price"
+            pieces:           "1"
+            sheet_product_id: "from_item.sheet_product_id"
+        - when: "dest.id == null && from_item.pieces == 1 && board.half_product_id != null"
+          do: insert
+          table: stock_items
+          set:
+            product_id:       "board.half_product_id"
+            warehouse_id:     "stock_transfer.to_warehouse_id"
+            quantity:         "0"
+            cost_price:       "0"
+            pieces:           "2"
+            sheet_item_id:    "opened.id"
+            sheet_product_id: "from_item.product_id"
+        - when: "dest.id == null && from_item.pieces == 1 && board.third_product_id != null"
+          do: insert
+          table: stock_items
+          set:
+            product_id:       "board.third_product_id"
+            warehouse_id:     "stock_transfer.to_warehouse_id"
+            quantity:         "0"
+            cost_price:       "0"
+            pieces:           "3"
+            sheet_item_id:    "opened.id"
+            sheet_product_id: "from_item.product_id"
+        - do: lookup
+          as: arrive
+          table: stock_items
+          where: "product_id == from_item.product_id && warehouse_id == stock_transfer.to_warehouse_id"
+        - do: update
+          table: stock_transfer_lines
+          where: "id == new.id"
+          set:
+            to_item_id: "arrive.id"
         - do: update
           table: stock_items
           where: "id == new.from_item_id"
@@ -2226,7 +2476,7 @@ tables:
             quantity: "quantity - new.quantity"
         - do: update
           table: stock_items
-          where: "id == new.to_item_id"
+          where: "id == arrive.id"
           set:
             quantity:   "quantity + new.quantity"
             cost_price: "cost_price > 0 ? cost_price : from_item.cost_price"
@@ -2246,9 +2496,9 @@ tables:
         - do: insert
           table: stock_moves
           set:
-            product_id:    "to_item.product_id"
-            warehouse_id:  "to_item.warehouse_id"
-            stock_item_id: "new.to_item_id"
+            product_id:    "from_item.product_id"
+            warehouse_id:  "stock_transfer.to_warehouse_id"
+            stock_item_id: "arrive.id"
             entry_date:    "stock_transfer.transfer_date"
             doc_type:      "'transfer_in'"
             doc_no:        "stock_transfer.transfer_no"
@@ -2257,8 +2507,18 @@ tables:
             out_qty:       "0"
             rate:          "from_item.unit_cost"
       on_update:
-        - guard: "new.from_item_id == old.from_item_id && new.to_item_id == old.to_item_id"
+        - guard: "new.from_item_id == old.from_item_id"
           error: "To move a different product, remove this line and add a new one."
+        - guard: "new.quantity > 0"
+          error: "A transfer line has to move some quantity."
+        - guard: "new.quantity - old.quantity <= from_item.quantity"
+          error: "The source warehouse does not hold that much."
+        # Never typed: the arriving card stays the one the line was saved with.
+        - do: update
+          table: stock_transfer_lines
+          where: "id == new.id"
+          set:
+            to_item_id: "old.to_item_id"
         - do: update
           table: stock_items
           where: "id == new.from_item_id"
@@ -2266,9 +2526,37 @@ tables:
             quantity: "quantity + old.quantity - new.quantity"
         - do: update
           table: stock_items
-          where: "id == new.to_item_id"
+          where: "id == old.to_item_id"
           set:
             quantity: "quantity - old.quantity + new.quantity"
+        - when: "new.quantity != old.quantity"
+          do: insert
+          table: stock_moves
+          set:
+            product_id:    "from_item.product_id"
+            warehouse_id:  "from_item.warehouse_id"
+            stock_item_id: "new.from_item_id"
+            entry_date:    "today()"
+            doc_type:      "'correction'"
+            doc_no:        "stock_transfer.transfer_no"
+            memo:          "'Transfer line changed'"
+            in_qty:        "old.quantity > new.quantity ? old.quantity - new.quantity : 0"
+            out_qty:       "new.quantity > old.quantity ? new.quantity - old.quantity : 0"
+            rate:          "from_item.unit_cost"
+        - when: "new.quantity != old.quantity"
+          do: insert
+          table: stock_moves
+          set:
+            product_id:    "to_item.product_id"
+            warehouse_id:  "to_item.warehouse_id"
+            stock_item_id: "old.to_item_id"
+            entry_date:    "today()"
+            doc_type:      "'correction'"
+            doc_no:        "stock_transfer.transfer_no"
+            memo:          "'Transfer line changed'"
+            in_qty:        "new.quantity > old.quantity ? new.quantity - old.quantity : 0"
+            out_qty:       "old.quantity > new.quantity ? old.quantity - new.quantity : 0"
+            rate:          "from_item.unit_cost"
       on_delete:
         - do: update
           table: stock_items
@@ -2343,6 +2631,7 @@ tables:
       list: [entry_date, customer, doc_type, doc_no, memo, debit, credit, net_amount]
       search: [doc_no, memo, customer]
       sort: entry_date
+      card: { title: memo, subtitle: doc_no, amount: net_amount, badge: doc_type, meta: [entry_date, customer] }
       running: { of: net_amount, order: entry_date }
       filters:
         - { field: customer,   type: select }
@@ -2370,6 +2659,7 @@ tables:
       list: [entry_date, supplier, doc_type, doc_no, memo, debit, credit, net_amount]
       search: [doc_no, memo, supplier]
       sort: entry_date
+      card: { title: memo, subtitle: doc_no, amount: net_amount, badge: doc_type, meta: [entry_date, supplier] }
       running: { of: net_amount, order: entry_date }
       filters:
         - { field: supplier,   type: select }
@@ -2432,15 +2722,25 @@ tables:
       posted_total:     { type: decimal, default: 0 }
       note:             { type: text }
     relations:
-      supplier:       { type: belongs_to, table: suppliers }
+      supplier:       { type: belongs_to, table: suppliers, info: [balance] }
       purchase_lines: { type: has_many, table: purchase_lines, foreign_key: purchase_id }
+      # Supplier payments made against this factor.
+      payments:       { type: has_many, table: supplier_payments, foreign_key: purchase_id }
     computed:
       gross_total:    { expr: "coalesce(sum(purchase_lines.line_total), 0)", type: decimal }
       discount_total: { expr: "coalesce(sum(purchase_lines.line_total), 0) * discount_percent / 100.0 + discount_amount", type: decimal }
       net_total:      { expr: "coalesce(sum(purchase_lines.line_total), 0) * (1 - discount_percent / 100.0) - discount_amount + freight", type: decimal }
       net_total_base: { expr: "(coalesce(sum(purchase_lines.line_total), 0) * (1 - discount_percent / 100.0) - discount_amount + freight) * exchange_rate", type: decimal }
+      # What a picker shows: "PF-2026-00012 - Kabul Boards".
+      title:          { expr: "concat(purchase_no, ' - ', supplier.name)", type: string }
       item_count:     { expr: "count(purchase_lines)", type: int }
       total_qty:      { expr: "coalesce(sum(purchase_lines.quantity), 0)", type: decimal }
+      # Paid against this factor, and what is still owed on it (AFN). A
+      # draft is owed nothing yet: only posting puts it on the supplier.
+      paid_base:      { expr: "coalesce(sum(payments.amount_base), 0)", type: decimal }
+      remaining_base: { expr: "status == 'posted' && posted_total - coalesce(sum(payments.amount_base), 0) > 0.005 ? posted_total - coalesce(sum(payments.amount_base), 0) : 0", type: decimal }
+      owing:          { expr: "status == 'posted' && posted_total - coalesce(sum(payments.amount_base), 0) > 0.005", type: boolean }
+      pay_status:     { expr: "status != 'posted' ? 'not_posted' : (posted_total - coalesce(sum(payments.amount_base), 0) <= 0.005 ? 'paid' : (coalesce(sum(payments.amount_base), 0) > 0.005 ? 'partly_paid' : 'unpaid'))", type: enum, values: [not_posted, unpaid, partly_paid, paid] }
     document:
       lines: purchase_lines
       header: [supplier, purchase_date, bill_no, discount_percent, discount_amount, freight, currency, exchange_rate, note]
@@ -2449,6 +2749,10 @@ tables:
       line_fields: [stock_item, quantity, price]
       line_total: line_total
     convert:
+      - to: supplier_payments
+        label: "Pay supplier"
+        icon: cash-banknote
+        fields: { purchase: id, supplier: supplier, bill_no: bill_no }
       - to: purchase_returns
         label: "Purchase return"
         icon: receipt-refund
@@ -2522,17 +2826,27 @@ tables:
     ui:
       icon: truck-loading
       color: indigo
-      label: purchase_no
+      label: title
       amount_in_words: net_total_base
-      list: [purchase_no, purchase_date, supplier, bill_no, net_total_base, status]
+      list: [purchase_no, purchase_date, supplier, bill_no, net_total_base, paid_base, remaining_base, pay_status, status]
+      card: { title: supplier, subtitle: purchase_no, amount: net_total_base, badge: pay_status, meta: [purchase_date, bill_no, remaining_base] }
+      badges:
+        status:     { draft: gray, posted: green, cancelled: red }
+        pay_status: { not_posted: gray, unpaid: red, partly_paid: yellow, paid: green }
       search: [purchase_no, bill_no, note, supplier]
-      sort: purchase_date
+      sort: -purchase_date
+      quick: [pay_status]
       filters:
         - { field: supplier,       type: select }
         - { field: status,         type: select }
+        - { field: pay_status,     type: select }
+        - { field: owing,          type: boolean }
         - { field: purchase_date,  type: date_range }
         - { field: currency,       type: select }
         - { field: bill_no,        type: contains }
+      views:
+        - { label: To pay, filter: { owing: true }, color: red }
+        - { label: Drafts, filter: { status: draft }, color: gray }
 
   purchase_lines:
     company_scoped: true
@@ -2815,17 +3129,27 @@ tables:
       exchange_rate: { type: decimal, default: 1, min: 0 }
       amount:        { type: decimal, required: true, min: 0, converts_to: amount_base }
       amount_base:   { type: decimal, default: 0 }
+      # The supplier's own factor (bill) number this pays, as they wrote it.
+      bill_no:       { type: string }
       ref_no:        { type: string }
       note:          { type: text }
     relations:
-      supplier:     { type: belongs_to, table: suppliers }
-      cash_account: { type: belongs_to, table: cash_accounts }
+      # What is owed to them shows under the picker before paying.
+      supplier:     { type: belongs_to, table: suppliers, info: [balance] }
+      cash_account: { type: belongs_to, table: cash_accounts, info: [balance] }
+      # Our purchase factor this pays, when it pays one: only factors still
+      # owing are offered.
+      purchase:     { type: belongs_to, table: purchases, only: { owing: true }, info: [net_total_base, paid_base, remaining_base] }
     actions:
       on_create:
         - guard: "new.amount > 0"
           error: "A payment has to carry an amount."
         - guard: "new.currency == cash_account.currency"
           error: "The payment currency has to be the cash account's currency."
+        - guard: "new.purchase_id == null || purchase.supplier_id == new.supplier_id"
+          error: "That purchase factor belongs to a different company."
+        - guard: "new.purchase_id == null || purchase.status == 'posted'"
+          error: "Post the purchase factor before paying it."
         - do: insert
           table: supplier_ledger
           set:
@@ -2854,6 +3178,8 @@ tables:
       on_update:
         - guard: "new.supplier_id == old.supplier_id && new.cash_account_id == old.cash_account_id && new.currency == old.currency"
           error: "To change the supplier, the account or the currency, delete this payment and enter it again."
+        - guard: "new.purchase_id == null || purchase.supplier_id == new.supplier_id"
+          error: "That purchase factor belongs to a different company."
         - do: insert
           table: supplier_ledger
           set:
@@ -2916,7 +3242,7 @@ tables:
         copies: [Supplier Copy, Office Copy]
         blocks:
           - { block: letterhead }
-          - { block: meta, fields: [payment_no, payment_date, supplier, cash_account, method, currency, exchange_rate, amount, amount_base, ref_no] }
+          - { block: meta, fields: [payment_no, payment_date, supplier, purchase, bill_no, cash_account, method, currency, exchange_rate, amount, amount_base, ref_no] }
           - { block: amount_in_words, of: amount_base }
           - { block: notes, field: note }
           - { block: spacer, size: lg }
@@ -2926,12 +3252,15 @@ tables:
       color: indigo
       label: payment_no
       amount_in_words: amount_base
-      list: [payment_no, payment_date, supplier, cash_account, method, currency, amount, amount_base, ref_no]
-      form: [supplier, amount, cash_account, payment_date, currency, exchange_rate, method, ref_no]
-      search: [payment_no, ref_no, note, supplier]
-      sort: payment_date
+      list: [payment_no, payment_date, supplier, purchase, bill_no, cash_account, method, currency, amount, amount_base]
+      form: [supplier, purchase, bill_no, amount, cash_account, payment_date, currency, exchange_rate, method, ref_no]
+      card: { title: supplier, subtitle: payment_no, amount: amount, currency: currency, meta: [payment_date, purchase, bill_no, cash_account] }
+      search: [payment_no, bill_no, ref_no, note, supplier, purchase]
+      sort: -payment_date
       filters:
         - { field: supplier,     type: select }
+        - { field: purchase,     type: select }
+        - { field: bill_no,      type: contains }
         - { field: cash_account, type: select }
         - { field: method,       type: select }
         - { field: currency,     type: select }
@@ -3017,6 +3346,12 @@ tables:
       # What the service lines' workers earn when this factor is posted.
       commission_total: { expr: "coalesce(sum(sale_lines.commission), 0)", type: decimal }
       commission_on_sheet: { expr: "coalesce(sum(commissions.on_sheet_flag), 0)", type: decimal }
+      # The buyer's name on a card: the walk-in's own name when written.
+      buyer:          { expr: "customer_name != null && customer_name != '' ? customer_name : customer.name", type: string }
+      # What the Home tiles and the list's tabs count.
+      is_unpaid:      { expr: "status == 'posted' && (coalesce(sum(sale_lines.line_total), 0) * (1 - discount_percent / 100.0) - discount_amount) * exchange_rate - paid_now * exchange_rate - coalesce(sum(payments.amount_base), 0) - coalesce(sum(worker_lines.amount_base), 0) > 0.01", type: boolean }
+      with_worker:    { expr: "(status == 'posted' && delivery_worker_id != null && coalesce(max(worker_lines.closes_flag), 0) == 0 && (coalesce(sum(sale_lines.line_total), 0) * (1 - discount_percent / 100.0) - discount_amount - paid_now) * exchange_rate - coalesce(sum(worker_lines.amount_base), 0) > 0.005 ? (coalesce(sum(sale_lines.line_total), 0) * (1 - discount_percent / 100.0) - discount_amount - paid_now) * exchange_rate - coalesce(sum(worker_lines.amount_base), 0) : 0) > 0.005", type: boolean }
+      to_deliver:     { expr: "status == 'posted' && !goods_taken && coalesce(sum(delivery_lines.quantity), 0) < coalesce(sum(sale_lines.quantity), 0)", type: boolean }
     document:
       lines: sale_lines
       header: [customer, customer_name, sale_date, warehouse, payment, paid_now, cash_account, delivery_worker, discount_percent, discount_amount, goods_taken, currency, exchange_rate, due_date, customer_phone, note]
@@ -3256,9 +3591,24 @@ tables:
         cash_account: "payment != 'credit'"
         delivery_worker: "payment != 'full'"
       list: [sale_no, sale_date, customer, customer_name, net_total_base, payment, balance_due, delivery_worker, worker_pending, status]
+      card: { title: buyer, subtitle: sale_no, amount: net_total, currency: currency, badge: status, meta: [sale_date, payment, balance_due, delivery_worker] }
+      badges:
+        status:  { draft: gray, posted: green, cancelled: red }
+        payment: { full: green, part: yellow, credit: orange }
+      tel: [customer_phone]
       search: [sale_no, customer_name, customer_phone, note, customer]
-      sort: sale_date
+      sort: -sale_date
+      quick: [payment]
+      sorts: [-sale_date, -net_total_base, -balance_due]
+      views:
+        - { label: Drafts, filter: { status: draft }, color: gray }
+        - { label: Unpaid, filter: { is_unpaid: true }, color: red }
+        - { label: With worker, filter: { with_worker: true }, color: teal }
+        - { label: To deliver, filter: { to_deliver: true }, color: orange }
       filters:
+        - { field: is_unpaid,      type: boolean }
+        - { field: with_worker,    type: boolean }
+        - { field: to_deliver,     type: boolean }
         - { field: customer,       type: select }
         - { field: status,         type: select }
         - { field: sale_date,      type: date_range }
@@ -3631,8 +3981,9 @@ tables:
       color: teal
       label: settlement_no
       list: [settlement_no, settlement_date, delivery_worker, cash_account, total_base]
+      card: { title: delivery_worker, subtitle: settlement_no, amount: total_base, meta: [settlement_date, cash_account] }
       search: [settlement_no, delivery_worker]
-      sort: settlement_date
+      sort: -settlement_date
       filters:
         - { field: delivery_worker, type: select }
         - { field: settlement_date, type: date_range }
@@ -3775,8 +4126,9 @@ tables:
       color: teal
       label: delivery_no
       list: [delivery_no, delivery_date, sale, delivered_by, total_qty]
+      card: { title: sale, subtitle: delivery_no, meta: [delivery_date, delivered_by, total_qty] }
       search: [delivery_no, delivered_by, sale]
-      sort: delivery_date
+      sort: -delivery_date
       filters:
         - { field: sale,          type: select }
         - { field: delivery_date, type: date_range }
@@ -4100,8 +4452,11 @@ tables:
       color: orange
       label: return_no
       list: [return_no, return_date, customer, sale, total_base, status]
+      card: { title: customer, subtitle: return_no, amount: total_base, badge: status, meta: [return_date, sale] }
+      badges:
+        status: { draft: gray, posted: green, cancelled: red }
       search: [return_no, reason, customer, sale]
-      sort: return_date
+      sort: -return_date
       filters:
         - { field: customer,    type: select }
         - { field: status,      type: select }
@@ -4208,7 +4563,7 @@ tables:
     relations:
       customer:     { type: belongs_to, table: customers, info: [balance, credit_limit] }
       # The cash box, bank or delivery worker the money went to.
-      cash_account: { type: belongs_to, table: cash_accounts }
+      cash_account: { type: belongs_to, table: cash_accounts, info: [balance] }
       # The factor this pays, when it pays one.
       sale:         { type: belongs_to, table: sales }
     actions:
@@ -4321,8 +4676,9 @@ tables:
       amount_in_words: amount_base
       list: [payment_no, payment_date, customer, sale, cash_account, amount, amount_base]
       form: [customer, sale, amount, cash_account, payment_date, currency, exchange_rate, method, ref_no]
+      card: { title: customer, subtitle: payment_no, amount: amount, currency: currency, meta: [payment_date, sale, cash_account] }
       search: [payment_no, ref_no, note, customer, sale]
-      sort: payment_date
+      sort: -payment_date
       filters:
         - { field: customer,     type: select }
         - { field: sale,         type: select }
@@ -4435,8 +4791,9 @@ tables:
       label: receipt_no
       amount_in_words: amount_base
       list: [receipt_no, payment_date, factor_no, factor_date, customer_name, cash_account, method, currency, amount, amount_base]
+      card: { title: customer_name, subtitle: factor_no, amount: amount, currency: currency, meta: [payment_date, cash_account] }
       search: [receipt_no, factor_no, customer_name, customer_phone, ref_no]
-      sort: payment_date
+      sort: -payment_date
       filters:
         - { field: factor_no,     type: contains }
         - { field: customer_name, type: contains }
@@ -4576,8 +4933,9 @@ tables:
       label: transfer_no
       list: [transfer_no, transfer_date, from_account, amount_sent, to_account, amount_received, amount_base, ref_no]
       form: [from_account, amount_sent, to_account, amount_received, exchange_rate, transfer_date, ref_no]
+      card: { title: to_account, subtitle: transfer_no, amount: amount_sent, meta: [from_account, transfer_date, amount_received] }
       search: [transfer_no, ref_no, note, from_account, to_account]
-      sort: transfer_date
+      sort: -transfer_date
       filters:
         - { field: from_account,  type: select }
         - { field: to_account,    type: select }
@@ -4625,8 +4983,9 @@ tables:
       label: voucher_no
       amount_in_words: total_base
       list: [voucher_no, expense_date, description, currency, line_count, total_amount, total_base]
+      card: { title: description, subtitle: voucher_no, amount: total_amount, currency: currency, meta: [expense_date, line_count] }
       search: [voucher_no, description, ref_no]
-      sort: expense_date
+      sort: -expense_date
       filters:
         - { field: currency,     type: select }
         - { field: expense_date, type: date_range }
@@ -4777,6 +5136,8 @@ tables:
       color: grape
       label: name
       list: [name, position, pay_basis, pay_rate, salary_owed, commission_due, unpaid_sheets, advance_balance, is_delivery_worker, active]
+      card: { title: name, subtitle: position, amount: salary_owed, meta: [pay_basis, commission_due, is_delivery_worker], tel: phone }
+      tel: [phone]
       search: [code, name, phone, position]
       sort: name
       filters:
@@ -4856,8 +5217,9 @@ tables:
       label: advance_no
       list: [advance_no, advance_date, employee, cash_account, amount]
       form: [employee, amount, cash_account, advance_date]
+      card: { title: employee, subtitle: advance_no, amount: amount, meta: [advance_date, cash_account] }
       search: [advance_no, employee]
-      sort: advance_date
+      sort: -advance_date
       filters:
         - { field: employee,     type: select }
         - { field: advance_date, type: date_range }
@@ -4989,8 +5351,9 @@ tables:
       color: grape
       label: period
       list: [payroll_no, period, pay_basis, sheet_date, employee_count, net_total, paid_total, owed_total, unpaid_count, status]
+      card: { title: period, subtitle: payroll_no, amount: owed_total, badge: status, meta: [net_total, paid_total, unpaid_count] }
       search: [payroll_no, period]
-      sort: sheet_date
+      sort: -sheet_date
       filters:
         - { field: status,     type: select }
         - { field: pay_basis,  type: select }
@@ -5084,8 +5447,11 @@ tables:
       color: grape
       label: title
       list: [employee, payroll, commission, net_pay, paid_amount, owed, pay_status]
+      card: { title: employee, subtitle: payroll, amount: owed, badge: pay_status, meta: [net_pay, paid_amount] }
+      badges:
+        pay_status: { draft: gray, unpaid: red, partly_paid: yellow, paid: green }
       search: [employee, payroll]
-      sort: id
+      sort: -id
       filters:
         - { field: pay_status, type: select }
         - { field: payroll,    type: select }
@@ -5189,8 +5555,9 @@ tables:
       label: payment_no
       list: [payment_no, payment_date, employee, payroll_line, cash_account, amount]
       form: [payroll_line, amount, cash_account, payment_date, note]
+      card: { title: employee, subtitle: payment_no, amount: amount, meta: [payment_date, cash_account] }
       search: [payment_no, employee, note]
-      sort: payment_date
+      sort: -payment_date
       filters:
         - { field: employee,     type: select }
         - { field: cash_account, type: select }
@@ -5770,33 +6137,34 @@ reports:
 
 dashboard:
   title: Today
+  greeting: true
+  # Big buttons; each shows only to a role that may create it.
+  actions: ["new:sales", "new:customer_payments", "new:purchases", "new:supplier_payments", "new:expenses", "new:stock_transfers"]
   cards:
+    # What needs somebody today: a tap opens the list on that tab. Red ones
+    # also put their count on the tab bar.
+    - { label: Unpaid factors,       table: sales,     view: Unpaid,      icon: report-money,   color: red }
+    - { label: Money with workers,   table: sales,     view: With worker, icon: truck-delivery, color: teal,   alert: true }
+    - { label: Goods to deliver,     table: sales,     view: To deliver,  icon: package,        color: orange }
+    - { label: Draft factors,        table: sales,     view: Drafts,      icon: file-invoice,   color: gray }
+    - { label: Low stock,            table: products,  view: Low stock,   icon: alert-triangle, color: red,    alert: true }
+    - { label: Purchases to pay,     table: purchases, view: To pay,      icon: truck-loading,  color: indigo }
+    - { label: Salaries unpaid,      table: payroll_lines, view: Unpaid,  icon: user-check,     color: grape }
     - { label: Sales This Month,        report: sales_by_month,           metric: Sales,     agg: last, icon: file-invoice,       color: blue }
     - { label: Profit This Month,       report: sales_by_month,           metric: Profit,    agg: last, icon: trending-up,        color: green,
         roles: [admin, manager, accountant] }
     - { label: Received Today,          report: customer_payments_report, metric: Received,  agg: last, icon: cash-register,      color: lime }
-    - { label: Unpaid Factors,          report: unpaid_sales,             metric: Due,       agg: sum,  icon: report-money,       color: red,
-        roles: [admin, manager, accountant, cashier] }
-    - { label: With Delivery Workers,   report: money_with_workers,       metric: Pending,   agg: sum,  icon: truck-delivery,     color: teal,
-        roles: [admin, manager, accountant, cashier] }
     - { label: Customers Owe,           report: customer_balances,        metric: Balance,   agg: sum,  icon: report-money,       color: orange,
         roles: [admin, manager, accountant] }
     - { label: We Owe Suppliers,        report: supplier_balances,        metric: Balance,   agg: sum,  icon: scale,              color: red,
         roles: [admin, manager, accountant] }
     - { label: Stock Value,             report: stock_valuation,          metric: Value,     agg: sum,  icon: building-warehouse, color: yellow,
         roles: [admin, manager, accountant] }
-    - { label: Salaries Owed,           report: salaries_owed,            metric: Owed,      agg: sum,  icon: cash-banknote,   color: grape,
-        roles: [admin, manager, accountant] }
-    - { label: Services This Month,     report: services_by_month,        metric: Work,      agg: last, icon: tools,            color: cyan,
-        roles: [admin, manager, accountant] }
-    - { label: Commission to Put on Salary, report: commissions_by_worker, metric: Not on a sheet, agg: sum, icon: tools,      color: grape,
-        roles: [admin, manager, accountant] }
+  lists:
+    - { label: Latest factors, table: sales, limit: 4 }
   charts:
     - sales_by_month
     - { report: factor_collections_daily, roles: [admin, manager, accountant, cashier] }
-    - sales_by_product
-    - { report: expenses_by_head, roles: [admin, manager, accountant] }
-    - stock_valuation
 
 watches:
   low_stock_products:
@@ -6153,13 +6521,22 @@ guide:
             - fa: "**پرداخت به کمپنی‌ها** را باز کنید و **جدید** را بزنید."
               ps: "**کمپنیو ته ورکړه** پرانیزئ او **نوی** کېکاږئ."
               en: "Open **Supplier Payments** and press **New**."
-            - fa: "کمپنی، **حساب نقدی**، روش، ارز و مبلغ را بنویسید و **ذخیره** را بزنید."
-              ps: "کمپنۍ، **نغدي حساب**، طریقه، اسعار او مبلغ ولیکئ او **خوندي کول** کېکاږئ."
-              en: "Choose the company, the **Cash account**, the method and currency, write the amount, and **Save**."
+            - fa: "کمپنی را انتخاب کنید: باقی حساب کمپنی زیر آن دیده می‌شود."
+              ps: "کمپنۍ وټاکئ: د کمپنۍ پاتې حساب یې لاندې ښکاري."
+              en: "Choose the company: what you owe them shows under it."
+            - fa: "اگر پول برای یک فاکتور است، **فاکتور خرید** را انتخاب کنید (مبلغ، پرداخت‌شده و باقی آن دیده می‌شود) و **شماره فاکتور کمپنی** را بنویسید."
+              ps: "که پیسې د یوه بل لپاره دي، **د پیرود بل** وټاکئ (مبلغ، ورکړل شوي او پاتې یې ښکاري) او **د کمپنۍ د بل شمېره** ولیکئ."
+              en: "If the money pays one factor, pick the **Purchase factor** (its total, paid and remaining show) and write the **Company's factor no.**"
+            - fa: "**حساب نقدی**، روش، ارز و مبلغ را بنویسید و **ذخیره** را بزنید."
+              ps: "**نغدي حساب**، طریقه، اسعار او مبلغ ولیکئ او **خوندي کول** کېکاږئ."
+              en: "Choose the **Cash account**, the method and currency, write the amount, and **Save**."
           tips:
             - fa: "کمپنی را در **کمپنی‌ها** باز کنید تا بدهی شما و هر خرید و پرداخت را ببینید."
               ps: "کمپنۍ په **کمپنۍ** کې پرانیزئ چې ستاسو پور او هر پیرود او ورکړه ووینئ."
               en: "Open the company in **Suppliers** to see what you owe and every purchase and payment."
+            - fa: "از صفحه فاکتور خرید، **پرداخت به کمپنی** همان فاکتور و کمپنی را خودش پر می‌کند. تب **قابل پرداخت** فاکتورهای باقی‌دار را نشان می‌دهد."
+              ps: "د پیرود د بل له پاڼې، **کمپنۍ ته ورکړه** همغه بل او کمپنۍ پخپله ډکوي. **د ورکړې وړ** ټب پاتې بلونه ښيي."
+              en: "From a purchase factor's page, **Pay supplier** fills in that factor and company. The **To pay** tab lists factors still owed."
 
     - title: { fa: گدام, ps: ګدام, en: Stock }
       icon: package
@@ -6186,18 +6563,22 @@ guide:
         - id: stock_transfer
           title: { fa: انتقال جنس بین گدام‌ها, ps: د ګدامونو ترمنځ د توکو لېږد, en: Move stock between warehouses }
           summary:
-            fa: "از یک کارت به کارت دیگر."
-            ps: "له یوه کارت څخه بل کارت ته."
-            en: "From one card to another."
+            fa: "از یک گدام به گدام دیگر."
+            ps: "له یوه ګدام څخه بل ګدام ته."
+            en: "From one warehouse to another."
           pages: [stock_transfers]
           roles: [manager, storekeeper]
           steps:
-            - fa: "**انتقال بین گدام‌ها** را باز کنید و **جدید** را بزنید. تاریخ و **انتقال‌دهنده** را بنویسید."
-              ps: "**د ګدامونو ترمنځ لېږد** پرانیزئ او **نوی** کېکاږئ. نېټه او **لېږدوونکی** ولیکئ."
-              en: "Open **Stock Transfers** and press **New**. Write the date and who **carried** it."
-            - fa: "برای هر جنس: کارت مبدأ، کارت مقصد و مقدار. **ذخیره** را بزنید - موجودی همان وقت جابجا می‌شود."
-              ps: "د هر توکي لپاره: د وتلو کارت، د رسېدو کارت او مقدار. **خوندي کول** کېکاږئ - موجودي همدا وخت لېږدول کېږي."
-              en: "For each product: the card it leaves, the card it arrives at, and the quantity. **Save** - the stock moves at once."
+            - fa: "**انتقال بین گدام‌ها** را باز کنید و **جدید** را بزنید. **از گدام** و **به گدام** را انتخاب کنید، تاریخ و **انتقال‌دهنده** را بنویسید."
+              ps: "**د ګدامونو ترمنځ لېږد** پرانیزئ او **نوی** کېکاږئ. **له ګدامه** او **ګدام ته** وټاکئ، نېټه او **لېږدوونکی** ولیکئ."
+              en: "Open **Stock Transfers** and press **New**. Choose **From warehouse** and **To warehouse**, write the date and who **carried** it."
+            - fa: "برای هر جنس کارت آن را در گدام مبدأ و مقدار را بنویسید. **ذخیره** را بزنید - موجودی همان وقت جابجا می‌شود."
+              ps: "د هر توکي لپاره یې کارت په وتلو ګدام کې او مقدار ولیکئ. **خوندي کول** کېکاږئ - موجودي همدا وخت لېږدول کېږي."
+              en: "For each product pick its card in the source warehouse and the quantity. **Save** - the stock moves at once."
+          tips:
+            - fa: "کارت مقصد را خود برنامه پیدا می‌کند؛ اگر گدام مقصد این جنس را نداشته باشد، کارتش را باز می‌کند."
+              ps: "د رسېدو کارت پروګرام پخپله مومي؛ که ګدام دا توکی نه لري، کارت یې پرانیزي."
+              en: "The card it arrives at is found by itself; a warehouse that never held the product gets its card opened."
 
         - id: stock_entry
           title: { fa: ورود و خروج دستی گدام, ps: د ګدام لاسي داخلېدل او وتل, en: Stock in and out by hand }
