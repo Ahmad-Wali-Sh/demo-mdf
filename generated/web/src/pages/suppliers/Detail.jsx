@@ -11,6 +11,8 @@ import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
+  ActionIcon,
+  Anchor,
   Alert,
   Badge,
   Box,
@@ -27,12 +29,14 @@ import {
   Title,
 } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
-import { IconAlertTriangle, IconArrowBackUp, IconBuildingFactory2, IconEdit, IconPrinter, IconTrash } from '@tabler/icons-react';
+import { IconAlertTriangle, IconArrowBackUp, IconBrandWhatsapp, IconBuildingFactory2, IconCashBanknote, IconEdit, IconFileAnalytics, IconPhone, IconPrinter, IconTrash, IconTruckLoading } from '@tabler/icons-react';
 import { apiDelete, apiGet } from '../../api/client.js';
-import { formatValue } from '../../format.js';
+import { formatValue, whatsappUrl } from '../../format.js';
 import { accentVars, styleTokens } from '../../theme.js';
 import PageHeader from '../../components/PageHeader.jsx';
 import EmptyState from '../../components/EmptyState.jsx';
+import { useMediaQuery } from '@mantine/hooks';
+import RecordCard from '../../components/RecordCard.jsx';
 import { useT } from '../../i18n.jsx';
 import { useAuth } from '../../auth/AuthContext.jsx';
 
@@ -43,13 +47,60 @@ const RELATED = [
     title: "Ledger Entries",
     columns: [
       { key: "entry_date", labelKey: "supplier_ledger.entry_date", label: "Entry Date", kind: "date", numeric: false },
-      { key: "supplier_label", labelKey: "supplier_ledger.supplier", label: "Supplier", kind: "string", numeric: false },
       { key: "doc_type", labelKey: "supplier_ledger.doc_type", label: "Doc Type", kind: "enum", numeric: false },
       { key: "doc_no", labelKey: "supplier_ledger.doc_no", label: "Doc No", kind: "string", numeric: false },
+      { key: "memo", labelKey: "supplier_ledger.memo", label: "Memo", kind: "string", numeric: false },
     ],
+    // The child's own screen, narrowed to this record.
+    open: "/supplier_ledger?f[supplier]=",
+    card: {
+  title: { key: "memo", labelKey: "supplier_ledger.memo", label: "Memo", kind: "string" },
+  subtitle: { key: "doc_no", labelKey: "supplier_ledger.doc_no", label: "Doc No", kind: "string" },
+  amount: { key: "net_amount", labelKey: "supplier_ledger.net_amount", label: "Net Amount", kind: "decimal" },
+  badge: { key: "doc_type", labelKey: "supplier_ledger.doc_type", label: "Doc Type", kind: "enum", enumValues: ["purchase", "purchase_unposted", "purchase_return", "purchase_return_unposted", "payment", "payment_reversal", "adjustment"] },
+  meta: [{ key: "entry_date", labelKey: "supplier_ledger.entry_date", label: "Entry Date", kind: "date" }, { key: "supplier_label", labelKey: "supplier_ledger.supplier", label: "Supplier", kind: "string" }],
+},
   },
 ];
 
+// A number as somebody types it ("0799 214 560") is dialled without its
+// spaces and dashes; a leading + stays.
+const dial = (n) => `tel:${String(n).replace(/[^0-9+]/g, '')}`;
+// ui.links: another list, narrowed by this record's values. A value the
+// record does not have is left out of the link rather than matching nothing.
+const LINKS = [
+  {
+    labelKey: "link.suppliers.Purchases",
+    label: "Purchases",
+    path: "/purchases",
+    Icon: IconTruckLoading,
+    params: [{ key: "f[supplier]", field: "id" }],
+  },
+  {
+    labelKey: "link.suppliers.Payments",
+    label: "Payments",
+    path: "/supplier_payments",
+    Icon: IconCashBanknote,
+    params: [{ key: "f[supplier]", field: "id" }],
+  },
+  {
+    labelKey: "link.suppliers.Statement",
+    label: "Statement",
+    path: "/supplier_ledger",
+    Icon: IconFileAnalytics,
+    params: [{ key: "f[supplier]", field: "id" }],
+  },
+];
+
+function linkTo(link, record) {
+  const params = new URLSearchParams();
+  for (const p of link.params) {
+    const value = p.field ? record?.[p.field] : p.value;
+    if (value !== null && value !== undefined && value !== '') params.set(p.key, String(value));
+  }
+  const query = params.toString();
+  return query ? `${link.path}?${query}` : link.path;
+}
 export default function SuppliersDetail() {
   const t = useT();
   const { id } = useParams();
@@ -126,20 +177,59 @@ export default function SuppliersDetail() {
         color={"indigo"}
         icon={<IconBuildingFactory2 size={22} stroke={1.7} />}
         actions={
-          <>
+          <div className="detail-tools">
+            {LINKS.map((link) => (
+              <Button
+                key={link.labelKey}
+                component={Link}
+                to={linkTo(link, record)}
+                variant="light"
+                leftSection={link.Icon ? <link.Icon size={16} /> : null}
+              >
+                {t(link.labelKey, link.label)}
+              </Button>
+            ))}
             {canUpdate && (
-              <Button component={Link} to={`/suppliers/${id}/edit`} leftSection={<IconEdit size={16} />}>
+              <Button component={Link} to={`/suppliers/${id}/edit`} variant="light" title={t('ui.edit', 'Edit')} leftSection={<IconEdit size={16} />}>
                 {t('ui.edit', 'Edit')}
               </Button>
             )}
             {canDelete && (
-              <Button color="red" variant="light" onClick={() => setConfirmOpen(true)} leftSection={<IconTrash size={16} />}>
+              <Button color="red" variant="light" onClick={() => setConfirmOpen(true)} title={t('ui.delete', 'Delete')} leftSection={<IconTrash size={16} />}>
                 {t('ui.delete', 'Delete')}
               </Button>
             )}
-          </>
+          </div>
         }
       />
+
+      {/* What is done FROM this record - a follow-up, a bid, the deal -
+          as big buttons of their own, apart from the tools that change
+          the record itself (share, edit, archive, delete) above. */}
+      <div className="detail-primary">
+        {user?.permissions?.supplier_payments?.create === 'true' && (
+          <Button
+            component={Link}
+            to={`/supplier_payments/new?from=suppliers:${id}`}
+            size="md"
+            radius="md"
+            leftSection={<IconCashBanknote size={18} />}
+          >
+            {t("convert.Pay", "Pay")}
+          </Button>
+        )}
+        {user?.permissions?.purchases?.create === 'true' && (
+          <Button
+            component={Link}
+            to={`/purchases/new?from=suppliers:${id}`}
+            size="md"
+            radius="md"
+            leftSection={<IconTruckLoading size={18} />}
+          >
+            {t("convert.New purchase", "New purchase")}
+          </Button>
+        )}
+      </div>
 
       {error && (
         <Alert
@@ -184,9 +274,23 @@ export default function SuppliersDetail() {
             <Text component="div" className="detail-field-label">
               {t("suppliers.phone", "Phone")}
             </Text>
-            <Text mt={2} className={"string" === 'int' || "string" === 'decimal' ? 'numeric-cell' : undefined}>
-              {formatValue(record?.phone, "string") || '—'}
-            </Text>
+            {record?.phone ? (
+              <Group gap="xs" wrap="nowrap" mt={2}>
+                <Anchor href={dial(record.phone)} className="tel-link" dir="ltr" fw={600}>
+                  {record.phone}
+                </Anchor>
+                <ActionIcon component="a" href={dial(record.phone)} variant="light" radius="xl" size="lg" aria-label={t('ui.call', 'Call')}>
+                  <IconPhone size={18} />
+                </ActionIcon>
+                {whatsappUrl(record.phone) && (
+                  <ActionIcon component="a" href={whatsappUrl(record.phone)} target="_blank" rel="noreferrer" variant="light" color="green" radius="xl" size="lg" aria-label="WhatsApp">
+                    <IconBrandWhatsapp size={18} />
+                  </ActionIcon>
+                )}
+              </Group>
+            ) : (
+              <Text c="dimmed">—</Text>
+            )}
           </Box>
           <Box>
             <Text component="div" className="detail-field-label">
@@ -196,11 +300,11 @@ export default function SuppliersDetail() {
               {formatValue(record?.country, "string") || '—'}
             </Text>
           </Box>
-          <Box>
+          <Box data-wide>
             <Text component="div" className="detail-field-label">
               {t("suppliers.address", "Address")}
             </Text>
-            <Text mt={2} className={"text" === 'int' || "text" === 'decimal' ? 'numeric-cell' : undefined}>
+            <Text mt={2} className={"text" === 'int' || "text" === 'decimal' ? 'numeric-cell' : undefined} style={{ whiteSpace: 'pre-wrap' }}>
               {formatValue(record?.address, "text") || '—'}
             </Text>
           </Box>
@@ -232,11 +336,11 @@ export default function SuppliersDetail() {
           {t("detail.Notes", "Notes")}
         </Text>
         <Box className="detail-fields">
-          <Box>
+          <Box data-wide>
             <Text component="div" className="detail-field-label">
               {t("suppliers.note", "Note")}
             </Text>
-            <Text mt={2} className={"text" === 'int' || "text" === 'decimal' ? 'numeric-cell' : undefined}>
+            <Text mt={2} className={"text" === 'int' || "text" === 'decimal' ? 'numeric-cell' : undefined} style={{ whiteSpace: 'pre-wrap' }}>
               {formatValue(record?.note, "text") || '—'}
             </Text>
           </Box>
@@ -298,6 +402,7 @@ const NOT_A_TOTAL = /(price|rate|percent|pct|factor|per_|days|_no$|^id$|unit_|ma
 // properly.
 function RelatedTable({ parentId, related }) {
   const t = useT();
+  const phone = useMediaQuery('(max-width: 48em)');
   const { data, isLoading } = useQuery({
     queryKey: ["suppliers", parentId, related.key],
     queryFn: () => apiGet(`/suppliers/${parentId}/${related.key}`),
@@ -330,6 +435,21 @@ function RelatedTable({ parentId, related }) {
   }
 
   return (
+    <>
+      {related.open && (
+        <Group justify="flex-end" px="md" pt="sm">
+          <Button component={Link} to={`${related.open}${parentId}`} variant="light" size="compact-sm">
+            {t('ui.open_in', 'Open in {page}', { page: t(related.table, related.title) })}
+          </Button>
+        </Group>
+      )}
+      {phone && related.card ? (
+        <Stack gap={8} p="sm" className="record-cards">
+          {rows.map((row) => (
+            <RecordCard key={row.id} row={row} spec={related.card} to={`/${related.table}/${row.id}`} />
+          ))}
+        </Stack>
+      ) : (
     <Table.ScrollContainer minWidth={480} className="thin-scroll">
       <Table {...styleTokens.table} className="data-table" data-head={styleTokens.table.head}>
         <Table.Thead>
@@ -371,6 +491,8 @@ function RelatedTable({ parentId, related }) {
         )}
       </Table>
     </Table.ScrollContainer>
+      )}
+    </>
   );
 }
 

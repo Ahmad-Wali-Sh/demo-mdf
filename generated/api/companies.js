@@ -80,7 +80,15 @@ async function resolve(req) {
   // No cookie, a stale one, or one naming a company this person is not
   // in: fall back to their first rather than refusing. A person who has
   // just been moved between companies should not meet an error page.
-  if (mine.length > 0) return { id: mine[0].id, all: false, companies: mine };
+  //
+  // "First" is the one created first, not the first in the alphabet: the
+  // company a business started with is the one its seeds and its first
+  // year of records are in, and a second company added later should not
+  // become where everybody lands because its name sorts earlier.
+  if (mine.length > 0) {
+    const first = mine.reduce((a, b) => (b.id < a.id ? b : a));
+    return { id: first.id, all: false, companies: mine };
+  }
   return { id: null, all: false, companies: [], none: true };
 }
 

@@ -67,7 +67,7 @@ const SEQUENCE_COLUMNS = ["delivery_no"];
 const SORTABLE_KEYS = new Set(["id", "delivered_by", "delivery_date", "delivery_no", "note", "company_id", "sale_id", "created_at", "updated_at", "item_count", "total_qty", "sale_label"]);
 const SEARCH_COLUMNS = ["delivery_no", "delivered_by", "sale_label"];
 const DEFAULT_SORT = "delivery_date";
-const DEFAULT_DIR = "asc";
+const DEFAULT_DIR = "desc";
 
 // Compiled from ui.filters. A ?f[...] key outside this set is a 400
 // rather than a no-op, so a typo'd filter never silently returns

@@ -62,6 +62,8 @@ const EMPTY_HEADER = {
   note: '',
 };
 
+const headerPick = (key, value) => ({ [key]: value });
+
 // How many editable cells a row has. The LAST one is the only cell that
 // starts a new line - see handleLineKeyDown.
 const LINE_FIELD_COUNT = 4;
@@ -959,9 +961,9 @@ function ExpensesDocumentInner({ record, isNew, id, navigate, queryClient, prefi
           expression the server's SQL is compiled from; a figure marked
           "as saved" reaches something this page does not hold, and says
           so rather than pretending. */}
-      <Card {...styleTokens.surface}>
-        <Group gap="xl" wrap="wrap">
-          <Stack gap={2}>
+      <Card {...styleTokens.surface} className="doc-totals" data-layout={styleTokens.docTotals}>
+        <Group gap="xl" wrap="wrap" className="doc-totals-list">
+          <Stack gap={2} className="doc-total">
             <Text size="xs" c="dimmed" tt="uppercase" fw={600}>
               {t("expenses.total_amount", "Total Amount")}
             </Text>
@@ -969,7 +971,7 @@ function ExpensesDocumentInner({ record, isNew, id, navigate, queryClient, prefi
               {formatValue(liveTotals.total_amount, "decimal")}
             </Text>
           </Stack>
-          <Stack gap={2}>
+          <Stack gap={2} className="doc-total">
             <Text size="xs" c="dimmed" tt="uppercase" fw={600}>
               {t("expenses.total_base", "Total Base")}
             </Text>
@@ -977,7 +979,7 @@ function ExpensesDocumentInner({ record, isNew, id, navigate, queryClient, prefi
               {formatValue(liveTotals.total_base, "decimal")}
             </Text>
           </Stack>
-          <Stack gap={2}>
+          <Stack gap={2} className="doc-total">
             <Text size="xs" c="dimmed" tt="uppercase" fw={600}>
               {t("expenses.line_count", "Line Count")}
             </Text>

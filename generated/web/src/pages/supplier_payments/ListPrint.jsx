@@ -35,16 +35,19 @@ const COLUMNS = [
   { key: "payment_no", labelKey: "supplier_payments.payment_no", label: "Payment No", kind: "sequence", numeric: false },
   { key: "payment_date", labelKey: "supplier_payments.payment_date", label: "Payment Date", kind: "date", numeric: false },
   { key: "supplier_label", labelKey: "supplier_payments.supplier", label: "Supplier", kind: "string", numeric: false },
+  { key: "purchase_label", labelKey: "supplier_payments.purchase", label: "Purchase", kind: "string", numeric: false },
+  { key: "bill_no", labelKey: "supplier_payments.bill_no", label: "Bill No", kind: "string", numeric: false },
   { key: "cash_account_label", labelKey: "supplier_payments.cash_account", label: "Cash Account", kind: "string", numeric: false },
   { key: "method", labelKey: "supplier_payments.method", label: "Method", kind: "enum", numeric: false },
   { key: "currency", labelKey: "supplier_payments.currency", label: "Currency", kind: "enum", numeric: false },
   { key: "amount", labelKey: "supplier_payments.amount", label: "Amount", kind: "decimal", numeric: true },
   { key: "amount_base", labelKey: "supplier_payments.amount_base", label: "Amount Base", kind: "decimal", numeric: true },
-  { key: "ref_no", labelKey: "supplier_payments.ref_no", label: "Ref No", kind: "string", numeric: false },
 ];
 
 const FILTERS = [
   { field: "supplier", labelKey: "supplier_payments.supplier", label: "Supplier", type: "select" },
+  { field: "purchase", labelKey: "supplier_payments.purchase", label: "Purchase", type: "select" },
+  { field: "bill_no", labelKey: "supplier_payments.bill_no", label: "Bill No", type: "contains" },
   { field: "cash_account", labelKey: "supplier_payments.cash_account", label: "Cash Account", type: "select" },
   { field: "method", labelKey: "supplier_payments.method", label: "Method", type: "select" },
   { field: "currency", labelKey: "supplier_payments.currency", label: "Currency", type: "select" },

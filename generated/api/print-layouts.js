@@ -134,7 +134,7 @@ const VIEWS = {
   ],
   "stock_transfers.note": [
     [],
-    ["transfer_no", "transfer_date", "carried_by"],
+    ["transfer_no", "transfer_date", "from_warehouse_label", "to_warehouse_label", "carried_by"],
     ["from_item_label", "to_item_label", "quantity"],
     [],
     [],
@@ -142,7 +142,7 @@ const VIEWS = {
   ],
   "supplier_payments.voucher": [
     [],
-    ["payment_no", "payment_date", "supplier_label", "cash_account_label", "method", "currency", "exchange_rate", "amount", "amount_base", "ref_no"],
+    ["payment_no", "payment_date", "supplier_label", "purchase_label", "bill_no", "cash_account_label", "method", "currency", "exchange_rate", "amount", "amount_base", "ref_no"],
     [],
     [],
     [],

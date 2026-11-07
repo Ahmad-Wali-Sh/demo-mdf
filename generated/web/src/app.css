@@ -1360,6 +1360,10 @@ tr[data-inactive] {
     grid-column: 1 / -1;
     justify-self: end;
   }
+  /* A percentage bar starts where the card's other values start. */
+  .stack-table .percent-cell {
+    justify-content: flex-start !important;
+  }
   /* A list row shows its first six columns; the record has the rest. */
   .data-table.stack-table tbody td[data-col]:nth-of-type(n + 8) {
     display: none;
@@ -1411,15 +1415,19 @@ tr[data-inactive] {
 
 /* The brand shortens rather than pushing the header's controls off a
    phone, or on top of each other. */
+/* Line height 1.5, not 1: an Arabic-script name's dots and descenders
+   reach below the line, and overflow: hidden cut them off. */
 .app-brand-name {
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
   max-inline-size: 40vw;
+  line-height: 1.5;
+  padding-block: 2px;
 }
 @media (max-width: 30em) {
   .app-brand-name {
-    max-inline-size: 28vw;
+    max-inline-size: 52vw;
     font-size: var(--mantine-font-size-md);
   }
 }
@@ -1430,6 +1438,87 @@ tr[data-inactive] {
 @media (max-width: 48em) {
   .action-bar {
     position: static !important;
+  }
+  /* A page form on a phone: one full-width Save, always in reach above
+     the tab bar; Cancel is the back link, Delete is on the record's page. */
+  .action-bar-page {
+    position: fixed !important;
+    inset-inline: 0;
+    bottom: var(--app-shell-footer-offset, 0px) !important;
+    z-index: 150 !important;
+    margin: 0 !important;
+    padding: 10px 12px !important;
+    border-radius: 0 !important;
+    border-inline: 0 !important;
+    border-bottom: 0 !important;
+    box-shadow: 0 -4px 16px rgba(0, 0, 0, 0.06) !important;
+  }
+  .action-bar-page .mantine-Button-root:not(.action-save):not(.action-delete),
+  .action-bar-page .mantine-Text-root {
+    display: none;
+  }
+  /* Save fills the bar; on a saved record Delete is a red square beside it. */
+  .action-bar-page > .mantine-Group-root {
+    flex-wrap: nowrap;
+    gap: 8px;
+  }
+  .action-bar-page > .mantine-Group-root > .mantine-Group-root {
+    flex: 1;
+  }
+  .action-bar-page .action-delete {
+    width: 50px;
+    height: 50px;
+    padding: 0;
+    border-radius: 14px;
+    flex-shrink: 0;
+  }
+  .action-bar-page .action-delete .mantine-Button-label {
+    display: none;
+  }
+  .action-bar-page .action-delete .mantine-Button-section {
+    margin: 0 !important;
+  }
+  .action-bar-page .action-save {
+    width: 100%;
+    height: 50px;
+    font-size: 16px;
+    border-radius: 14px;
+  }
+  form:has(.action-bar-page) {
+    padding-bottom: 76px;
+  }
+
+  /* Phone inputs: tall, softly filled, no border until tapped. */
+  .app-form .mantine-Input-input,
+  .sheet-picker .mantine-Input-input,
+  .filter-sheet .mantine-Input-input {
+    min-height: 52px;
+    border-radius: 14px;
+    border-color: transparent;
+    background: var(--mantine-color-default-hover);
+  }
+  .app-form textarea.mantine-Input-input {
+    padding-top: 14px;
+  }
+  .app-form .mantine-Input-input:focus,
+  .app-form .mantine-Input-input:focus-within,
+  .sheet-picker .mantine-Input-input:focus {
+    background: var(--mantine-color-body);
+    border-color: var(--mantine-primary-color-filled);
+    box-shadow: 0 0 0 3px var(--mantine-primary-color-light);
+  }
+  .app-form .mantine-InputWrapper-label {
+    font-weight: 600;
+    font-size: 14px;
+    margin-bottom: 6px;
+  }
+  .app-form .mantine-NumberInput-controls {
+    display: none;
+  }
+  .app-form .choice-chips .mantine-Chip-label {
+    height: 44px;
+    padding-inline: 18px;
+    font-size: 15px;
   }
 }
 
@@ -1470,6 +1559,12 @@ tr[data-inactive] {
 @media (min-width: 48em) {
   .data-table [data-fit='nowrap'] {
     white-space: nowrap;
+  }
+  /* A badge is one token too. Left to itself it shrinks to an ellipsis
+     ("NORM...") before the table scrolls, because its label hides its
+     own overflow and so claims no minimum width. */
+  .data-table [data-fit='nowrap'] .mantine-Badge-root {
+    min-width: max-content;
   }
   .data-table [data-fit='name'] {
     min-width: 13rem;
@@ -1702,4 +1797,1003 @@ html[data-icon-tone='mono'] .nav-link[data-active-style='pill'][data-active] {
 .line-grid tr.dup-note td {
   padding-top: 0;
   background-color: var(--mantine-color-yellow-light);
+}
+
+/* ---------------------------------------------------------------------
+   The books
+   ---------------------------------------------------------------------
+   A statement is set like a printed one: account names on the left,
+   figures in columns on the right, a rule above every total and a double
+   rule under the last. The kind of each line arrives from the ledger
+   routes; this only draws it. */
+.acc-statement th {
+  font-size: var(--mantine-font-size-xs);
+  font-weight: 600;
+  color: var(--mantine-color-dimmed);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+  border-bottom: 1px solid var(--mantine-color-default-border);
+}
+.acc-statement td {
+  font-size: var(--mantine-font-size-sm);
+}
+.acc-statement .numeric-cell {
+  white-space: nowrap;
+}
+.acc-statement td[data-negative] {
+  color: var(--mantine-color-red-7);
+}
+[data-mantine-color-scheme='dark'] .acc-statement td[data-negative] {
+  color: var(--mantine-color-red-4);
+}
+.acc-row[data-kind='section'] td {
+  font-weight: 700;
+  padding-top: 14px;
+}
+.acc-row[data-kind='account']:hover td {
+  background-color: var(--mantine-color-default-hover);
+}
+.acc-row[data-kind='account'] a:hover {
+  text-decoration: underline;
+}
+.acc-row[data-kind='total'] td {
+  font-weight: 650;
+}
+.acc-row[data-kind='total'] td.numeric-cell,
+.acc-row[data-kind='result'] td.numeric-cell,
+.acc-row[data-kind='grand'] td.numeric-cell {
+  border-top: 1px solid var(--mantine-color-default-border);
+}
+.acc-row[data-kind='result'] td {
+  font-weight: 700;
+  background-color: var(--mantine-color-default-hover);
+}
+.acc-row[data-kind='grand'] td {
+  font-weight: 700;
+  font-size: var(--mantine-font-size-md);
+  border-bottom: 3px double var(--mantine-color-default-border);
+}
+.acc-row[data-kind='derived'] td {
+  font-style: italic;
+}
+.acc-hub-card {
+  transition: border-color 120ms ease, box-shadow 120ms ease, transform 120ms ease;
+}
+.acc-hub-card:hover {
+  border-color: var(--mantine-color-brand-filled);
+  box-shadow: var(--mantine-shadow-sm);
+}
+.numeric-input input {
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+
+@media print {
+  /* A statement is printed from inside the app, so the app's own chrome
+     has to stand aside: no sidebar, no header, and the sheet takes the
+     page. */
+  .mantine-AppShell-navbar,
+  .mantine-AppShell-header,
+  .mantine-AppShell-footer {
+    display: none !important;
+  }
+  .mantine-AppShell-main {
+    padding: 0 !important;
+  }
+  .acc-sheet {
+    max-width: none !important;
+    border: 0 !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+  }
+}
+
+/* ---------------------------------------------------------------------
+   A full-height sidebar, a dark one, and the "+ New" button
+   ---------------------------------------------------------------------
+   Keyed off what the look does (styleTokens.shell.layout, data-nav-tone),
+   never off its name. */
+.nav-brand {
+  display: flex;
+  align-items: center;
+  min-height: calc(var(--app-header-height) - 2 * var(--mantine-spacing-sm));
+  padding-inline: 10px;
+  margin-bottom: var(--mantine-spacing-xs);
+}
+.nav-create {
+  padding-inline: 2px;
+  margin-bottom: var(--mantine-spacing-sm);
+}
+.nav-create[data-rail] {
+  display: flex;
+  justify-content: center;
+  padding-top: var(--mantine-spacing-xs);
+}
+.create-menu-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mantine-spacing-md);
+  padding: 4px;
+  max-width: min(720px, calc(100vw - 32px));
+}
+.create-menu-grid > div {
+  min-width: 168px;
+  flex: 1 1 168px;
+}
+
+/* The dark sidebar. Everything in it is drawn from the look's four nav
+   tones rather than from the page's scheme, so the page beside it can
+   be light while the nav stays ink. */
+html[data-nav-tone='dark'] .mantine-AppShell-navbar {
+  background-color: var(--app-nav-bg);
+  border-color: transparent;
+  color: var(--app-nav-text);
+}
+html[data-nav-tone='dark'] .mantine-AppShell-navbar .app-brand-name {
+  color: #fff;
+}
+html[data-nav-tone='dark'] .mantine-AppShell-navbar .nav-link {
+  color: var(--app-nav-text);
+}
+html[data-nav-tone='dark'] .mantine-AppShell-navbar .nav-link:hover {
+  background-color: var(--app-nav-hover);
+  color: #fff;
+}
+html[data-nav-tone='dark'] .mantine-AppShell-navbar .nav-link[data-active] {
+  background-color: var(--app-nav-active);
+  color: #fff;
+  font-weight: 600;
+  box-shadow: inset 3px 0 0 var(--app-nav-accent);
+}
+[dir='rtl'][data-nav-tone='dark'] .mantine-AppShell-navbar .nav-link[data-active] {
+  box-shadow: inset -3px 0 0 var(--app-nav-accent);
+}
+html[data-nav-tone='dark'] .mantine-AppShell-navbar .nav-icon-tile,
+html[data-nav-tone='dark'] .mantine-AppShell-navbar .nav-link svg {
+  background-color: transparent;
+  color: var(--app-nav-dim);
+}
+html[data-nav-tone='dark'] .mantine-AppShell-navbar .nav-link:hover svg,
+html[data-nav-tone='dark'] .mantine-AppShell-navbar .nav-link:hover .nav-icon-tile {
+  color: #fff;
+}
+html[data-nav-tone='dark'] .mantine-AppShell-navbar .nav-link[data-active] .nav-icon-tile,
+html[data-nav-tone='dark'] .mantine-AppShell-navbar .nav-link[data-active] svg {
+  background-color: transparent;
+  color: var(--app-nav-accent);
+}
+html[data-nav-tone='dark'] .mantine-AppShell-navbar .nav-section-label {
+  color: var(--app-nav-dim);
+}
+html[data-nav-tone='dark'] .mantine-AppShell-navbar .nav-section-label:hover {
+  color: #fff;
+}
+html[data-nav-tone='dark'] .mantine-AppShell-navbar .nav-scrollbar .mantine-ScrollArea-thumb {
+  background-color: rgba(255, 255, 255, 0.28);
+}
+html[data-nav-tone='dark'] .mantine-AppShell-navbar .mantine-Burger-burger,
+html[data-nav-tone='dark'] .mantine-AppShell-navbar .mantine-Burger-burger::before,
+html[data-nav-tone='dark'] .mantine-AppShell-navbar .mantine-Burger-burger::after {
+  background-color: #fff;
+}
+
+/* A list's views as tiles (ui.views_total): a row of figures that are
+   also the tabs. The one the list is on carries its colour along the
+   top edge. */
+.view-tiles {
+  display: flex;
+  gap: var(--mantine-spacing-sm);
+  padding-block: 2px;
+}
+.view-tile {
+  flex: 1 0 150px;
+  min-width: 150px;
+  padding: 10px 14px;
+  border-radius: var(--mantine-radius-md);
+  border: 1px solid var(--mantine-color-default-border);
+  border-top: 3px solid var(--tile-accent-filled, var(--mantine-color-brand-filled));
+  background-color: var(--mantine-color-body);
+  transition: box-shadow var(--app-transition), background-color var(--app-transition);
+}
+.view-tile:hover {
+  box-shadow: var(--mantine-shadow-sm);
+}
+.view-tile[data-active] {
+  background-color: var(--tile-accent-light, var(--mantine-color-brand-light));
+  border-color: var(--tile-accent-filled, var(--mantine-color-brand-filled));
+}
+.view-tile-label {
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--mantine-color-dimmed);
+}
+.view-tile[data-active] .view-tile-label {
+  color: var(--tile-accent-light-color, var(--mantine-color-brand-light-color));
+}
+.view-tile-figure {
+  font-size: var(--mantine-font-size-xl);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+
+/* The books on the home page (dashboard.books): panels in a grid that
+   is three across on a wide screen and one on a phone; the year's trend
+   takes two columns where there are two to take. */
+.books-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+  gap: var(--mantine-spacing-md);
+}
+@media (min-width: 62em) {
+  .books-panel[data-span='2'] {
+    grid-column: span 2;
+  }
+}
+.books-total {
+  border-top: 1px solid var(--mantine-color-default-border);
+}
+.books-figure[data-negative] {
+  color: var(--mantine-color-red-7);
+}
+[data-mantine-color-scheme='dark'] .books-figure[data-negative] {
+  color: var(--mantine-color-red-4);
+}
+
+/* A document's totals set as an invoice sets them (styleTokens.docTotals
+   "stack"): a column at the end of the page, each figure on its own line
+   opposite its name, the last one - what it all comes to - the largest. */
+.doc-totals[data-layout='stack'] .doc-totals-list {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+  max-width: 380px;
+  margin-inline-start: auto;
+}
+.doc-totals[data-layout='stack'] .doc-total {
+  flex-direction: row;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--mantine-spacing-md);
+}
+.doc-totals[data-layout='stack'] .doc-total > :last-child {
+  font-variant-numeric: tabular-nums;
+}
+.doc-totals[data-layout='stack'] .doc-total:last-child {
+  border-top: 1px solid var(--mantine-color-default-border);
+  padding-top: 8px;
+  margin-top: 2px;
+}
+.doc-totals[data-layout='stack'] .doc-total:last-child > :last-child {
+  font-size: var(--mantine-font-size-xl);
+  font-weight: 700;
+}
+
+/* ---------------------------------------------------------------------
+   detail.photos: the photo strip and the full-screen viewer
+   ---------------------------------------------------------------------
+   Native horizontal scrolling with scroll-snap: the swipe is the
+   phone's own. */
+.photo-strip {
+  position: relative;
+}
+.photo-strip-track {
+  display: flex;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+  border-radius: var(--mantine-radius-default);
+  background: var(--mantine-color-default);
+}
+.photo-strip-track::-webkit-scrollbar {
+  display: none;
+}
+.photo-strip-slide {
+  flex: 0 0 100%;
+  scroll-snap-align: start;
+  aspect-ratio: 4 / 3;
+  max-height: 62vh;
+}
+.photo-strip-open {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.photo-strip-slide img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.photo-strip-count {
+  position: absolute;
+  inset-block-start: 10px;
+  inset-inline-end: 10px;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.55);
+  color: #fff;
+  font-size: var(--mantine-font-size-xs);
+  font-weight: 600;
+  direction: ltr;
+  pointer-events: none;
+}
+.photo-strip-arrow {
+  position: absolute;
+  inset-block-start: calc(50% - 18px);
+  box-shadow: var(--mantine-shadow-sm);
+}
+.photo-strip-prev {
+  inset-inline-start: 10px;
+}
+.photo-strip-next {
+  inset-inline-end: 10px;
+}
+[dir='rtl'] .photo-strip-arrow svg {
+  transform: scaleX(-1);
+}
+.photo-strip-arrow:disabled {
+  display: none;
+}
+.photo-strip-thumbs {
+  display: flex;
+  gap: 6px;
+  margin-top: 6px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.photo-strip-thumb {
+  flex: 0 0 64px;
+  height: 48px;
+  border-radius: var(--mantine-radius-sm);
+  overflow: hidden;
+  opacity: 0.6;
+  outline: 2px solid transparent;
+  outline-offset: -2px;
+}
+.photo-strip-thumb[data-active] {
+  opacity: 1;
+  outline-color: var(--mantine-primary-color-filled);
+}
+.photo-strip-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+/* Full screen: the whole picture on black. */
+.photo-viewer {
+  background: #000;
+}
+.photo-viewer-body {
+  height: 100dvh;
+  padding: 0;
+}
+.photo-strip-full,
+.photo-strip-full .photo-strip-track {
+  height: 100dvh;
+  border-radius: 0;
+  background: #000;
+}
+.photo-strip-full .photo-strip-slide {
+  aspect-ratio: auto;
+  max-height: none;
+  height: 100%;
+}
+.photo-strip-full .photo-strip-slide img {
+  object-fit: contain;
+}
+.photo-strip-full .photo-strip-count {
+  inset-block-start: auto;
+  inset-block-end: calc(16px + env(safe-area-inset-bottom));
+  inset-inline-end: 50%;
+  transform: translateX(50%);
+}
+.photo-viewer-close {
+  position: fixed;
+  inset-block-start: calc(12px + env(safe-area-inset-top));
+  inset-inline-end: 12px;
+  z-index: 2;
+}
+/* A phone has no arrows: the photo is swiped. */
+@media (hover: none) {
+  .photo-strip-arrow {
+    display: none;
+  }
+}
+
+/* Attachment collections of pictures: thumbnails, not file names. */
+.attachment-thumbs {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
+  gap: 6px;
+}
+.attachment-thumb {
+  position: relative;
+  aspect-ratio: 1;
+  border-radius: var(--mantine-radius-sm);
+  overflow: hidden;
+  background: var(--mantine-color-default);
+}
+.attachment-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.attachment-thumb-remove {
+  position: absolute;
+  inset-block-start: 4px;
+  inset-inline-end: 4px;
+}
+
+/* ui.tel */
+.tel-link {
+  font-variant-numeric: tabular-nums;
+  unicode-bidi: isolate;
+}
+
+/* A gallery on a phone: one card across, the picture a little wider than
+   tall so more than one card is in view. */
+@media (max-width: 36em) {
+  .gallery-grid {
+    grid-template-columns: 1fr;
+    gap: var(--mantine-spacing-sm);
+  }
+  .gallery-image {
+    aspect-ratio: 16 / 10;
+  }
+}
+
+/* ui.tabbar: the bar at the foot of a phone's screen. */
+.tabbar-footer {
+  background: var(--mantine-color-body);
+  border-top: 1px solid var(--mantine-color-default-border);
+  padding-bottom: env(safe-area-inset-bottom);
+  height: calc(64px + env(safe-area-inset-bottom)) !important;
+}
+.tabbar {
+  display: flex;
+  height: 64px;
+  align-items: stretch;
+}
+.tabbar-item {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  color: var(--mantine-color-dimmed);
+  text-decoration: none;
+  font-size: 11px;
+  font-weight: 600;
+  -webkit-tap-highlight-color: transparent;
+}
+.tabbar-item[data-active] {
+  color: var(--mantine-primary-color-filled);
+}
+.tabbar-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 28px;
+}
+/* "New" stands out by its colour, not its size: it stays inside the bar,
+   so nothing fixed above the bar (a chat's box, a form's Save) meets it. */
+.tabbar-item[data-create] .tabbar-icon {
+  width: 48px;
+  height: 32px;
+  border-radius: 12px;
+  background: var(--mantine-primary-color-filled);
+  color: var(--mantine-primary-color-contrast, #fff);
+}
+.tabbar-item[data-create] {
+  color: var(--mantine-color-text);
+}
+.tabbar-label {
+  line-height: 1.1;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding-inline: 2px;
+}
+
+/* pwa: the "Install app" card at the foot of a phone's screen. */
+.install-banner {
+  position: fixed;
+  inset-inline: 12px;
+  bottom: calc(var(--app-shell-footer-offset, 0px) + 12px + env(safe-area-inset-bottom));
+  z-index: 190;
+}
+
+/* An iPhone zooms the page in on any field whose text is under 16px when
+   it is tapped, and leaves it zoomed after. On a touch screen every field
+   is 16px, so the page never jumps; pinch-to-zoom stays for whoever wants
+   it (no maximum-scale on the viewport, which would take that away). */
+@media (pointer: coarse), (max-width: 48em) {
+  input,
+  textarea,
+  select,
+  .mantine-Input-input,
+  .mantine-PillsInput-input,
+  .mantine-PillsInputField-field {
+    font-size: 16px !important;
+  }
+}
+
+/* ui.card: a row as a compact card on a phone, and on the home page. */
+.record-card {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  background: var(--mantine-color-body);
+  border: 1px solid var(--mantine-color-default-border);
+  border-radius: var(--mantine-radius-default);
+}
+.record-card-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: inherit;
+  text-decoration: none;
+  text-align: start;
+}
+.record-card-body {
+  flex: 1;
+  min-width: 0;
+}
+.record-card-title {
+  min-width: 0;
+}
+.record-card-amount {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.record-card-thumb {
+  width: 56px;
+  height: 56px;
+  flex-shrink: 0;
+  border-radius: calc(var(--mantine-radius-default) - 2px);
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--mantine-color-default-hover);
+  color: var(--mantine-color-dimmed);
+}
+.record-card-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.record-card-call {
+  flex-shrink: 0;
+}
+
+/* dashboard tiles (a list view's count) and the home page around them. */
+.home-tile {
+  display: block;
+  padding: 12px 14px;
+  border-radius: var(--mantine-radius-default);
+  background: var(--page-accent-light, var(--mantine-color-default-hover));
+  border: 1px solid transparent;
+  color: inherit;
+  text-decoration: none;
+  min-height: 92px;
+}
+.home-tile .home-tile-figure {
+  color: var(--stat-accent);
+  font-variant-numeric: tabular-nums;
+}
+.home-tile[data-alert] {
+  border-color: var(--mantine-color-red-filled);
+}
+/* A report figure among the tiles takes a whole row on a phone: an
+   amount like 1,206,235.00 does not fit half of one. */
+@media (max-width: 48em) {
+  .home-cards > .stat-card {
+    grid-column: 1 / -1;
+  }
+}
+.home-greeting {
+  padding-block: 4px;
+}
+/* dashboard.actions: a "new" tile for each list - icon above the name,
+   three across on a phone, in a row on a desk. */
+.home-actions {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
+  gap: 8px;
+}
+@media (max-width: 48em) {
+  .home-actions {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+  /* Three across; a last row of one or two stretches to fill it. */
+  .home-action {
+    grid-column: span 2;
+  }
+  .home-action:last-child:nth-child(3n + 1) {
+    grid-column: span 6;
+  }
+  .home-action:last-child:nth-child(3n + 2),
+  .home-action:nth-last-child(2):nth-child(3n + 1) {
+    grid-column: span 3;
+  }
+}
+.home-action {
+  height: 64px !important;
+  padding: 6px 4px !important;
+}
+.home-action .mantine-Button-inner {
+  flex-direction: column;
+  gap: 4px;
+}
+.home-action .mantine-Button-section {
+  margin: 0 !important;
+}
+.home-action .mantine-Button-label {
+  font-size: 13px;
+  white-space: normal;
+  text-align: center;
+  line-height: 1.2;
+}
+.tabbar-icon {
+  position: relative;
+}
+.tabbar-badge {
+  position: absolute;
+  top: -6px;
+  inset-inline-start: calc(50% + 6px);
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 9px;
+  background: var(--mantine-color-red-filled);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 18px;
+  text-align: center;
+  border: 2px solid var(--mantine-color-body);
+  box-sizing: content-box;
+}
+
+/* A profile's fields on a phone: two to a row, a long text across. */
+@media (max-width: 48em) {
+  .detail-fields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px 14px;
+  }
+  .detail-fields > [data-wide] {
+    grid-column: 1 / -1;
+  }
+  /* Under its label, not at the far edge of a half-width cell. */
+  .detail-fields .numeric-cell {
+    text-align: start;
+  }
+}
+
+/* features.chat: the messages scroll the page; the box to write in is
+   fixed at the foot, above the tab bar, beside the side nav on a desk. */
+.chat-page {
+  padding-bottom: 96px;
+}
+.chat-msg {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+.chat-msg[data-mine] {
+  align-items: flex-end;
+}
+.chat-sender {
+  padding-inline: 10px;
+  margin-bottom: 2px;
+}
+.chat-bubble {
+  max-width: min(85%, 520px);
+  padding: 8px 12px 4px;
+  border-radius: 16px;
+  background: var(--mantine-color-default-hover);
+}
+.chat-bubble[data-mine] {
+  background: var(--mantine-primary-color-light);
+  cursor: pointer;
+}
+.chat-bubble[data-editing] {
+  outline: 2px solid var(--mantine-primary-color-filled);
+}
+.chat-bubble .record-card {
+  min-width: 220px;
+}
+.chat-composer {
+  position: fixed;
+  bottom: var(--app-shell-footer-offset, 0px);
+  inset-inline-start: var(--app-shell-navbar-offset, 0px);
+  inset-inline-end: var(--app-shell-aside-offset, 0px);
+  padding: 8px 10px;
+  border-radius: 0;
+  border-inline: 0;
+  border-bottom: 0;
+  z-index: 150;
+  background: var(--mantine-color-body);
+}
+
+/* ui.form_more: the toggle spans the form's columns. */
+.form-more-toggle {
+  grid-column: 1 / -1;
+  width: 100%;
+  height: 44px;
+  border-radius: 12px;
+}
+
+/* Filters as a sheet on a phone: tall enough for the choices, the
+   buttons always in reach at its foot. */
+.filter-sheet {
+  max-height: 85dvh;
+}
+.filter-sheet-actions {
+  position: sticky;
+  bottom: 0;
+  padding-top: 8px;
+  padding-bottom: env(safe-area-inset-bottom);
+  background: var(--mantine-color-body);
+}
+
+/* Pull to refresh: a round marker that follows the finger down. */
+.pull-refresh {
+  position: fixed;
+  top: 0;
+  left: 50%;
+  z-index: 300;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--mantine-color-body);
+  color: var(--mantine-primary-color-filled);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.15);
+  pointer-events: none;
+}
+
+/* A profile's tools (share, edit, archive, delete): small and quiet; on
+   a phone, icons only. Its actions (follow up, bid, deal) are a row of
+   big buttons of their own under the title. */
+.detail-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.detail-tools .mantine-Button-root {
+  height: 34px;
+  padding-inline: 10px;
+  font-size: 13px;
+}
+.detail-primary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 8px;
+}
+@media (max-width: 48em) {
+  .detail-tools .mantine-Button-root {
+    width: 38px;
+    height: 38px;
+    padding: 0;
+    border-radius: 12px;
+  }
+  .detail-tools .mantine-Button-label {
+    display: none;
+  }
+  .detail-tools .mantine-Button-section {
+    margin: 0 !important;
+  }
+  .detail-primary {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .detail-primary .mantine-Button-root {
+    height: 56px;
+    padding: 4px;
+  }
+  .detail-primary .mantine-Button-inner {
+    flex-direction: column;
+    gap: 2px;
+  }
+  .detail-primary .mantine-Button-section {
+    margin: 0 !important;
+  }
+  .detail-primary .mantine-Button-label {
+    font-size: 13px;
+    white-space: normal;
+    text-align: center;
+  }
+}
+
+/* ui.form_more: the toggle spans the form's columns. */
+.form-more-toggle {
+  grid-column: 1 / -1;
+  width: 100%;
+  height: 44px;
+  border-radius: 12px;
+}
+
+/* Filters as a sheet on a phone: tall enough for the choices, the
+   buttons always in reach at its foot. */
+.filter-sheet {
+  max-height: 85dvh;
+}
+.filter-sheet-actions {
+  position: sticky;
+  bottom: 0;
+  padding-top: 8px;
+  padding-bottom: env(safe-area-inset-bottom);
+  background: var(--mantine-color-body);
+}
+
+/* Pull to refresh: a round marker that follows the finger down. */
+.pull-refresh {
+  position: fixed;
+  top: 0;
+  left: 50%;
+  z-index: 300;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--mantine-color-body);
+  color: var(--mantine-primary-color-filled);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.15);
+  pointer-events: none;
+}
+
+/* A profile's buttons: in a row on a desk; on a phone a grid of icon-over-
+   label buttons, four across, like a phone's own action sheet - not a
+   stack of wide buttons of every width. */
+.detail-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mantine-spacing-xs);
+}
+@media (max-width: 48em) {
+  .detail-actions {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 6px;
+    width: 100%;
+  }
+  .detail-actions > .mantine-Button-root,
+  .detail-actions > a.mantine-Button-root {
+    height: auto;
+    min-height: 58px;
+    padding: 6px 2px;
+  }
+  .detail-actions .mantine-Button-inner {
+    flex-direction: column;
+    gap: 4px;
+  }
+  .detail-actions .mantine-Button-section {
+    margin: 0 !important;
+  }
+  .detail-actions .mantine-Button-label {
+    font-size: 11px;
+    white-space: normal;
+    text-align: center;
+    line-height: 1.2;
+  }
+}
+
+/* DateSheet: a month of large days. */
+.date-sheet-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+  padding-bottom: env(safe-area-inset-bottom);
+}
+.date-sheet-day {
+  height: 44px;
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.date-sheet-day[data-out] {
+  color: var(--mantine-color-dimmed);
+  opacity: 0.5;
+}
+.date-sheet-day[data-today] {
+  box-shadow: inset 0 0 0 2px var(--mantine-primary-color-filled);
+}
+.date-sheet-day[data-selected] {
+  background: var(--mantine-primary-color-filled);
+  color: var(--mantine-primary-color-contrast, #fff);
+}
+.date-sheet-field {
+  text-align: start;
+}
+
+/* SheetPicker rows: a thumb's height each. */
+.sheet-picker-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 52px;
+  padding: 8px 14px;
+  border-radius: 12px;
+}
+.sheet-picker-row[data-selected] {
+  background: var(--mantine-primary-color-light);
+}
+.sheet-picker-row[data-add] {
+  color: var(--mantine-primary-color-filled);
+  background: var(--mantine-color-default-hover);
+}
+.sheet-picker-field {
+  text-align: start;
+}
+
+/* ChipRow: the list's tabs and quick filters, one sideways row. */
+.chip-row {
+  display: flex;
+  gap: 8px;
+  padding-bottom: 2px;
+  white-space: nowrap;
+}
+.chip-row .mantine-Chip-root {
+  flex-shrink: 0;
+}
+.chip-row-sep {
+  width: 1px;
+  align-self: stretch;
+  background: var(--mantine-color-default-border);
+  margin-inline: 2px;
+}
+
+/* A photo field on a phone: one big tile. */
+.photo-tile {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  border-radius: 16px;
+  overflow: hidden;
+  background: var(--mantine-color-default-hover);
+  color: var(--mantine-color-dimmed);
+}
+.photo-tile[data-empty] {
+  border: 2px dashed var(--mantine-color-default-border);
+}
+.photo-tile-image {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.photo-tile-clear {
+  position: absolute;
+  top: 8px;
+  inset-inline-end: 8px;
+}
+
+/* A date sheet is as tall as what is in it. */
+.date-sheet {
+  height: auto !important;
+  max-height: 92dvh;
+}
+
+/* An arrow that points "onward" in either direction of reading. */
+[dir='rtl'] .flip-rtl {
+  transform: scaleX(-1);
 }

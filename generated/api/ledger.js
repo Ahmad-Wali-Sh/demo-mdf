@@ -51,8 +51,8 @@ const POSTING_TABLES = ["account_transfers", "cash_accounts", "customer_payments
 const EPSILON = 0.005;
 
 const insertEntry = db.statement(`
-  INSERT INTO journal_entries (entry_date, memo, source_table, source_id, reverses_id, created_by, company_id)
-  VALUES (?, ?, ?, ?, ?, ?, ?)
+  INSERT INTO journal_entries (entry_date, memo, source_table, source_id, source_label, reverses_id, created_by, company_id)
+  VALUES (?, ?, ?, ?, ?, ?, ?, ?)
 `);
 const insertLine = db.statement(`
   INSERT INTO journal_lines (entry_id, account_code, debit, credit, memo)
@@ -72,9 +72,31 @@ const accountExists = db.statement(`SELECT 1 FROM accounts WHERE code = ? AND ac
 // posts to the milk company's books - and is null in an app that keeps
 // one set. The chart is shared whatever the answer: 1000 Cash means the
 // same thing in every company, which is what makes them comparable.
-async function post({ date, memo, lines, sourceTable, sourceId, reversesId, user, company }) {
+async function post({ date, memo, lines, sourceTable, sourceId, sourceLabel, reversesId, user, company, merge }) {
   if (!Array.isArray(lines) || lines.length < 2) {
     throw new Error('a journal entry needs at least two lines');
+  }
+  // An entry assembled from a document's lines (`each:` on a posting
+  // line) names the same account once per line. Ten items sold into one
+  // income account are one credit, so lines that agree on account, side
+  // and description are added together before anything else looks at
+  // them. A debit and a credit of one account are never netted: both
+  // happened.
+  if (merge) {
+    const merged = new Map();
+    for (const line of lines) {
+      const debit = Number(line.debit ?? 0);
+      const credit = Number(line.credit ?? 0);
+      const key = `${line.account}|${debit !== 0 ? 'd' : credit !== 0 ? 'c' : '0'}|${line.memo ?? ''}`;
+      const seen = merged.get(key);
+      if (seen) {
+        seen.debit += debit;
+        seen.credit += credit;
+      } else {
+        merged.set(key, { account: line.account, debit, credit, memo: line.memo ?? null });
+      }
+    }
+    lines = [...merged.values()];
   }
 
   const entryDate = date || localToday();
@@ -153,6 +175,7 @@ async function post({ date, memo, lines, sourceTable, sourceId, reversesId, user
     memo ?? null,
     sourceTable ?? null,
     sourceId ?? null,
+    sourceLabel === null || sourceLabel === undefined ? null : String(sourceLabel),
     reversesId ?? null,
     user?.id ?? null,
     company ?? null,
@@ -163,54 +186,463 @@ async function post({ date, memo, lines, sourceTable, sourceId, reversesId, user
   return info.lastInsertRowid;
 }
 
+// reverseSource writes the mirror image of every entry a record posted
+// that has not been reversed yet - what `do: reverse` compiles to. Call
+// it INSIDE the caller's transaction, like post().
+//
+// It is how a document is voided or reopened: the rule that posted it
+// may read ten lines and three tax codes, and writing that rule out a
+// second time with the sides swapped is the arithmetic twice. The
+// journal already holds exactly what was posted, so the reversal is read
+// from there and cannot disagree with it.
+//
+// A reversal is dated like the entry it reverses unless the rule says
+// otherwise, so a voided invoice nets to nothing in the period it was
+// written in. post() refuses that when the period has been closed since -
+// which is the right refusal: date the reversal today instead.
+async function reverseSource({ sourceTable, sourceId, date, memo, user, company }) {
+  const entries = await db.all(`SELECT e.* FROM journal_entries e
+       WHERE e.source_table = ? AND e.source_id = ? AND e.reverses_id IS NULL
+         AND NOT EXISTS (SELECT 1 FROM journal_entries r WHERE r.reverses_id = e.id)
+       ORDER BY e.id`, [sourceTable, sourceId]);
+  for (const entry of entries) {
+    const lines = await db.all(`SELECT * FROM journal_lines WHERE entry_id = ? ORDER BY id`, [entry.id]);
+    await post({
+      date: date || entry.entry_date,
+      memo: memo ?? `Reversal of #${entry.id}${entry.memo ? `: ${entry.memo}` : ''}`,
+      lines: lines.map((l) => ({ account: l.account_code, debit: l.credit, credit: l.debit, memo: l.memo })),
+      sourceTable,
+      sourceId,
+      sourceLabel: entry.source_label,
+      reversesId: entry.id,
+      user,
+      company: entry.company_id ?? company ?? null,
+    });
+  }
+  return entries.length;
+}
+
 // ---------------------------------------------------------------------
-// The four statements
+// The statements
 // ---------------------------------------------------------------------
 //
 // These are hand-written rather than compiled through the reports:
-// machinery, and deliberately so. A trial balance needs a running
-// balance and a sign that depends on the account's type; a balance sheet
-// needs retained earnings derived from every revenue and expense account
-// at once. Both are exactly the shape the report compiler's
-// one-table-one-group-by fence exists to forbid, and widening that fence
-// to fit four fixed queries would be trading a rule for a special case.
+// machinery, and deliberately so. A trial balance needs a sign that
+// depends on the account's type; a balance sheet needs retained earnings
+// derived from every revenue and expense account at once; a cash flow
+// statement is every account that is not cash, read backwards. Each is
+// exactly the shape the report compiler's one-table-one-group-by fence
+// exists to forbid, and widening that fence to fit a handful of fixed
+// queries would be trading a rule for a special case.
+//
+// A statement is returned as LINES, already in reading order: section
+// headings, accounts, subtotals, results. The page draws what it is
+// given and adds nothing up - a page that computed its own totals could
+// disagree with the statement beside it, which is the one thing a set of
+// accounts must never do.
 
-// asOf clamps a report to a date. Reporting "as of" a date is the normal
-// case in accounting, not an advanced one: the interesting question is
-// almost always what the books said at the end of a period.
-// Every statement builds its WHERE here, which is why the company
-// predicate lives here too: one place, and the trial balance, the
-// general ledger, the income statement, the balance sheet and the raw
-// journal are all inside one company without any of them being told
-// about companies. `req.company.id === null` is the consolidating
-// reader - full access only - and gets no predicate at all.
-function dateClause(req, params) {
-  const to = req.query.to;
-  const from = req.query.from;
+// Where an account sits on a statement. An account's TYPE is one of
+// five and decides its sign; its SUBTYPE decides its place: cash is
+// listed before receivables, cost of sales is taken off before
+// expenses. An account without one takes its type's plain default, so a
+// chart that never says is still a correct - if flat - set of statements.
+const SUBTYPES = {
+  asset: ['bank', 'receivable', 'current_asset', 'inventory', 'fixed_asset', 'other_asset'],
+  liability: ['payable', 'credit_card', 'current_liability', 'long_term_liability'],
+  equity: ['equity'],
+  revenue: ['income', 'other_income'],
+  expense: ['cost_of_sales', 'expense', 'other_expense'],
+};
+const DEFAULT_SUBTYPE = {
+  asset: 'current_asset',
+  liability: 'current_liability',
+  equity: 'equity',
+  revenue: 'income',
+  expense: 'expense',
+};
+function subtypeOf(account) {
+  return SUBTYPES[account.type]?.includes(account.subtype) ? account.subtype : DEFAULT_SUBTYPE[account.type];
+}
+
+// The month the financial year starts in. A balance sheet splits what
+// the business has earned into the years already finished (retained
+// earnings) and the one still running (net income), and "year to date"
+// starts here.
+const FISCAL_START = 1;
+
+const pad2 = (v) => String(v).padStart(2, '0');
+const isDate = (v) => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v);
+
+function addDays(s, n) {
+  const d = new Date(`${s}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + n);
+  return d.toISOString().slice(0, 10);
+}
+function lastDayOfMonth(y, m) {
+  return new Date(Date.UTC(y, m, 0)).getUTCDate();
+}
+function isMonthStart(s) {
+  return s.slice(8) === '01';
+}
+function isMonthEnd(s) {
+  const [y, m, d] = s.split('-').map(Number);
+  return d === lastDayOfMonth(y, m);
+}
+// addMonths keeps the day where the month has it and the month's end
+// where it does not; `end` keeps a month end a month end (28 Feb + 1
+// month is 31 March when the range is whole months).
+function addMonths(s, n, end = false) {
+  const [y, m, d] = s.split('-').map(Number);
+  const t = new Date(Date.UTC(y, m - 1 + n, 1));
+  const ty = t.getUTCFullYear();
+  const tm = t.getUTCMonth() + 1;
+  const last = lastDayOfMonth(ty, tm);
+  return `${ty}-${pad2(tm)}-${pad2(end ? last : Math.min(d, last))}`;
+}
+function fiscalYearStart(s) {
+  const [y, m] = s.split('-').map(Number);
+  return `${m >= FISCAL_START ? y : y - 1}-${pad2(FISCAL_START)}-01`;
+}
+
+// comparePeriod is the period a figure is set beside: the one just
+// before it, or the same one a year earlier.
+function comparePeriod(from, to, mode) {
+  if (!from || !to) return null;
+  if (mode === 'previous_year') {
+    return { from: addMonths(from, -12), to: addMonths(to, -12, isMonthEnd(to)) };
+  }
+  if (mode === 'previous_period') {
+    // A year to date is set beside the same stretch of the year before:
+    // the 286 days before 1 January are not a period anybody keeps.
+    if (from === fiscalYearStart(from) && !isMonthEnd(to) && to < addMonths(from, 12)) {
+      return { from: addMonths(from, -12), to: addMonths(to, -12) };
+    }
+    if (isMonthStart(from) && isMonthEnd(to)) {
+      const months = (Number(to.slice(0, 4)) - Number(from.slice(0, 4))) * 12 + Number(to.slice(5, 7)) - Number(from.slice(5, 7)) + 1;
+      return { from: addMonths(from, -months), to: addMonths(to, -months, true) };
+    }
+    const days = Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86400000) + 1;
+    return { from: addDays(from, -days), to: addDays(from, -1) };
+  }
+  return null;
+}
+
+// periodsOf reads what a statement over a RANGE was asked for: one
+// period, that period beside the one it is compared with, or the range
+// cut into months, quarters or years with a total.
+function periodsOf(req) {
+  const from = isDate(req.query.from) ? req.query.from : null;
+  const to = isDate(req.query.to) ? req.query.to : null;
+  const by = ['month', 'quarter', 'year'].includes(req.query.by) ? req.query.by : null;
+  if (by && from && to && from <= to) {
+    const step = by === 'month' ? 1 : by === 'quarter' ? 3 : 12;
+    const periods = [];
+    let start = from;
+    // Twenty-four columns is two years of months, which is already more
+    // than a screen; past that the answer is a longer bucket.
+    while (start <= to && periods.length < 24) {
+      const first = `${start.slice(0, 8)}01`;
+      let end = addDays(addMonths(first, step), -1);
+      if (by !== 'month') {
+        // A quarter or a year is counted from the financial year's start.
+        const fy = fiscalYearStart(start);
+        let cursor = fy;
+        while (addMonths(cursor, step) <= start) cursor = addMonths(cursor, step);
+        end = addDays(addMonths(cursor, step), -1);
+      }
+      if (end > to) end = to;
+      periods.push({ key: start, from: start, to: end, bucket: by });
+      start = addDays(end, 1);
+    }
+    periods.push({ key: 'total', from, to, total: true });
+    return periods;
+  }
+  const periods = [{ key: 'current', from, to }];
+  const other = comparePeriod(from, to, req.query.compare);
+  if (other) periods.push({ key: 'compare', ...other, compare: req.query.compare });
+  return periods;
+}
+
+// sums is what every account moved by between two dates (either may be
+// open), inside the reader's company. Every statement is built from one
+// or two of these, so the company predicate lives in exactly one place.
+async function sums(req, from, to) {
+  const params = [];
   const where = [];
   if (req.company && req.company.id !== null) {
     where.push('e.company_id = ?');
     params.push(req.company.id);
   }
-  if (typeof from === 'string' && from !== '') {
+  if (from) {
     where.push('e.entry_date >= ?');
     params.push(from);
   }
-  if (typeof to === 'string' && to !== '') {
+  if (to) {
     where.push('e.entry_date <= ?');
     params.push(to);
   }
-  return where.length ? ` WHERE ${where.join(' AND ')}` : '';
+  const rows = await db.all(`SELECT l.account_code AS code,
+              COALESCE(SUM(l.debit), 0)  AS debit,
+              COALESCE(SUM(l.credit), 0) AS credit
+       FROM journal_lines l
+       JOIN journal_entries e ON e.id = l.entry_id
+       ${where.length ? `WHERE ${where.join(' AND ')}` : ''}
+       GROUP BY l.account_code`, params);
+  const out = new Map();
+  for (const row of rows) out.set(row.code, { debit: Number(row.debit), credit: Number(row.credit) });
+  return out;
 }
 
+async function chart() {
+  return db.all(`SELECT * FROM accounts ORDER BY code`);
+}
+
+const debitNormal = (account) => account.type === 'asset' || account.type === 'expense';
+// natural is a movement signed by the account's NORMAL side, which is
+// derived from its type and never configured.
+function natural(account, sum) {
+  if (!sum) return 0;
+  return debitNormal(account) ? sum.debit - sum.credit : sum.credit - sum.debit;
+}
+const cents = (n) => Math.round((n + Number.EPSILON) * 100) / 100;
+const nonZero = (amounts) => amounts.some((n) => Math.abs(n) >= EPSILON);
+const addUp = (rows, n) => Array.from({ length: n }, (_, i) => cents(rows.reduce((t, r) => t + r.amounts[i], 0)));
+
+// The line shapes a statement is made of.
+const heading = (key, level) => ({ kind: 'section', key, level });
+const accountLine = (account, amounts, level) => ({
+  kind: 'account',
+  level,
+  code: account.code,
+  name: account.name,
+  parent_code: account.parent_code ?? null,
+  amounts: amounts.map(cents),
+});
+const totalLine = (key, amounts, level) => ({ kind: 'total', key, level, amounts });
+const resultLine = (key, amounts, level = 0) => ({ kind: 'result', key, level, amounts });
+
+// incomeStatement: income less what it cost, over each period asked for.
+async function incomeStatement(req, periods) {
+  const accounts = (await chart()).filter((a) => a.type === 'revenue' || a.type === 'expense');
+  const moved = [];
+  for (const p of periods) moved.push(await sums(req, p.from, p.to));
+  const n = periods.length;
+
+  const group = (subtype) =>
+    accounts
+      .filter((a) => subtypeOf(a) === subtype)
+      .map((a) => ({ account: a, amounts: moved.map((m) => natural(a, m.get(a.code))) }))
+      .filter((r) => nonZero(r.amounts));
+  const income = group('income');
+  const cost = group('cost_of_sales');
+  const expenses = group('expense');
+  const otherIncome = group('other_income');
+  const otherExpense = group('other_expense');
+  const tIncome = addUp(income, n);
+  const tCost = addUp(cost, n);
+  const tExpenses = addUp(expenses, n);
+  const tOtherIncome = addUp(otherIncome, n);
+  const tOtherExpense = addUp(otherExpense, n);
+  const gross = tIncome.map((v, i) => cents(v - tCost[i]));
+  const operating = gross.map((v, i) => cents(v - tExpenses[i]));
+  const net = operating.map((v, i) => cents(v + tOtherIncome[i] - tOtherExpense[i]));
+
+  const lines = [];
+  const section = (key, rows, totals) => {
+    lines.push(heading(key, 0));
+    for (const r of rows) lines.push(accountLine(r.account, r.amounts, 1));
+    lines.push(totalLine(key, totals, 0));
+  };
+  section('income', income, tIncome);
+  // Cost of sales and gross profit are shown when something was posted
+  // there, and left out of the statement of a period - or a business -
+  // that has none: a heading over nothing and a total of zero are two
+  // lines to read past.
+  if (cost.length > 0) {
+    section('cost_of_sales', cost, tCost);
+    lines.push(resultLine('gross_profit', gross));
+  }
+  section('expenses', expenses, tExpenses);
+  if (otherIncome.length > 0 || otherExpense.length > 0) {
+    lines.push(resultLine('operating_income', operating));
+    if (otherIncome.length > 0) section('other_income', otherIncome, tOtherIncome);
+    if (otherExpense.length > 0) section('other_expenses', otherExpense, tOtherExpense);
+  }
+  lines.push({ ...resultLine('net_income', net), kind: 'grand' });
+
+  return { periods, lines, totals: { income: tIncome, cost_of_sales: tCost, expenses: tExpenses, other_income: tOtherIncome, other_expenses: tOtherExpense, gross_profit: gross, net_income: net } };
+}
+
+// balanceSheet: what the business has and owes on each date asked for.
+//
+// Retained earnings is computed here rather than stored, because storing
+// it would mean a closing process that can be run twice. What the
+// business earned in the financial years already finished is retained
+// earnings; what it has earned in the one still running is net income.
+async function balanceSheet(req, dates) {
+  const accounts = await chart();
+  const n = dates.length;
+  const at = [];
+  const earned = [];
+  for (const d of dates) {
+    const all = await sums(req, null, d);
+    at.push(all);
+    const yearStart = fiscalYearStart(d || localToday());
+    const year = await sums(req, yearStart, d);
+    let total = 0;
+    let current = 0;
+    for (const a of accounts) {
+      if (a.type !== 'revenue' && a.type !== 'expense') continue;
+      const sign = a.type === 'revenue' ? 1 : -1;
+      total += sign * natural(a, all.get(a.code));
+      current += sign * natural(a, year.get(a.code));
+    }
+    earned.push({ retained: cents(total - current), current: cents(current) });
+  }
+
+  const group = (subtype) =>
+    accounts
+      .filter((a) => subtypeOf(a) === subtype && a.type !== 'revenue' && a.type !== 'expense')
+      .map((a) => ({ account: a, amounts: at.map((m) => natural(a, m.get(a.code))) }))
+      .filter((r) => nonZero(r.amounts));
+
+  const lines = [];
+  // One group of accounts under its own heading, with its total; an
+  // empty group is left out. Returns the total either way.
+  const block = (key, rows, level) => {
+    const totals = addUp(rows, n);
+    if (rows.length === 0) return totals;
+    lines.push(heading(key, level));
+    for (const r of rows) lines.push(accountLine(r.account, r.amounts, level + 1));
+    lines.push(totalLine(key, totals, level));
+    return totals;
+  };
+  const plus = (...lists) => Array.from({ length: n }, (_, i) => cents(lists.reduce((t, l) => t + l[i], 0)));
+
+  lines.push(heading('assets', 0));
+  lines.push(heading('current_assets', 1));
+  const currentAssets = plus(
+    block('bank', group('bank'), 2),
+    block('receivable', group('receivable'), 2),
+    block('inventory', group('inventory'), 2),
+    block('current_asset', group('current_asset'), 2),
+  );
+  lines.push(totalLine('current_assets', currentAssets, 1));
+  const totalAssets = plus(currentAssets, block('fixed_asset', group('fixed_asset'), 1), block('other_asset', group('other_asset'), 1));
+  lines.push({ ...totalLine('assets', totalAssets, 0), kind: 'grand' });
+
+  lines.push(heading('liabilities', 0));
+  lines.push(heading('current_liabilities', 1));
+  const currentLiabilities = plus(
+    block('payable', group('payable'), 2),
+    block('credit_card', group('credit_card'), 2),
+    block('current_liability', group('current_liability'), 2),
+  );
+  lines.push(totalLine('current_liabilities', currentLiabilities, 1));
+  const totalLiabilities = plus(currentLiabilities, block('long_term_liability', group('long_term_liability'), 1));
+  lines.push(totalLine('liabilities', totalLiabilities, 0));
+
+  lines.push(heading('equity', 0));
+  const equityRows = group('equity');
+  for (const r of equityRows) lines.push(accountLine(r.account, r.amounts, 1));
+  const retained = earned.map((e) => e.retained);
+  const current = earned.map((e) => e.current);
+  lines.push({ kind: 'derived', key: 'retained_earnings', level: 1, amounts: retained });
+  lines.push({ kind: 'derived', key: 'net_income_year', level: 1, amounts: current });
+  const totalEquity = plus(addUp(equityRows, n), retained, current);
+  lines.push(totalLine('equity', totalEquity, 0));
+  const liabilitiesAndEquity = plus(totalLiabilities, totalEquity);
+  lines.push({ ...totalLine('liabilities_and_equity', liabilitiesAndEquity, 0), kind: 'grand' });
+
+  return {
+    dates,
+    lines,
+    totals: { assets: totalAssets, liabilities: totalLiabilities, equity: totalEquity },
+    // Assets = Liabilities + Equity. If this is ever false, something
+    // has written to the tables without going through post().
+    balanced: totalAssets.every((v, i) => Math.abs(v - liabilitiesAndEquity[i]) <= EPSILON * 2),
+  };
+}
+
+// cashFlow: where the cash came from and went, over each period.
+//
+// The indirect method, and it needs no bookkeeping of its own: every
+// entry balances, so what cash moved by is exactly what every OTHER
+// account moved by, read the other way round. Net income is the revenue
+// and expense accounts; the rest are sorted by what kind of thing they
+// are - working capital, long-lived assets, borrowing and the owners.
+async function cashFlow(req, periods) {
+  const accounts = await chart();
+  const moved = [];
+  const opening = [];
+  for (const p of periods) {
+    moved.push(await sums(req, p.from, p.to));
+    opening.push(p.from ? await sums(req, null, addDays(p.from, -1)) : new Map());
+  }
+  const n = periods.length;
+  // What an account's movement did to cash: its credits less its debits.
+  const effect = (a, m) => {
+    const sum = m.get(a.code);
+    return sum ? sum.credit - sum.debit : 0;
+  };
+  const group = (subtypes) =>
+    accounts
+      .filter((a) => subtypes.includes(subtypeOf(a)) && a.type !== 'revenue' && a.type !== 'expense')
+      .map((a) => ({ account: a, amounts: moved.map((m) => effect(a, m)) }))
+      .filter((r) => nonZero(r.amounts));
+
+  const netIncome = moved.map((m) =>
+    cents(accounts.filter((a) => a.type === 'revenue' || a.type === 'expense').reduce((t, a) => t + effect(a, m), 0)),
+  );
+  const working = group(['receivable', 'current_asset', 'inventory', 'payable', 'credit_card', 'current_liability']);
+  const investing = group(['fixed_asset', 'other_asset']);
+  const financing = group(['long_term_liability', 'equity']);
+  const plus = (...lists) => Array.from({ length: n }, (_, i) => cents(lists.reduce((t, l) => t + l[i], 0)));
+
+  const lines = [];
+  lines.push(heading('operating', 0));
+  lines.push({ kind: 'derived', key: 'net_income', level: 1, amounts: netIncome });
+  for (const r of working) lines.push(accountLine(r.account, r.amounts, 1));
+  const tOperating = plus(netIncome, addUp(working, n));
+  lines.push(totalLine('operating', tOperating, 0));
+  lines.push(heading('investing', 0));
+  for (const r of investing) lines.push(accountLine(r.account, r.amounts, 1));
+  const tInvesting = addUp(investing, n);
+  lines.push(totalLine('investing', tInvesting, 0));
+  lines.push(heading('financing', 0));
+  for (const r of financing) lines.push(accountLine(r.account, r.amounts, 1));
+  const tFinancing = addUp(financing, n);
+  lines.push(totalLine('financing', tFinancing, 0));
+
+  const change = plus(tOperating, tInvesting, tFinancing);
+  const banks = accounts.filter((a) => subtypeOf(a) === 'bank');
+  const start = opening.map((m) => cents(banks.reduce((t, a) => t + natural(a, m.get(a.code)), 0)));
+  lines.push(resultLine('net_cash_change', change));
+  lines.push({ kind: 'derived', key: 'cash_start', level: 0, amounts: start });
+  lines.push({ kind: 'grand', key: 'cash_end', level: 0, amounts: plus(start, change) });
+
+  return { periods, lines, totals: { operating: tOperating, investing: tInvesting, financing: tFinancing, net_cash_change: change } };
+}
+
+
+// GET /accounting/accounts - the chart, for pickers.
+//
+// Mounted BEFORE the gate below, and that is a decision: a form that
+// names an account - a product's income account, a bank's ledger account -
+// has to be able to list the chart, or the people who keep the
+// masterfiles cannot fill in the one field that makes them post
+// correctly. What a role without the books gets is codes and names; the
+// figures stay behind the gate.
+router.get('/accounts', async (req, res, next) => {
+  if (req.query.balances) return next();
+  const rows = await db.all(`SELECT * FROM accounts ORDER BY code`);
+  res.json({ data: rows.map((a) => ({ ...a, subtype: subtypeOf(a) })), currency: CURRENCY });
+});
 
 // The books are a derived view of the tables that post into them, so
 // they inherit those tables' read permission - the same rule that stops
 // an export or a report being a side door into rows a role cannot see.
 // A trial balance built from expenses IS the expenses, summed.
-//
-// This gates every read below it, including the chart of accounts: which
-// accounts a business keeps is itself a disclosure.
 router.use(async (req, res, next) => {
   if (!canReadAll(req.user.role, POSTING_TABLES)) {
     return res.status(403).json({ error: 'forbidden' });
@@ -230,45 +662,58 @@ router.use(async (req, res, next) => {
 // tables directly, because nothing that goes through post() can produce
 // an unbalanced book.
 router.get('/trial-balance', async (req, res) => {
-  const params = [];
-  const clause = dateClause(req, params);
-
-  const rows = await db.all(`SELECT a.code, a.name, a.type,
-              COALESCE(SUM(l.debit), 0)  AS debit,
-              COALESCE(SUM(l.credit), 0) AS credit
-       FROM accounts a
-       LEFT JOIN journal_lines l ON l.account_code = a.code
-       LEFT JOIN journal_entries e ON e.id = l.entry_id
-       ${clause}
-       GROUP BY a.code, a.name, a.type
-       ORDER BY a.code`, params);
-
-  // The balance is signed by the account's NORMAL side, which is
-  // derived from its type and never configured. An asset with more
-  // credits than debits has a negative balance and that is information,
-  // not an error.
-  for (const row of rows) {
-    const debitNormal = row.type === 'asset' || row.type === 'expense';
-    row.balance = debitNormal ? row.debit - row.credit : row.credit - row.debit;
+  const from = isDate(req.query.from) ? req.query.from : null;
+  const to = isDate(req.query.to) ? req.query.to : null;
+  const moved = await sums(req, from, to);
+  const rows = [];
+  for (const a of await chart()) {
+    const sum = moved.get(a.code) ?? { debit: 0, credit: 0 };
+    // The balance is signed by the account's NORMAL side. An asset with
+    // more credits than debits has a negative balance and that is
+    // information, not an error.
+    const balance = natural(a, sum);
+    rows.push({
+      code: a.code,
+      name: a.name,
+      type: a.type,
+      subtype: subtypeOf(a),
+      parent_code: a.parent_code ?? null,
+      debit: cents(sum.debit),
+      credit: cents(sum.credit),
+      balance: cents(balance),
+      // The two columns an accountant reads a trial balance in: each
+      // account on the one side its balance falls.
+      debit_balance: cents(sum.debit - sum.credit > 0 ? sum.debit - sum.credit : 0),
+      credit_balance: cents(sum.credit - sum.debit > 0 ? sum.credit - sum.debit : 0),
+    });
   }
-
   const totals = rows.reduce(
-    (acc, r) => ({ debit: acc.debit + r.debit, credit: acc.credit + r.credit }),
-    { debit: 0, credit: 0 },
+    (acc, r) => ({
+      debit: acc.debit + r.debit,
+      credit: acc.credit + r.credit,
+      debit_balance: acc.debit_balance + r.debit_balance,
+      credit_balance: acc.credit_balance + r.credit_balance,
+    }),
+    { debit: 0, credit: 0, debit_balance: 0, credit_balance: 0 },
   );
+  for (const k of Object.keys(totals)) totals[k] = cents(totals[k]);
 
   res.json({
     data: rows,
     totals,
-    balanced: Math.abs(totals.debit - totals.credit) <= EPSILON,
+    from,
+    to,
+    balanced: Math.abs(totals.debit - totals.credit) <= EPSILON * 2,
     currency: CURRENCY,
   });
 });
 
 // GET /accounting/ledger?account=1000
 //
-// One account's entries with a running balance - the drill-down from a
-// trial balance line, which is the next thing anyone asks for.
+// One account's entries with a running balance - the drill-down from
+// any statement line, which is the next thing anyone asks for. With a
+// `from`, the balance starts at what the account held the day before,
+// so the page is a statement of the account rather than a list of rows.
 router.get('/ledger', async (req, res) => {
   const code = req.query.account;
   if (typeof code !== 'string' || code === '') {
@@ -276,154 +721,214 @@ router.get('/ledger', async (req, res) => {
   }
   const account = await db.get(`SELECT * FROM accounts WHERE code = ?`, [code]);
   if (!account) return res.status(404).json({ error: `no account ${code}` });
+  account.subtype = subtypeOf(account);
 
+  const from = isDate(req.query.from) ? req.query.from : null;
+  const to = isDate(req.query.to) ? req.query.to : null;
   const params = [code];
-  const clause = dateClause(req, params).replace(' WHERE ', ' AND ');
-
-  const rows = await db.all(`SELECT l.id, e.id AS entry_id, e.entry_date, e.memo, e.source_table, e.source_id,
-              l.debit, l.credit
-       FROM journal_lines l
-       JOIN journal_entries e ON e.id = l.entry_id
-       WHERE l.account_code = ?${clause}
-       ORDER BY e.entry_date, e.id, l.id`, params);
-
-  const debitNormal = account.type === 'asset' || account.type === 'expense';
-  let running = 0;
-  for (const row of rows) {
-    running += debitNormal ? row.debit - row.credit : row.credit - row.debit;
-    row.balance = running;
+  const where = [];
+  if (req.company && req.company.id !== null) {
+    where.push('e.company_id = ?');
+    params.push(req.company.id);
+  }
+  if (from) {
+    where.push('e.entry_date >= ?');
+    params.push(from);
+  }
+  if (to) {
+    where.push('e.entry_date <= ?');
+    params.push(to);
   }
 
-  res.json({ account, data: rows, balance: running, currency: CURRENCY });
+  const rows = await db.all(`SELECT l.id, e.id AS entry_id, e.entry_date, e.memo, l.memo AS line_memo,
+              e.source_table, e.source_id, e.source_label, e.reverses_id, l.debit, l.credit
+       FROM journal_lines l
+       JOIN journal_entries e ON e.id = l.entry_id
+       WHERE l.account_code = ?${where.map((w) => ` AND ${w}`).join('')}
+       ORDER BY e.entry_date, e.id, l.id`, params);
+
+  const opening = from ? cents(natural(account, (await sums(req, null, addDays(from, -1))).get(code))) : 0;
+  let running = opening;
+  let debit = 0;
+  let credit = 0;
+  for (const row of rows) {
+    running += natural(account, row);
+    row.balance = cents(running);
+    debit += row.debit;
+    credit += row.credit;
+  }
+
+  res.json({
+    account,
+    data: rows,
+    opening,
+    totals: { debit: cents(debit), credit: cents(credit) },
+    balance: cents(running),
+    from,
+    to,
+    currency: CURRENCY,
+  });
 });
 
 // GET /accounting/income-statement
 //
-// Revenue less expenses over a period. Unlike the balance sheet this is
-// a question about a RANGE, so `from` matters as much as `to`.
+// Income less what it cost, over a period - beside the period before
+// it or the same period last year (`compare`), or cut into months,
+// quarters or years (`by`). Unlike the balance sheet this is a question
+// about a RANGE, so `from` matters as much as `to`.
 router.get('/income-statement', async (req, res) => {
-  const params = [];
-  const clause = dateClause(req, params);
-
-  const rows = await db.all(`SELECT a.code, a.name, a.type,
-              COALESCE(SUM(l.credit - l.debit), 0) AS amount
-       FROM accounts a
-       LEFT JOIN journal_lines l ON l.account_code = a.code
-       LEFT JOIN journal_entries e ON e.id = l.entry_id
-       ${clause}${clause ? ' AND' : ' WHERE'} a.type IN ('revenue', 'expense')
-       GROUP BY a.code, a.name, a.type
-       ORDER BY a.code`, params);
-
-  // Revenue is credit-normal so `credit - debit` is already the right
-  // sign; an expense is debit-normal, so the same subtraction comes back
-  // negative and is flipped here rather than in the query, where it
-  // would need a CASE nobody reading the SQL would enjoy.
-  const revenue = [];
-  const expenses = [];
-  for (const row of rows) {
-    if (row.type === 'revenue') {
-      revenue.push(row);
-    } else {
-      row.amount = -row.amount;
-      expenses.push(row);
-    }
-  }
-
-  const totalRevenue = revenue.reduce((n, r) => n + r.amount, 0);
-  const totalExpenses = expenses.reduce((n, r) => n + r.amount, 0);
-
+  const out = await incomeStatement(req, periodsOf(req));
   res.json({
-    revenue,
-    expenses,
-    total_revenue: totalRevenue,
-    total_expenses: totalExpenses,
-    net_income: totalRevenue - totalExpenses,
+    ...out,
+    // The first period's figures by name, for a caller that wants three
+    // numbers rather than a statement.
+    total_revenue: cents(out.totals.income[0] + out.totals.other_income[0]),
+    total_expenses: cents(out.totals.cost_of_sales[0] + out.totals.expenses[0] + out.totals.other_expenses[0]),
+    net_income: out.totals.net_income[0],
+    fiscal_start: FISCAL_START,
     currency: CURRENCY,
   });
 });
 
 // GET /accounting/balance-sheet
 //
-// Assets, liabilities and equity as of a date. Retained earnings is
-// computed here rather than stored, because storing it would mean a
-// closing process that can be run twice.
+// Assets, liabilities and equity as of a date, optionally beside the
+// same thing at the end of the period before or a year earlier.
 router.get('/balance-sheet', async (req, res) => {
-  const asOf = typeof req.query.to === 'string' && req.query.to !== '' ? req.query.to : null;
-  const params = [];
-  let clause = '';
-  if (asOf) {
-    clause = ' WHERE e.entry_date <= ?';
-    params.push(asOf);
-  }
-
-  const rows = await db.all(`SELECT a.code, a.name, a.type,
-              COALESCE(SUM(l.debit), 0)  AS debit,
-              COALESCE(SUM(l.credit), 0) AS credit
-       FROM accounts a
-       LEFT JOIN journal_lines l ON l.account_code = a.code
-       LEFT JOIN journal_entries e ON e.id = l.entry_id
-       ${clause}
-       GROUP BY a.code, a.name, a.type
-       ORDER BY a.code`, params);
-
-  const assets = [];
-  const liabilities = [];
-  const equity = [];
-  let retained = 0;
-
-  for (const row of rows) {
-    switch (row.type) {
-      case 'asset':
-        row.amount = row.debit - row.credit;
-        assets.push(row);
-        break;
-      case 'liability':
-        row.amount = row.credit - row.debit;
-        liabilities.push(row);
-        break;
-      case 'equity':
-        row.amount = row.credit - row.debit;
-        equity.push(row);
-        break;
-      // Revenue and expense accounts do not appear on a balance sheet;
-      // their net is what retained earnings IS.
-      case 'revenue':
-        retained += row.credit - row.debit;
-        break;
-      default:
-        retained -= row.debit - row.credit;
-    }
-  }
-
-  const totalAssets = assets.reduce((n, r) => n + r.amount, 0);
-  const totalLiabilities = liabilities.reduce((n, r) => n + r.amount, 0);
-  const totalEquity = equity.reduce((n, r) => n + r.amount, 0) + retained;
-
+  const to = isDate(req.query.to) ? req.query.to : null;
+  const from = isDate(req.query.from) ? req.query.from : null;
+  const dates = [to];
+  if (to && req.query.compare === 'previous_year') dates.push(addMonths(to, -12, isMonthEnd(to)));
+  if (to && from && req.query.compare === 'previous_period') dates.push(addDays(from, -1));
+  const out = await balanceSheet(req, dates);
   res.json({
-    assets,
-    liabilities,
-    equity,
-    retained_earnings: retained,
-    total_assets: totalAssets,
-    total_liabilities: totalLiabilities,
-    total_equity: totalEquity,
-    // Assets = Liabilities + Equity. If this is ever false, something
-    // has written to the tables without going through post().
-    balanced: Math.abs(totalAssets - (totalLiabilities + totalEquity)) <= EPSILON,
+    ...out,
+    total_assets: out.totals.assets[0],
+    total_liabilities: out.totals.liabilities[0],
+    total_equity: out.totals.equity[0],
+    fiscal_start: FISCAL_START,
+    currency: CURRENCY,
+  });
+});
+
+// GET /accounting/cash-flow
+router.get('/cash-flow', async (req, res) => {
+  const out = await cashFlow(req, periodsOf(req));
+  res.json({ ...out, currency: CURRENCY });
+});
+
+// GET /accounting/overview
+//
+// The handful of figures a home page shows: what was earned and spent
+// in the period and the one before, where the spending went, what is in
+// the bank, what is owed in and out, and twelve months of both. Built
+// from the same functions as the statements, so a dashboard cannot say
+// something the income statement does not.
+router.get('/overview', async (req, res) => {
+  const today = localToday();
+  const to = isDate(req.query.to) ? req.query.to : today;
+  const from = isDate(req.query.from) ? req.query.from : `${to.slice(0, 8)}01`;
+  const periods = [{ key: 'current', from, to }];
+  const before = comparePeriod(from, to, 'previous_period');
+  if (before) periods.push({ key: 'compare', ...before });
+  const pl = await incomeStatement(req, periods);
+
+  const spending = pl.lines
+    .filter((l) => l.kind === 'account')
+    .map((l) => ({ code: l.code, name: l.name, amount: l.amounts[0] }));
+  const accounts = await chart();
+  const typeOf = new Map(accounts.map((a) => [a.code, a]));
+  const expenses = spending
+    .filter((s) => typeOf.get(s.code)?.type === 'expense' && s.amount > 0)
+    .sort((a, b) => b.amount - a.amount);
+  // Seven slices and "everything else": past that a chart of spending
+  // is a legend nobody reads.
+  const top = expenses.slice(0, 7);
+  const rest = cents(expenses.slice(7).reduce((t, s) => t + s.amount, 0));
+  if (rest > 0) top.push({ code: null, name: null, amount: rest });
+
+  const now = await sums(req, null, to);
+  const balancesOf = (subtype) =>
+    accounts
+      .filter((a) => subtypeOf(a) === subtype && a.active)
+      .map((a) => ({ code: a.code, name: a.name, balance: cents(natural(a, now.get(a.code))) }));
+  const total = (rows) => cents(rows.reduce((t, r) => t + r.balance, 0));
+  const bank = balancesOf('bank');
+
+  // Twelve whole months ending with the one `to` falls in.
+  const trend = [];
+  const lastMonth = `${to.slice(0, 8)}01`;
+  for (let i = 11; i >= 0; i--) {
+    const start = addMonths(lastMonth, -i);
+    const end = addDays(addMonths(start, 1), -1);
+    const m = await sums(req, start, end);
+    let income = 0;
+    let spent = 0;
+    for (const a of accounts) {
+      if (a.type === 'revenue') income += natural(a, m.get(a.code));
+      else if (a.type === 'expense') spent += natural(a, m.get(a.code));
+    }
+    trend.push({ month: start.slice(0, 7), income: cents(income), expenses: cents(spent), net: cents(income - spent) });
+  }
+
+  const pick = (i) => ({
+    income: cents(pl.totals.income[i] + pl.totals.other_income[i]),
+    expenses: cents(pl.totals.cost_of_sales[i] + pl.totals.expenses[i] + pl.totals.other_expenses[i]),
+    net_income: pl.totals.net_income[i],
+  });
+  res.json({
+    from,
+    to,
+    current: pick(0),
+    previous: before ? { ...pick(1), from: before.from, to: before.to } : null,
+    expenses: top,
+    bank,
+    bank_total: total(bank),
+    receivable: total(balancesOf('receivable')),
+    payable: total(balancesOf('payable')),
+    trend,
     currency: CURRENCY,
   });
 });
 
 // GET /accounting/journal
 //
-// The raw entries, newest first, with their lines.
+// The raw entries, newest first, with their lines. `account` keeps the
+// entries that touch one account, `q` the ones whose description holds
+// some text, `source` the ones a table raised ('manual' for those
+// entered by hand).
 router.get('/journal', async (req, res) => {
   try {
     const params = [];
-    const clause = dateClause(req, params);
+    const where = [];
+    if (req.company && req.company.id !== null) {
+      where.push('e.company_id = ?');
+      params.push(req.company.id);
+    }
+    if (isDate(req.query.from)) {
+      where.push('e.entry_date >= ?');
+      params.push(req.query.from);
+    }
+    if (isDate(req.query.to)) {
+      where.push('e.entry_date <= ?');
+      params.push(req.query.to);
+    }
+    if (typeof req.query.account === 'string' && req.query.account !== '') {
+      where.push('EXISTS (SELECT 1 FROM journal_lines x WHERE x.entry_id = e.id AND x.account_code = ?)');
+      params.push(req.query.account);
+    }
+    if (typeof req.query.source === 'string' && req.query.source !== '') {
+      where.push('e.source_table = ?');
+      params.push(req.query.source);
+    }
+    if (typeof req.query.q === 'string' && req.query.q.trim() !== '') {
+      where.push('LOWER(COALESCE(e.memo, \'\')) LIKE ?');
+      params.push(`%${req.query.q.trim().toLowerCase()}%`);
+    }
+    const clause = where.length ? ` WHERE ${where.join(' AND ')}` : '';
     const { limit, offset, page, perPage } = parsePaging(req.query);
 
-    const total = (await db.get(`SELECT COUNT(*) AS n FROM journal_entries e${clause}`, params)).n;
+    const total = Number((await db.get(`SELECT COUNT(*) AS n FROM journal_entries e${clause}`, params)).n);
     const entries = await db.all(`SELECT * FROM journal_entries e${clause} ORDER BY e.entry_date DESC, e.id DESC LIMIT ? OFFSET ?`, [...params, limit, offset]);
 
     const lineStmt = db.statement(
@@ -432,8 +937,10 @@ router.get('/journal', async (req, res) => {
        JOIN accounts a ON a.code = l.account_code
        WHERE l.entry_id = ? ORDER BY l.id`,
     );
+    const reversedStmt = db.statement(`SELECT id FROM journal_entries WHERE reverses_id = ?`);
     for (const entry of entries) {
       entry.lines = await lineStmt.all(entry.id);
+      entry.reversed_by = (await reversedStmt.get(entry.id))?.id ?? null;
     }
 
     res.json({ data: entries, page, per_page: perPage, total, currency: CURRENCY });
@@ -443,11 +950,27 @@ router.get('/journal', async (req, res) => {
   }
 });
 
-// GET /accounting/accounts - the chart, for pickers and the ledger page.
+// GET /accounting/accounts - the chart, for the Accounting page; with
+// ?balances=1 each account carries what it holds today.
 router.get('/accounts', async (req, res) => {
   const rows = await db.all(`SELECT * FROM accounts ORDER BY code`);
-  res.json({ data: rows, currency: CURRENCY });
+  const held = req.query.balances ? await sums(req, null, null) : null;
+  res.json({
+    data: rows.map((a) => ({
+      ...a,
+      subtype: subtypeOf(a),
+      ...(held ? { balance: cents(natural(a, held.get(a.code))) } : {}),
+    })),
+    currency: CURRENCY,
+  });
 });
+// Who may write to the books by hand - a manual entry, a reversal, the
+// chart. It is not one table's permission, so it is asked as what it
+// is: a role that may do everything, or one that has been given the
+// books to keep (the `journal` area) and can read what posts into them.
+function mayKeepBooks(role) {
+  return hasFullAccess(role) || (areaAllowed(role, 'journal') && canReadAll(role, POSTING_TABLES));
+}
 
 // ---------------------------------------------------------------------
 // Keeping the chart
@@ -470,7 +993,7 @@ router.post('/accounts', async (req, res) => {
   // Writing to the books is an administrative act rather than one
   // table's permission, so it asks the only question that shape has an
   // answer to: may this role do everything.
-  if (!hasFullAccess(req.user.role)) {
+  if (!mayKeepBooks(req.user.role)) {
     return res.status(403).json({ error: 'forbidden' });
   }
   const code = String(req.body?.code ?? '').trim();
@@ -483,6 +1006,12 @@ router.post('/accounts', async (req, res) => {
   if (!ACCOUNT_TYPES.includes(type)) {
     return res.status(400).json({ error: `type must be one of: ${ACCOUNT_TYPES.join(', ')}` });
   }
+  // Where the account sits on the statements. Optional: without one it
+  // takes its type's plain default.
+  const subtype = req.body?.subtype ? String(req.body.subtype) : null;
+  if (subtype && !SUBTYPES[type].includes(subtype)) {
+    return res.status(400).json({ error: `a ${type} account is one of: ${SUBTYPES[type].join(', ')}` });
+  }
   if (parent && !await db.get(`SELECT 1 FROM accounts WHERE code = ?`, [parent])) {
     return res.status(400).json({ error: `no account ${parent} to be a parent` });
   }
@@ -490,7 +1019,7 @@ router.post('/accounts', async (req, res) => {
     return res.status(400).json({ error: `account ${code} already exists` });
   }
 
-  await db.run(`INSERT INTO accounts (code, name, type, parent_code, active) VALUES (?, ?, ?, ?, 1)`, [code, name, type, parent]);
+  await db.run(`INSERT INTO accounts (code, name, type, subtype, parent_code, active) VALUES (?, ?, ?, ?, ?, 1)`, [code, name, type, subtype, parent]);
 
   res.status(201).json(await db.get(`SELECT * FROM accounts WHERE code = ?`, [code]));
 });
@@ -504,7 +1033,7 @@ router.put('/accounts/:code', async (req, res) => {
   // Writing to the books is an administrative act rather than one
   // table's permission, so it asks the only question that shape has an
   // answer to: may this role do everything.
-  if (!hasFullAccess(req.user.role)) {
+  if (!mayKeepBooks(req.user.role)) {
     return res.status(403).json({ error: 'forbidden' });
   }
   const account = await db.get(`SELECT * FROM accounts WHERE code = ?`, [req.params.code]);
@@ -540,6 +1069,18 @@ router.put('/accounts/:code', async (req, res) => {
     }
     sets.push('type = ?');
     params.push(req.body.type);
+  }
+  if (req.body?.subtype !== undefined) {
+    // Moving an account to another part of its statement changes where
+    // its figures are listed and nothing about what they are, so it is
+    // allowed whatever has been posted - within the account's own type.
+    const type = sets.includes('type = ?') ? req.body.type : account.type;
+    const subtype = req.body.subtype ? String(req.body.subtype) : null;
+    if (subtype && !SUBTYPES[type].includes(subtype)) {
+      return res.status(400).json({ error: `a ${type} account is one of: ${SUBTYPES[type].join(', ')}` });
+    }
+    sets.push('subtype = ?');
+    params.push(subtype);
   }
   if (req.body?.parent_code !== undefined) {
     const parent = req.body.parent_code ? String(req.body.parent_code) : null;
@@ -580,7 +1121,7 @@ router.post('/entries', async (req, res) => {
   // Writing to the books is an administrative act rather than one
   // table's permission, so it asks the only question that shape has an
   // answer to: may this role do everything.
-  if (!hasFullAccess(req.user.role)) {
+  if (!mayKeepBooks(req.user.role)) {
     return res.status(403).json({ error: 'forbidden' });
   }
   const lines = Array.isArray(req.body?.lines) ? req.body.lines : [];
@@ -622,7 +1163,7 @@ router.post('/entries/:id/reverse', async (req, res) => {
   // Writing to the books is an administrative act rather than one
   // table's permission, so it asks the only question that shape has an
   // answer to: may this role do everything.
-  if (!hasFullAccess(req.user.role)) {
+  if (!mayKeepBooks(req.user.role)) {
     return res.status(403).json({ error: 'forbidden' });
   }
   const entry = await db.get(`SELECT * FROM journal_entries WHERE id = ?`, [req.params.id]);
@@ -649,6 +1190,7 @@ router.post('/entries/:id/reverse', async (req, res) => {
         })),
         sourceTable: entry.source_table,
         sourceId: entry.source_id,
+        sourceLabel: entry.source_label,
         reversesId: entry.id,
         user: req.user,
       }));
@@ -661,4 +1203,4 @@ router.post('/entries/:id/reverse', async (req, res) => {
 });
 
 
-module.exports = { router, post };
+module.exports = { router, post, reverseSource };

@@ -26,7 +26,7 @@ const { levelFor } = require('../permissions.js');
 
 const router = express.Router();
 
-const SELECT_COLUMNS = ["id", "active", "address", "code", "contact_person", "country", "name", "note", "opening_balance", "phone", "company_id", "created_at", "updated_at", "(suppliers.opening_balance + COALESCE((SELECT SUM(((supplier_ledger.credit - supplier_ledger.debit))) FROM supplier_ledger WHERE supplier_ledger.supplier_id = suppliers.id), 0)) AS balance"];
+const SELECT_COLUMNS = ["id", "active", "address", "code", "contact_person", "country", "name", "note", "opening_balance", "phone", "company_id", "created_at", "updated_at", "(suppliers.opening_balance + COALESCE((SELECT SUM(((supplier_ledger.credit - supplier_ledger.debit))) FROM supplier_ledger WHERE supplier_ledger.supplier_id = suppliers.id), 0)) AS balance", "(CASE ((suppliers.opening_balance + COALESCE((SELECT SUM(((supplier_ledger.credit - supplier_ledger.debit))) FROM supplier_ledger WHERE supplier_ledger.supplier_id = suppliers.id), 0)) > 0.01) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END) AS we_owe"];
 const WRITABLE_COLUMNS = ["active", "address", "code", "contact_person", "country", "name", "note", "opening_balance", "phone"];
 
 // Optional text an untouched input sent as "" is stored as NULL: "" is a
@@ -73,7 +73,7 @@ const SEQUENCE_COLUMNS = [];
 // Every name a row in the list response can be keyed by: real columns,
 // computed aliases, and joined <relation>_label columns alike. This is
 // the only set ?sort= is allowed to name.
-const SORTABLE_KEYS = new Set(["id", "active", "address", "code", "contact_person", "country", "name", "note", "opening_balance", "phone", "company_id", "created_at", "updated_at", "balance"]);
+const SORTABLE_KEYS = new Set(["id", "active", "address", "code", "contact_person", "country", "name", "note", "opening_balance", "phone", "company_id", "created_at", "updated_at", "balance", "we_owe"]);
 const SEARCH_COLUMNS = ["code", "name", "contact_person", "phone"];
 const DEFAULT_SORT = "name";
 const DEFAULT_DIR = "asc";
@@ -82,7 +82,7 @@ const DEFAULT_DIR = "asc";
 // rather than a no-op, so a typo'd filter never silently returns
 // unfiltered data. A table that declares no filters accepts no ?f[...]
 // at all - the empty set is a rule, not an absence of one.
-const FILTER_FIELDS = new Set(["active", "balance"]);
+const FILTER_FIELDS = new Set(["active", "balance", "we_owe"]);
 const { writingCompany } = require('../companies.js');
 
 // Every read of this table is inside one company, and every write lands
@@ -156,6 +156,10 @@ function buildListQuery(req, level) {
     if (present(f['balance']?.lte)) {
       where.push('balance <= ?');
       whereParams.push(numberValue(f['balance'].lte, 'balance.lte'));
+    }
+    if (present(f['we_owe'])) {
+      where.push('we_owe = ?');
+      whereParams.push(booleanValue(f['we_owe'], 'we_owe'));
     }
   }
 
@@ -416,6 +420,7 @@ router.post('/', async (req, res) => {
         memo: ["Opening payable - ", newRow.name].join(''),
         sourceTable: "suppliers",
         sourceId: info.lastInsertRowid,
+        sourceLabel: newRow.name ?? null,
         user: postUser,
         // The books this posting belongs to are the books of the company
         // the write happened in. A sale in the milk company posts to the

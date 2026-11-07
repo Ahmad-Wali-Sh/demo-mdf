@@ -9,9 +9,10 @@
 // after the record is saved - so from the operator's side it is still one
 // action.
 import { useRef, useState } from 'react';
-import { ActionIcon, Button, Group, Image, Paper, Stack, Text } from '@mantine/core';
-import { IconPhoto, IconPaperclip, IconUpload, IconX } from '@tabler/icons-react';
-import { apiUpload, apiDelete, fileUrl } from '../api/client.js';
+import { ActionIcon, Button, Group, Image, Paper, Stack, Text, UnstyledButton } from '@mantine/core';
+import { useMediaQuery } from '@mantine/hooks';
+import { IconCamera, IconPhoto, IconPaperclip, IconUpload, IconX } from '@tabler/icons-react';
+import { apiUpload, apiDelete, fileUrl, shrinkImage } from '../api/client.js';
 import { useT } from '../i18n.jsx';
 
 function humanSize(bytes) {
@@ -51,6 +52,7 @@ export default function FileField({
   onUploaded,
 }) {
   const t = useT();
+  const phone = useMediaQuery("(max-width: 48em)");
   const inputRef = useRef(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
@@ -65,9 +67,12 @@ export default function FileField({
     .filter(Boolean)
     .join(' · ');
 
-  async function handleFile(file) {
-    if (!file) return;
+  async function handleFile(chosen) {
+    if (!chosen) return;
     setError(null);
+    // A camera photo is made smaller first (api/client.js), so the limit
+    // is checked against what is actually sent.
+    const file = await shrinkImage(chosen);
 
     // Checked here so an oversized file fails instantly rather than after
     // being uploaded - the server enforces the same limit regardless.
@@ -128,6 +133,69 @@ export default function FileField({
 
   const shown = preview ?? (value ? fileUrl(value) : null);
   const hasSomething = Boolean(shown || pendingName);
+  const fileInput = (
+    <input
+      ref={inputRef}
+      type="file"
+      accept={acceptAttr}
+      hidden
+      onChange={(e) => {
+        handleFile(e.currentTarget.files?.[0]);
+        // Reset so choosing the same file twice still fires a change.
+        e.currentTarget.value = '';
+      }}
+    />
+  );
+
+  // A photo on a phone: one big tile - tap it to take or pick a picture,
+  // the picture itself once there is one.
+  if (phone && isImage) {
+    return (
+      <Stack gap={6}>
+        <Text size="sm" fw={600}>
+          {label}
+          {required && (
+            <Text span c="red" ml={2}>
+              *
+            </Text>
+          )}
+        </Text>
+        <UnstyledButton className="photo-tile" data-empty={!shown || undefined} onClick={() => inputRef.current?.click()} disabled={busy}>
+          {shown ? (
+            <Image src={shown} alt={label} className="photo-tile-image" />
+          ) : (
+            <Stack gap={6} align="center">
+              <IconCamera size={30} stroke={1.5} />
+              <Text size="sm" fw={600}>
+                {busy ? t('ui.loading', 'Loading') : t('ui.add_photo', 'Add a photo')}
+              </Text>
+            </Stack>
+          )}
+          {hasSomething && (
+            <ActionIcon
+              className="photo-tile-clear"
+              color="dark"
+              variant="filled"
+              radius="xl"
+              onClick={(e) => {
+                e.stopPropagation();
+                handleClear();
+              }}
+              aria-label={t('ui.remove_named', 'Remove {name}', { name: label })}
+            >
+              <IconX size={16} />
+            </ActionIcon>
+          )}
+        </UnstyledButton>
+        {error && (
+          <Text size="xs" c="red">
+            {error}
+          </Text>
+        )}
+        {fileInput}
+      </Stack>
+    );
+  }
 
   return (
     <Stack gap={4}>
@@ -208,17 +276,7 @@ export default function FileField({
         )}
       </Paper>
 
-      <input
-        ref={inputRef}
-        type="file"
-        accept={acceptAttr}
-        hidden
-        onChange={(e) => {
-          handleFile(e.currentTarget.files?.[0]);
-          // Reset so choosing the same file twice still fires a change.
-          e.currentTarget.value = '';
-        }}
-      />
+      {fileInput}
     </Stack>
   );
 }

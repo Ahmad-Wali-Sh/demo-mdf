@@ -62,6 +62,8 @@ const EMPTY_HEADER = {
   note: '',
 };
 
+const headerPick = (key, value) => ({ [key]: value });
+
 // document.fill: choosing delivery_worker_id loads lines from sales's own list.
 function fillQuery(header) {
   const params = new URLSearchParams({ per_page: '200' });
@@ -475,12 +477,14 @@ function WorkerSettlementsDocumentInner({ record, isNew, id, navigate, queryClie
           const have = new Set(kept.map((l) => String(l.sale_id)));
           const fresh = rows.filter((r) => !have.has(String(r.id)));
           count = fresh.length;
+          // Parenthesised: an arrow function whose body starts with a
+          // brace is a block, not the object this returns.
           const added = fresh.map((r) =>
-            deriveLine({
+            (deriveLine({
               ...emptyLine(),
               amount: r.worker_pending ?? null,
               sale_id: r.id ?? null,
-            }, headerRef.current, queryClient)
+            }, headerRef.current, queryClient))
           );
           const next = [...kept, ...added];
           return next.length > 0 ? next : [emptyLine()];
@@ -697,7 +701,7 @@ function WorkerSettlementsDocumentInner({ record, isNew, id, navigate, queryClie
             label={t("worker_settlements.delivery_worker", "Delivery Worker")}
             required={ false }
             value={header.delivery_worker_id}
-            onChange={(v) => setHeader((h) => ({ ...h, delivery_worker_id: v }))}
+            onChange={(v, row) => setHeader((h) => ({ ...h, ...headerPick("delivery_worker_id", v, row, queryClient) }))}
             only="&f[is_delivery_worker]=true"
           />
           <DateField
@@ -712,7 +716,7 @@ function WorkerSettlementsDocumentInner({ record, isNew, id, navigate, queryClie
             label={t("worker_settlements.cash_account", "Cash Account")}
             required={ false }
             value={header.cash_account_id}
-            onChange={(v) => setHeader((h) => ({ ...h, cash_account_id: v }))}
+            onChange={(v, row) => setHeader((h) => ({ ...h, ...headerPick("cash_account_id", v, row, queryClient) }))}
             defaultFlag="is_default"
             fillDefault={isNew}
           />
@@ -863,9 +867,9 @@ function WorkerSettlementsDocumentInner({ record, isNew, id, navigate, queryClie
           expression the server's SQL is compiled from; a figure marked
           "as saved" reaches something this page does not hold, and says
           so rather than pretending. */}
-      <Card {...styleTokens.surface}>
-        <Group gap="xl" wrap="wrap">
-          <Stack gap={2}>
+      <Card {...styleTokens.surface} className="doc-totals" data-layout={styleTokens.docTotals}>
+        <Group gap="xl" wrap="wrap" className="doc-totals-list">
+          <Stack gap={2} className="doc-total">
             <Text size="xs" c="dimmed" tt="uppercase" fw={600}>
               {t("worker_settlements.total_amount", "Total Amount")}
             </Text>
@@ -873,7 +877,7 @@ function WorkerSettlementsDocumentInner({ record, isNew, id, navigate, queryClie
               {formatValue(liveTotals.total_amount, "decimal")}
             </Text>
           </Stack>
-          <Stack gap={2}>
+          <Stack gap={2} className="doc-total">
             <Text size="xs" c="dimmed" tt="uppercase" fw={600}>
               {t("worker_settlements.total_base", "Total Base")}
             </Text>
@@ -881,7 +885,7 @@ function WorkerSettlementsDocumentInner({ record, isNew, id, navigate, queryClie
               {formatValue(liveTotals.total_base, "decimal")}
             </Text>
           </Stack>
-          <Stack gap={2}>
+          <Stack gap={2} className="doc-total">
             <Text size="xs" c="dimmed" tt="uppercase" fw={600}>
               {t("worker_settlements.line_count", "Line Count")}
             </Text>

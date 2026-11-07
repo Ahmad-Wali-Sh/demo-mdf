@@ -21,6 +21,7 @@ import { Button, Group, Modal, NumberInput, SegmentedControl, Select, Stack, Swi
 import { notifications } from '@mantine/notifications';
 import { apiGet, apiPost } from '../api/client.js';
 import LookupSelect from './LookupSelect.jsx';
+import AccountField from './AccountField.jsx';
 import { useT } from '../i18n.jsx';
 
 export default function TransitionBar({
@@ -45,6 +46,13 @@ export default function TransitionBar({
   // and then hands the move here, so it goes through the same checks.
   // A new n is a new request.
   start: startRequest,
+  // only: offer just the moves into these states - what a list row or a
+  // board card carries (QuickStep). The rest are on the record's page.
+  only,
+  // record: the record being moved, when the caller has it. A move that
+  // asks for a value starts from the one the record already holds - the
+  // category a rule suggested for a bank line - rather than from nothing.
+  record,
   size = 'sm',
 }) {
   // `say` rather than `t`: this component maps the transition list with
@@ -64,6 +72,7 @@ export default function TransitionBar({
     // A wildcard must not offer a move to where the record already is.
     if (t.to === current) return false;
     if (t.roles && role && !t.roles.includes(role)) return false;
+    if (only && !only.includes(t.to)) return false;
     return true;
   });
 
@@ -83,7 +92,15 @@ export default function TransitionBar({
       // Enums start on their first value: "cash" is the usual answer to
       // "how was it paid", and a dialog that opens with nothing chosen is
       // a dialog that is submitted with nothing chosen.
-      setAnswers(Object.fromEntries(transition.ask.map((f) => [f.key, f.kind === 'enum' ? f.values[0] : f.kind === 'boolean' ? false : ''])));
+      setAnswers(
+        Object.fromEntries(
+          transition.ask.map((f) => {
+            const held = record?.[f.key];
+            if (held !== null && held !== undefined && held !== '') return [f.key, f.kind === 'boolean' ? Boolean(held) : held];
+            return [f.key, f.kind === 'enum' ? f.values[0] : f.kind === 'boolean' ? false : ''];
+          }),
+        ),
+      );
       setAsking(transition);
       return;
     }
@@ -196,6 +213,9 @@ export function AskInput({ field, value, onChange, say }) {
   switch (field.kind) {
     case 'relation':
       return <AskRelation field={field} label={label} required={required} value={value} onChange={onChange} />;
+    // An account of the chart: the same picker a form draws for it.
+    case 'account':
+      return <AccountField label={label} required={required} value={value} onChange={onChange} />;
     case 'enum': {
       const data = field.values.map((v) => ({ value: v, label: say(`${field.labelKey}.${v}`, humanizeValue(v)) }));
       // Buttons while they fit on a phone, a dropdown beyond that.

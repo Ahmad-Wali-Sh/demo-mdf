@@ -328,7 +328,7 @@ const TABLES = [
       { key: "over_limit", label: "Over Limit", kind: "boolean" },
     ],
     exportable: ["code", "name", "shop_name", "phone", "balance", "over_limit"],
-    sortKeys: ["id", "active", "address", "code", "credit_limit", "is_default", "name", "note", "opening_balance", "phone", "phone_2", "shop_name", "company_id", "city_id", "created_at", "updated_at", "balance", "over_limit", "title", "city_label"],
+    sortKeys: ["id", "active", "address", "code", "credit_limit", "is_default", "name", "note", "opening_balance", "phone", "phone_2", "shop_name", "company_id", "city_id", "created_at", "updated_at", "balance", "over_limit", "owes_us", "title", "city_label"],
     searchable: true,
     filters: [
       {
@@ -346,6 +346,11 @@ const TABLES = [
       {
         field: "over_limit",
         label: "Over Limit",
+        type: "boolean",
+      },
+      {
+        field: "owes_us",
+        label: "Owes Us",
         type: "boolean",
       },
       {
@@ -738,7 +743,7 @@ const TABLES = [
         label: "Purchase",
         type: "select",
         optionsTable: "purchases",
-        optionsLabelKey: "purchase_no",
+        optionsLabelKey: "title",
       },
       {
         field: "stock_item",
@@ -823,10 +828,13 @@ const TABLES = [
       { key: "supplier_label", label: "Supplier", kind: "string" },
       { key: "bill_no", label: "Bill No", kind: "string" },
       { key: "net_total_base", label: "Net Total Base", kind: "decimal" },
+      { key: "paid_base", label: "Paid Base", kind: "decimal" },
+      { key: "remaining_base", label: "Remaining Base", kind: "decimal" },
+      { key: "pay_status", label: "Pay Status", kind: "enum" },
       { key: "status", label: "Status", kind: "enum" },
     ],
-    exportable: ["purchase_no", "purchase_date", "supplier_label", "bill_no", "net_total_base", "status"],
-    sortKeys: ["id", "bill_no", "currency", "discount_amount", "discount_percent", "exchange_rate", "freight", "note", "posted_total", "purchase_date", "purchase_no", "status", "company_id", "supplier_id", "created_at", "updated_at", "discount_total", "gross_total", "item_count", "net_total", "net_total_base", "total_qty", "supplier_label"],
+    exportable: ["purchase_no", "purchase_date", "supplier_label", "bill_no", "net_total_base", "paid_base", "remaining_base", "pay_status", "status"],
+    sortKeys: ["id", "bill_no", "currency", "discount_amount", "discount_percent", "exchange_rate", "freight", "note", "posted_total", "purchase_date", "purchase_no", "status", "company_id", "supplier_id", "created_at", "updated_at", "discount_total", "gross_total", "item_count", "net_total", "net_total_base", "owing", "paid_base", "pay_status", "remaining_base", "title", "total_qty", "supplier_label"],
     searchable: true,
     filters: [
       {
@@ -841,6 +849,17 @@ const TABLES = [
         label: "Status",
         type: "select",
         options: [{ value: "draft", label: "draft" }, { value: "posted", label: "posted" }, { value: "cancelled", label: "cancelled" }],
+      },
+      {
+        field: "pay_status",
+        label: "Pay Status",
+        type: "select",
+        options: [{ value: "not_posted", label: "not_posted" }, { value: "unpaid", label: "unpaid" }, { value: "partly_paid", label: "partly_paid" }, { value: "paid", label: "paid" }],
+      },
+      {
+        field: "owing",
+        label: "Owing",
+        type: "boolean",
       },
       {
         field: "purchase_date",
@@ -1116,9 +1135,24 @@ const TABLES = [
       { key: "status", label: "Status", kind: "enum" },
     ],
     exportable: ["sale_no", "sale_date", "customer_label", "customer_name", "net_total_base", "payment", "balance_due", "delivery_worker_label", "worker_pending", "status"],
-    sortKeys: ["id", "currency", "customer_name", "customer_phone", "discount_amount", "discount_percent", "due_date", "exchange_rate", "goods_taken", "note", "paid_now", "payment", "posted_commission", "posted_cost", "posted_paid", "posted_total", "sale_date", "sale_no", "status", "company_id", "cash_account_id", "customer_id", "delivery_worker_id", "warehouse_id", "created_at", "updated_at", "balance_due", "commission_on_sheet", "commission_total", "delivered_qty", "discount_total", "gross_profit", "gross_total", "item_count", "net_total", "net_total_base", "paid_base", "total_cost", "total_qty", "worker_amount", "worker_pending", "worker_received", "cash_account_label", "customer_label", "delivery_worker_label", "warehouse_label"],
+    sortKeys: ["id", "currency", "customer_name", "customer_phone", "discount_amount", "discount_percent", "due_date", "exchange_rate", "goods_taken", "note", "paid_now", "payment", "posted_commission", "posted_cost", "posted_paid", "posted_total", "sale_date", "sale_no", "status", "company_id", "cash_account_id", "customer_id", "delivery_worker_id", "warehouse_id", "created_at", "updated_at", "balance_due", "buyer", "commission_on_sheet", "commission_total", "delivered_qty", "discount_total", "gross_profit", "gross_total", "is_unpaid", "item_count", "net_total", "net_total_base", "paid_base", "to_deliver", "total_cost", "total_qty", "with_worker", "worker_amount", "worker_pending", "worker_received", "cash_account_label", "customer_label", "delivery_worker_label", "warehouse_label"],
     searchable: true,
     filters: [
+      {
+        field: "is_unpaid",
+        label: "Is Unpaid",
+        type: "boolean",
+      },
+      {
+        field: "with_worker",
+        label: "With Worker",
+        type: "boolean",
+      },
+      {
+        field: "to_deliver",
+        label: "To Deliver",
+        type: "boolean",
+      },
       {
         field: "customer",
         label: "Customer",
@@ -1402,14 +1436,30 @@ const TABLES = [
     columns: [
       { key: "transfer_no", label: "Transfer No", kind: "sequence" },
       { key: "transfer_date", label: "Transfer Date", kind: "date" },
+      { key: "from_warehouse_label", label: "From Warehouse", kind: "string" },
+      { key: "to_warehouse_label", label: "To Warehouse", kind: "string" },
       { key: "carried_by", label: "Carried By", kind: "string" },
       { key: "item_count", label: "Item Count", kind: "int" },
       { key: "total_qty", label: "Total Qty", kind: "decimal" },
     ],
-    exportable: ["transfer_no", "transfer_date", "carried_by", "item_count", "total_qty"],
-    sortKeys: ["id", "carried_by", "note", "transfer_date", "transfer_no", "company_id", "created_at", "updated_at", "item_count", "total_qty"],
+    exportable: ["transfer_no", "transfer_date", "from_warehouse_label", "to_warehouse_label", "carried_by", "item_count", "total_qty"],
+    sortKeys: ["id", "carried_by", "note", "transfer_date", "transfer_no", "company_id", "from_warehouse_id", "to_warehouse_id", "created_at", "updated_at", "item_count", "total_qty", "from_warehouse_label", "to_warehouse_label"],
     searchable: true,
     filters: [
+      {
+        field: "from_warehouse",
+        label: "From Warehouse",
+        type: "select",
+        optionsTable: "warehouses",
+        optionsLabelKey: "name",
+      },
+      {
+        field: "to_warehouse",
+        label: "To Warehouse",
+        type: "select",
+        optionsTable: "warehouses",
+        optionsLabelKey: "name",
+      },
       {
         field: "transfer_date",
         label: "Transfer Date",
@@ -1467,15 +1517,16 @@ const TABLES = [
       { key: "payment_no", label: "Payment No", kind: "sequence" },
       { key: "payment_date", label: "Payment Date", kind: "date" },
       { key: "supplier_label", label: "Supplier", kind: "string" },
+      { key: "purchase_label", label: "Purchase", kind: "string" },
+      { key: "bill_no", label: "Bill No", kind: "string" },
       { key: "cash_account_label", label: "Cash Account", kind: "string" },
       { key: "method", label: "Method", kind: "enum" },
       { key: "currency", label: "Currency", kind: "enum" },
       { key: "amount", label: "Amount", kind: "decimal" },
       { key: "amount_base", label: "Amount Base", kind: "decimal" },
-      { key: "ref_no", label: "Ref No", kind: "string" },
     ],
-    exportable: ["payment_no", "payment_date", "supplier_label", "cash_account_label", "method", "currency", "amount", "amount_base", "ref_no"],
-    sortKeys: ["id", "amount", "amount_base", "currency", "exchange_rate", "method", "note", "payment_date", "payment_no", "ref_no", "company_id", "cash_account_id", "supplier_id", "created_at", "updated_at", "cash_account_label", "supplier_label"],
+    exportable: ["payment_no", "payment_date", "supplier_label", "purchase_label", "bill_no", "cash_account_label", "method", "currency", "amount", "amount_base"],
+    sortKeys: ["id", "amount", "amount_base", "bill_no", "currency", "exchange_rate", "method", "note", "payment_date", "payment_no", "ref_no", "company_id", "cash_account_id", "purchase_id", "supplier_id", "created_at", "updated_at", "cash_account_label", "purchase_label", "supplier_label"],
     searchable: true,
     filters: [
       {
@@ -1484,6 +1535,18 @@ const TABLES = [
         type: "select",
         optionsTable: "suppliers",
         optionsLabelKey: "name",
+      },
+      {
+        field: "purchase",
+        label: "Purchase",
+        type: "select",
+        optionsTable: "purchases",
+        optionsLabelKey: "title",
+      },
+      {
+        field: "bill_no",
+        label: "Bill No",
+        type: "contains",
       },
       {
         field: "cash_account",
@@ -1529,7 +1592,7 @@ const TABLES = [
       { key: "active", label: "Active", kind: "boolean" },
     ],
     exportable: ["code", "name", "contact_person", "phone", "country", "balance", "active"],
-    sortKeys: ["id", "active", "address", "code", "contact_person", "country", "name", "note", "opening_balance", "phone", "company_id", "created_at", "updated_at", "balance"],
+    sortKeys: ["id", "active", "address", "code", "contact_person", "country", "name", "note", "opening_balance", "phone", "company_id", "created_at", "updated_at", "balance", "we_owe"],
     searchable: true,
     filters: [
       {
@@ -1541,6 +1604,11 @@ const TABLES = [
         field: "balance",
         label: "Balance",
         type: "range",
+      },
+      {
+        field: "we_owe",
+        label: "We Owe",
+        type: "boolean",
       },
     ],
   },

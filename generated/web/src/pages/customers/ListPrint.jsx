@@ -43,6 +43,7 @@ const FILTERS = [
   { field: "city", labelKey: "customers.city", label: "City", type: "select" },
   { field: "active", labelKey: "customers.active", label: "Active", type: "boolean" },
   { field: "over_limit", labelKey: "customers.over_limit", label: "Over Limit", type: "boolean" },
+  { field: "owes_us", labelKey: "customers.owes_us", label: "Owes Us", type: "boolean" },
   { field: "balance", labelKey: "customers.balance", label: "Balance", type: "range" },
 ];
 

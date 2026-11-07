@@ -68,7 +68,7 @@ const SEQUENCE_COLUMNS = ["voucher_no"];
 const SORTABLE_KEYS = new Set(["id", "currency", "description", "exchange_rate", "expense_date", "note", "ref_no", "voucher_no", "company_id", "created_at", "updated_at", "line_count", "total_amount", "total_base"]);
 const SEARCH_COLUMNS = ["voucher_no", "description", "ref_no"];
 const DEFAULT_SORT = "expense_date";
-const DEFAULT_DIR = "asc";
+const DEFAULT_DIR = "desc";
 
 // Compiled from ui.filters. A ?f[...] key outside this set is a 400
 // rather than a no-op, so a typo'd filter never silently returns
@@ -254,6 +254,7 @@ async function insertLine(parentId, line, postUser, postCompany) {
         memo: ["Expense ", need(expense, "expense_lines", "expense").voucher_no, " - ", need(expense_head, "expense_lines", "expense_head").name].join(''),
         sourceTable: "expense_lines",
         sourceId: info.lastInsertRowid,
+        sourceLabel: null,
         user: postUser,
         // The books this posting belongs to are the books of the company
         // the write happened in. A sale in the milk company posts to the
@@ -304,6 +305,7 @@ async function updateLine(oldRow, line, postUser, postCompany) {
         memo: ["Correction of expense ", need(expense, "expense_lines", "expense").voucher_no].join(''),
         sourceTable: "expense_lines",
         sourceId: newRow.id,
+        sourceLabel: null,
         user: postUser,
         // The books this posting belongs to are the books of the company
         // the write happened in. A sale in the milk company posts to the
@@ -333,6 +335,7 @@ async function deleteLine(oldRow, postUser, postCompany) {
         memo: ["Reversal of expense line ", need(expense, "expense_lines", "expense").voucher_no].join(''),
         sourceTable: "expense_lines",
         sourceId: oldRow.id,
+        sourceLabel: null,
         user: postUser,
         // The books this posting belongs to are the books of the company
         // the write happened in. A sale in the milk company posts to the

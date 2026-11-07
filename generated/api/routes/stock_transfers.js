@@ -15,6 +15,7 @@ const {
   filterKeys,
   Forbidden,
   present,
+  numberValue,
   stringValue,
 } = require('../list.js');
 const { EXPORT_ROW_LIMIT, sendExport } = require('../export.js');
@@ -36,8 +37,8 @@ function need(row, table, relation) {
 
 const router = express.Router();
 
-const SELECT_COLUMNS = ["id", "carried_by", "note", "transfer_date", "transfer_no", "company_id", "created_at", "updated_at", "(SELECT COUNT(*) FROM stock_transfer_lines WHERE stock_transfer_lines.stock_transfer_id = stock_transfers.id) AS item_count", "COALESCE((SELECT SUM(stock_transfer_lines.quantity) FROM stock_transfer_lines WHERE stock_transfer_lines.stock_transfer_id = stock_transfers.id), 0) AS total_qty"];
-const WRITABLE_COLUMNS = ["carried_by", "note", "transfer_date"];
+const SELECT_COLUMNS = ["id", "carried_by", "note", "transfer_date", "transfer_no", "company_id", "from_warehouse_id", "to_warehouse_id", "created_at", "updated_at", "(SELECT COUNT(*) FROM stock_transfer_lines WHERE stock_transfer_lines.stock_transfer_id = stock_transfers.id) AS item_count", "COALESCE((SELECT SUM(stock_transfer_lines.quantity) FROM stock_transfer_lines WHERE stock_transfer_lines.stock_transfer_id = stock_transfers.id), 0) AS total_qty", "(SELECT warehouses.name FROM warehouses WHERE warehouses.id = stock_transfers.from_warehouse_id) AS from_warehouse_label", "(SELECT warehouses.name FROM warehouses WHERE warehouses.id = stock_transfers.to_warehouse_id) AS to_warehouse_label"];
+const WRITABLE_COLUMNS = ["carried_by", "note", "transfer_date", "from_warehouse_id", "to_warehouse_id"];
 
 // Optional text an untouched input sent as "" is stored as NULL: "" is a
 // value, and two records without a phone would otherwise collide on a
@@ -46,6 +47,16 @@ const BLANK_IS_NULL = ["carried_by", "note"];
 function blanksToNull(body) {
   for (const c of BLANK_IS_NULL) {
     if (typeof body[c] === 'string' && body[c].trim() === '') body[c] = null;
+  }
+}
+
+// A relation that arrived empty starts from its table's default row -
+// the usual cash box, the walk-in customer. Only an EMPTY one: a choice
+// somebody made is never overruled.
+async function fillDefaultRows(row, companyId) {
+  if (row.from_warehouse_id === undefined || row.from_warehouse_id === null || row.from_warehouse_id === '') {
+    const found = await db.get("SELECT id FROM warehouses WHERE is_default = 1 AND company_id = ? ORDER BY id LIMIT 1", [companyId ?? null]);
+    if (found) row.from_warehouse_id = found.id;
   }
 }
 // Set by the route from the session, so it is not writable by a client -
@@ -63,16 +74,16 @@ const SEQUENCE_COLUMNS = ["transfer_no"];
 // Every name a row in the list response can be keyed by: real columns,
 // computed aliases, and joined <relation>_label columns alike. This is
 // the only set ?sort= is allowed to name.
-const SORTABLE_KEYS = new Set(["id", "carried_by", "note", "transfer_date", "transfer_no", "company_id", "created_at", "updated_at", "item_count", "total_qty"]);
+const SORTABLE_KEYS = new Set(["id", "carried_by", "note", "transfer_date", "transfer_no", "company_id", "from_warehouse_id", "to_warehouse_id", "created_at", "updated_at", "item_count", "total_qty", "from_warehouse_label", "to_warehouse_label"]);
 const SEARCH_COLUMNS = ["transfer_no", "carried_by", "note"];
 const DEFAULT_SORT = "transfer_date";
-const DEFAULT_DIR = "asc";
+const DEFAULT_DIR = "desc";
 
 // Compiled from ui.filters. A ?f[...] key outside this set is a 400
 // rather than a no-op, so a typo'd filter never silently returns
 // unfiltered data. A table that declares no filters accepts no ?f[...]
 // at all - the empty set is a rule, not an absence of one.
-const FILTER_FIELDS = new Set(["transfer_date"]);
+const FILTER_FIELDS = new Set(["from_warehouse", "to_warehouse", "transfer_date"]);
 const { writingCompany } = require('../companies.js');
 
 // Every read of this table is inside one company, and every write lands
@@ -87,6 +98,32 @@ function companyWhere(req, where, params, prefix) {
   params.push(req.company.id);
 }
 const SELECT_SQL = `SELECT ${SELECT_COLUMNS.join(', ')} FROM stock_transfers`;
+
+// What this row points at has to be in the same company as this row.
+//
+// The pickers only ever offer the active company's rows, so this is not
+// about ordinary use: it is about an API client, and about a form left
+// open across a company switch. Both are invisible failures otherwise -
+// a milk invoice quietly carrying a tablet product is two individually
+// valid rows and one wrong document.
+async function crossCompany(body, companyId) {
+  if (companyId === null) return null;
+  if (body.from_warehouse_id !== undefined && body.from_warehouse_id !== null) {
+    const row = await db.get('SELECT company_id FROM warehouses WHERE id = ?', [body.from_warehouse_id]);
+    if (!row) return 'that From Warehouse no longer exists';
+    if (row.company_id !== companyId) {
+      return 'that From Warehouse belongs to another company and cannot be used here';
+    }
+  }
+  if (body.to_warehouse_id !== undefined && body.to_warehouse_id !== null) {
+    const row = await db.get('SELECT company_id FROM warehouses WHERE id = ?', [body.to_warehouse_id]);
+    if (!row) return 'that To Warehouse no longer exists';
+    if (row.company_id !== companyId) {
+      return 'that To Warehouse belongs to another company and cannot be used here';
+    }
+  }
+  return null;
+}
 
 
 const DELETE_SQL = `DELETE FROM stock_transfers WHERE id = ?`;
@@ -202,15 +239,14 @@ async function insertLine(parentId, line) {
   const newRow = body;
   const from_item = newRow?.from_item_id == null ? null : await db.get("SELECT id, cost_price, pieces, quantity, company_id, product_id, sheet_item_id, sheet_product_id, warehouse_id, created_at, updated_at, (stock_items.quantity + (CASE WHEN (((CASE (stock_items.pieces > 1) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) THEN (COALESCE((SELECT stock_items_sheet_item.quantity FROM stock_items AS stock_items_sheet_item WHERE stock_items_sheet_item.id = stock_items.sheet_item_id), 0) * stock_items.pieces) ELSE 0 END)) AS available, (SELECT products.commission_percent FROM products WHERE products.id = stock_items.product_id) AS commission_percent, (CASE WHEN (((CASE (stock_items.pieces = 2) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) THEN stock_items.quantity ELSE 0 END) AS half_qty, (SELECT products.is_service FROM products WHERE products.id = stock_items.product_id) AS is_service, (SELECT products.sale_price FROM products WHERE products.id = stock_items.product_id) AS sale_price, ROUND(CAST((CAST(stock_items.quantity AS DOUBLE PRECISION) / stock_items.pieces) AS NUMERIC), 4) AS sheet_equiv, (CASE WHEN (((CASE (stock_items.pieces > 1) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) THEN COALESCE((SELECT stock_items_sheet_item.quantity FROM stock_items AS stock_items_sheet_item WHERE stock_items_sheet_item.id = stock_items.sheet_item_id), 0) ELSE 0 END) AS sheet_stock, (stock_items.quantity * (CASE WHEN (((CASE (stock_items.pieces > 1) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) THEN ROUND(CAST((CAST(COALESCE((SELECT stock_items_sheet_item.cost_price FROM stock_items AS stock_items_sheet_item WHERE stock_items_sheet_item.id = stock_items.sheet_item_id), 0) AS DOUBLE PRECISION) / stock_items.pieces) AS NUMERIC), 2) ELSE stock_items.cost_price END)) AS stock_value, (CASE WHEN (((CASE (stock_items.pieces = 3) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) THEN stock_items.quantity ELSE 0 END) AS third_qty, (CASE WHEN (((SELECT products.is_service FROM products WHERE products.id = stock_items.product_id)) <> 0) THEN (SELECT products.name FROM products WHERE products.id = stock_items.product_id) ELSE (COALESCE(CAST((SELECT products.name FROM products WHERE products.id = stock_items.product_id) AS TEXT), '') || COALESCE(CAST(' - ' AS TEXT), '') || COALESCE(CAST((SELECT warehouses.name FROM warehouses WHERE warehouses.id = stock_items.warehouse_id) AS TEXT), '')) END) AS title, (CASE WHEN (((CASE (stock_items.pieces > 1) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) THEN ROUND(CAST((CAST(COALESCE((SELECT stock_items_sheet_item.cost_price FROM stock_items AS stock_items_sheet_item WHERE stock_items_sheet_item.id = stock_items.sheet_item_id), 0) AS DOUBLE PRECISION) / stock_items.pieces) AS NUMERIC), 2) ELSE stock_items.cost_price END) AS unit_cost, (SELECT products.name FROM products WHERE products.id = stock_items.product_id) AS product_label, (SELECT ((CASE WHEN (((SELECT products.is_service FROM products WHERE products.id = stock_items_sheet_item.product_id)) <> 0) THEN (SELECT products.name FROM products WHERE products.id = stock_items_sheet_item.product_id) ELSE (COALESCE(CAST((SELECT products.name FROM products WHERE products.id = stock_items_sheet_item.product_id) AS TEXT), '') || COALESCE(CAST(' - ' AS TEXT), '') || COALESCE(CAST((SELECT warehouses.name FROM warehouses WHERE warehouses.id = stock_items_sheet_item.warehouse_id) AS TEXT), '')) END)) FROM stock_items AS stock_items_sheet_item WHERE stock_items_sheet_item.id = stock_items.sheet_item_id) AS sheet_item_label, (SELECT products.name FROM products WHERE products.id = stock_items.sheet_product_id) AS sheet_product_label, (SELECT warehouses.name FROM warehouses WHERE warehouses.id = stock_items.warehouse_id) AS warehouse_label FROM stock_items WHERE id = ?", [newRow.from_item_id]);
   const stock_transfer = newRow?.stock_transfer_id == null ? null : await db.get('SELECT * FROM stock_transfers WHERE id = ?', [newRow.stock_transfer_id]);
-  const to_item = newRow?.to_item_id == null ? null : await db.get('SELECT * FROM stock_items WHERE id = ?', [newRow.to_item_id]);
   if (!((newRow.quantity > 0))) {
     throw new Error("A transfer line has to move some quantity.");
   }
-  if (!((need(from_item, "stock_transfer_lines", "from_item").product_id === need(to_item, "stock_transfer_lines", "to_item").product_id))) {
-    throw new Error("Both stock cards have to be the same product.");
+  if (!((!need(from_item, "stock_transfer_lines", "from_item").is_service))) {
+    throw new Error("A service has no stock to move.");
   }
-  if (!((need(from_item, "stock_transfer_lines", "from_item").warehouse_id !== need(to_item, "stock_transfer_lines", "to_item").warehouse_id))) {
-    throw new Error("Choose two different warehouses.");
+  if (!((need(from_item, "stock_transfer_lines", "from_item").warehouse_id === need(stock_transfer, "stock_transfer_lines", "stock_transfer").from_warehouse_id))) {
+    throw new Error("Pick the product's card in the warehouse the goods leave from.");
   }
   if (!((newRow.quantity <= need(from_item, "stock_transfer_lines", "from_item").quantity))) {
     throw new Error("The source warehouse does not hold that much.");
@@ -222,10 +258,43 @@ async function insertLine(parentId, line) {
   // copies a cost onto itself, or writes a register entry naming the
   // line that caused it, addresses no row at all without this.
   newRow.id = info.lastInsertRowid;
+      // `do: lookup` - the first row that matches, kept whole so the
+      // steps below can read it. Nothing found is an empty object, so
+      // every field of it reads as null rather than throwing.
+      const dest = (await db.get("SELECT * FROM stock_items WHERE ((((CASE ((((CASE (product_id = CAST(? AS INTEGER)) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) AND (((CASE (warehouse_id = CAST(? AS INTEGER)) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0)) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0)) AND company_id IS NOT DISTINCT FROM ? ORDER BY id LIMIT 1", [need(from_item, "stock_transfer_lines", "from_item").product_id, need(stock_transfer, "stock_transfer_lines", "stock_transfer").to_warehouse_id, newRow.company_id])) ?? {};
+      // `do: lookup` - the first row that matches, kept whole so the
+      // steps below can read it. Nothing found is an empty object, so
+      // every field of it reads as null rather than throwing.
+      const board = (await db.get("SELECT * FROM products WHERE ((((CASE (id = CAST(? AS INTEGER)) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0)) AND company_id IS NOT DISTINCT FROM ? ORDER BY id LIMIT 1", [need(from_item, "stock_transfer_lines", "from_item").sheet_product_id, newRow.company_id])) ?? {};
+      // `do: lookup` - the first row that matches, kept whole so the
+      // steps below can read it. Nothing found is an empty object, so
+      // every field of it reads as null rather than throwing.
+      const src_sheet = (!(((dest.id == null) && (need(from_item, "stock_transfer_lines", "from_item").pieces > 1))) ? null : await db.get("SELECT * FROM stock_items WHERE ((((CASE (id = CAST(? AS INTEGER)) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0)) AND company_id IS NOT DISTINCT FROM ? ORDER BY id LIMIT 1", [need(from_item, "stock_transfer_lines", "from_item").sheet_item_id, newRow.company_id])) ?? {};
+      // `do: lookup` - the first row that matches, kept whole so the
+      // steps below can read it. Nothing found is an empty object, so
+      // every field of it reads as null rather than throwing.
+      const dest_sheet = (!(((dest.id == null) && (need(from_item, "stock_transfer_lines", "from_item").pieces > 1))) ? null : await db.get("SELECT * FROM stock_items WHERE ((((CASE ((((CASE (product_id = CAST(? AS INTEGER)) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) AND (((CASE (warehouse_id = CAST(? AS INTEGER)) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0)) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0)) AND company_id IS NOT DISTINCT FROM ? ORDER BY id LIMIT 1", [need(from_item, "stock_transfer_lines", "from_item").sheet_product_id, need(stock_transfer, "stock_transfer_lines", "stock_transfer").to_warehouse_id, newRow.company_id])) ?? {};
+      if ((((dest.id == null) && (need(from_item, "stock_transfer_lines", "from_item").pieces > 1)) && (dest_sheet.id == null))) await db.run("INSERT INTO stock_items (cost_price, pieces, product_id, quantity, sheet_product_id, warehouse_id, company_id) VALUES (COALESCE(CAST(? AS DOUBLE PRECISION), 0), 1, CAST(? AS INTEGER), 0, CAST(? AS INTEGER), CAST(? AS INTEGER), ?)", [src_sheet.cost_price, need(from_item, "stock_transfer_lines", "from_item").sheet_product_id, need(from_item, "stock_transfer_lines", "from_item").sheet_product_id, need(stock_transfer, "stock_transfer_lines", "stock_transfer").to_warehouse_id, newRow.company_id]);
+      // `do: lookup` - the first row that matches, kept whole so the
+      // steps below can read it. Nothing found is an empty object, so
+      // every field of it reads as null rather than throwing.
+      const new_sheet = (!(((dest.id == null) && (need(from_item, "stock_transfer_lines", "from_item").pieces > 1))) ? null : await db.get("SELECT * FROM stock_items WHERE ((((CASE ((((CASE (product_id = CAST(? AS INTEGER)) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) AND (((CASE (warehouse_id = CAST(? AS INTEGER)) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0)) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0)) AND company_id IS NOT DISTINCT FROM ? ORDER BY id LIMIT 1", [need(from_item, "stock_transfer_lines", "from_item").sheet_product_id, need(stock_transfer, "stock_transfer_lines", "stock_transfer").to_warehouse_id, newRow.company_id])) ?? {};
+      if (((dest.id == null) && (need(from_item, "stock_transfer_lines", "from_item").pieces > 1))) await db.run("INSERT INTO stock_items (cost_price, pieces, product_id, quantity, sheet_item_id, sheet_product_id, warehouse_id, company_id) VALUES (0, CAST(? AS INTEGER), CAST(? AS INTEGER), 0, CAST(? AS INTEGER), CAST(? AS INTEGER), CAST(? AS INTEGER), ?)", [need(from_item, "stock_transfer_lines", "from_item").pieces, need(from_item, "stock_transfer_lines", "from_item").product_id, new_sheet.id, need(from_item, "stock_transfer_lines", "from_item").sheet_product_id, need(stock_transfer, "stock_transfer_lines", "stock_transfer").to_warehouse_id, newRow.company_id]);
+      // `as:` - the row this step created, kept by id so a later step
+      // can point at it. Only the id: the rest of the row is what this
+      // step's own `set:` already said.
+      const opened = { id: (((dest.id == null) && (need(from_item, "stock_transfer_lines", "from_item").pieces === 1))) ? (await db.run("INSERT INTO stock_items (cost_price, pieces, product_id, quantity, sheet_product_id, warehouse_id, company_id) VALUES (CAST(? AS DOUBLE PRECISION), 1, CAST(? AS INTEGER), 0, CAST(? AS INTEGER), CAST(? AS INTEGER), ?)", [need(from_item, "stock_transfer_lines", "from_item").cost_price, need(from_item, "stock_transfer_lines", "from_item").product_id, need(from_item, "stock_transfer_lines", "from_item").sheet_product_id, need(stock_transfer, "stock_transfer_lines", "stock_transfer").to_warehouse_id, newRow.company_id])).lastInsertRowid : null };
+      if ((((dest.id == null) && (need(from_item, "stock_transfer_lines", "from_item").pieces === 1)) && (board.half_product_id != null))) await db.run("INSERT INTO stock_items (cost_price, pieces, product_id, quantity, sheet_item_id, sheet_product_id, warehouse_id, company_id) VALUES (0, 2, CAST(? AS INTEGER), 0, CAST(? AS INTEGER), CAST(? AS INTEGER), CAST(? AS INTEGER), ?)", [board.half_product_id, opened.id, need(from_item, "stock_transfer_lines", "from_item").product_id, need(stock_transfer, "stock_transfer_lines", "stock_transfer").to_warehouse_id, newRow.company_id]);
+      if ((((dest.id == null) && (need(from_item, "stock_transfer_lines", "from_item").pieces === 1)) && (board.third_product_id != null))) await db.run("INSERT INTO stock_items (cost_price, pieces, product_id, quantity, sheet_item_id, sheet_product_id, warehouse_id, company_id) VALUES (0, 3, CAST(? AS INTEGER), 0, CAST(? AS INTEGER), CAST(? AS INTEGER), CAST(? AS INTEGER), ?)", [board.third_product_id, opened.id, need(from_item, "stock_transfer_lines", "from_item").product_id, need(stock_transfer, "stock_transfer_lines", "stock_transfer").to_warehouse_id, newRow.company_id]);
+      // `do: lookup` - the first row that matches, kept whole so the
+      // steps below can read it. Nothing found is an empty object, so
+      // every field of it reads as null rather than throwing.
+      const arrive = (await db.get("SELECT * FROM stock_items WHERE ((((CASE ((((CASE (product_id = CAST(? AS INTEGER)) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) AND (((CASE (warehouse_id = CAST(? AS INTEGER)) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0)) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0)) AND company_id IS NOT DISTINCT FROM ? ORDER BY id LIMIT 1", [need(from_item, "stock_transfer_lines", "from_item").product_id, need(stock_transfer, "stock_transfer_lines", "stock_transfer").to_warehouse_id, newRow.company_id])) ?? {};
+      await db.run("UPDATE stock_transfer_lines SET to_item_id = CAST(? AS INTEGER) WHERE (((CASE (id = CAST(? AS INTEGER)) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0)", [arrive.id, newRow.id]);
       await db.run("UPDATE stock_items SET quantity = (quantity - CAST(? AS DOUBLE PRECISION)) WHERE (((CASE (id = CAST(? AS INTEGER)) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0)", [newRow.quantity, newRow.from_item_id]);
-      await db.run("UPDATE stock_items SET cost_price = (CASE WHEN (((CASE (cost_price > 0) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) THEN cost_price ELSE CAST(? AS DOUBLE PRECISION) END), quantity = (quantity + CAST(? AS DOUBLE PRECISION)) WHERE (((CASE (id = CAST(? AS INTEGER)) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0)", [need(from_item, "stock_transfer_lines", "from_item").cost_price, newRow.quantity, newRow.to_item_id]);
+      await db.run("UPDATE stock_items SET cost_price = (CASE WHEN (((CASE (cost_price > 0) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) THEN cost_price ELSE CAST(? AS DOUBLE PRECISION) END), quantity = (quantity + CAST(? AS DOUBLE PRECISION)) WHERE (((CASE (id = CAST(? AS INTEGER)) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0)", [need(from_item, "stock_transfer_lines", "from_item").cost_price, newRow.quantity, arrive.id]);
       await db.run("INSERT INTO stock_moves (doc_no, doc_type, entry_date, in_qty, memo, out_qty, product_id, rate, stock_item_id, warehouse_id, company_id) VALUES (CAST(? AS TEXT), 'transfer_out', CAST(? AS TEXT), 0, 'Transfer out', CAST(? AS DOUBLE PRECISION), CAST(? AS INTEGER), CAST(? AS DOUBLE PRECISION), CAST(? AS INTEGER), CAST(? AS INTEGER), ?)", [need(stock_transfer, "stock_transfer_lines", "stock_transfer").transfer_no, need(stock_transfer, "stock_transfer_lines", "stock_transfer").transfer_date, newRow.quantity, need(from_item, "stock_transfer_lines", "from_item").product_id, need(from_item, "stock_transfer_lines", "from_item").unit_cost, newRow.from_item_id, need(from_item, "stock_transfer_lines", "from_item").warehouse_id, newRow.company_id]);
-      await db.run("INSERT INTO stock_moves (doc_no, doc_type, entry_date, in_qty, memo, out_qty, product_id, rate, stock_item_id, warehouse_id, company_id) VALUES (CAST(? AS TEXT), 'transfer_in', CAST(? AS TEXT), CAST(? AS DOUBLE PRECISION), 'Transfer in', 0, CAST(? AS INTEGER), CAST(? AS DOUBLE PRECISION), CAST(? AS INTEGER), CAST(? AS INTEGER), ?)", [need(stock_transfer, "stock_transfer_lines", "stock_transfer").transfer_no, need(stock_transfer, "stock_transfer_lines", "stock_transfer").transfer_date, newRow.quantity, need(to_item, "stock_transfer_lines", "to_item").product_id, need(from_item, "stock_transfer_lines", "from_item").unit_cost, newRow.to_item_id, need(to_item, "stock_transfer_lines", "to_item").warehouse_id, newRow.company_id]);
+      await db.run("INSERT INTO stock_moves (doc_no, doc_type, entry_date, in_qty, memo, out_qty, product_id, rate, stock_item_id, warehouse_id, company_id) VALUES (CAST(? AS TEXT), 'transfer_in', CAST(? AS TEXT), CAST(? AS DOUBLE PRECISION), 'Transfer in', 0, CAST(? AS INTEGER), CAST(? AS DOUBLE PRECISION), CAST(? AS INTEGER), CAST(? AS INTEGER), ?)", [need(stock_transfer, "stock_transfer_lines", "stock_transfer").transfer_no, need(stock_transfer, "stock_transfer_lines", "stock_transfer").transfer_date, newRow.quantity, need(from_item, "stock_transfer_lines", "from_item").product_id, need(from_item, "stock_transfer_lines", "from_item").unit_cost, arrive.id, need(stock_transfer, "stock_transfer_lines", "stock_transfer").to_warehouse_id, newRow.company_id]);
   return info;
 }
 
@@ -244,15 +313,27 @@ async function updateLine(oldRow, line) {
   if (fields.length === 0) return;
 
   const newRow = { ...oldRow, ...body };
-  if (!(((newRow.from_item_id === oldRow.from_item_id) && (newRow.to_item_id === oldRow.to_item_id)))) {
+  const from_item = newRow?.from_item_id == null ? null : await db.get("SELECT id, cost_price, pieces, quantity, company_id, product_id, sheet_item_id, sheet_product_id, warehouse_id, created_at, updated_at, (stock_items.quantity + (CASE WHEN (((CASE (stock_items.pieces > 1) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) THEN (COALESCE((SELECT stock_items_sheet_item.quantity FROM stock_items AS stock_items_sheet_item WHERE stock_items_sheet_item.id = stock_items.sheet_item_id), 0) * stock_items.pieces) ELSE 0 END)) AS available, (SELECT products.commission_percent FROM products WHERE products.id = stock_items.product_id) AS commission_percent, (CASE WHEN (((CASE (stock_items.pieces = 2) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) THEN stock_items.quantity ELSE 0 END) AS half_qty, (SELECT products.is_service FROM products WHERE products.id = stock_items.product_id) AS is_service, (SELECT products.sale_price FROM products WHERE products.id = stock_items.product_id) AS sale_price, ROUND(CAST((CAST(stock_items.quantity AS DOUBLE PRECISION) / stock_items.pieces) AS NUMERIC), 4) AS sheet_equiv, (CASE WHEN (((CASE (stock_items.pieces > 1) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) THEN COALESCE((SELECT stock_items_sheet_item.quantity FROM stock_items AS stock_items_sheet_item WHERE stock_items_sheet_item.id = stock_items.sheet_item_id), 0) ELSE 0 END) AS sheet_stock, (stock_items.quantity * (CASE WHEN (((CASE (stock_items.pieces > 1) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) THEN ROUND(CAST((CAST(COALESCE((SELECT stock_items_sheet_item.cost_price FROM stock_items AS stock_items_sheet_item WHERE stock_items_sheet_item.id = stock_items.sheet_item_id), 0) AS DOUBLE PRECISION) / stock_items.pieces) AS NUMERIC), 2) ELSE stock_items.cost_price END)) AS stock_value, (CASE WHEN (((CASE (stock_items.pieces = 3) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) THEN stock_items.quantity ELSE 0 END) AS third_qty, (CASE WHEN (((SELECT products.is_service FROM products WHERE products.id = stock_items.product_id)) <> 0) THEN (SELECT products.name FROM products WHERE products.id = stock_items.product_id) ELSE (COALESCE(CAST((SELECT products.name FROM products WHERE products.id = stock_items.product_id) AS TEXT), '') || COALESCE(CAST(' - ' AS TEXT), '') || COALESCE(CAST((SELECT warehouses.name FROM warehouses WHERE warehouses.id = stock_items.warehouse_id) AS TEXT), '')) END) AS title, (CASE WHEN (((CASE (stock_items.pieces > 1) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) THEN ROUND(CAST((CAST(COALESCE((SELECT stock_items_sheet_item.cost_price FROM stock_items AS stock_items_sheet_item WHERE stock_items_sheet_item.id = stock_items.sheet_item_id), 0) AS DOUBLE PRECISION) / stock_items.pieces) AS NUMERIC), 2) ELSE stock_items.cost_price END) AS unit_cost, (SELECT products.name FROM products WHERE products.id = stock_items.product_id) AS product_label, (SELECT ((CASE WHEN (((SELECT products.is_service FROM products WHERE products.id = stock_items_sheet_item.product_id)) <> 0) THEN (SELECT products.name FROM products WHERE products.id = stock_items_sheet_item.product_id) ELSE (COALESCE(CAST((SELECT products.name FROM products WHERE products.id = stock_items_sheet_item.product_id) AS TEXT), '') || COALESCE(CAST(' - ' AS TEXT), '') || COALESCE(CAST((SELECT warehouses.name FROM warehouses WHERE warehouses.id = stock_items_sheet_item.warehouse_id) AS TEXT), '')) END)) FROM stock_items AS stock_items_sheet_item WHERE stock_items_sheet_item.id = stock_items.sheet_item_id) AS sheet_item_label, (SELECT products.name FROM products WHERE products.id = stock_items.sheet_product_id) AS sheet_product_label, (SELECT warehouses.name FROM warehouses WHERE warehouses.id = stock_items.warehouse_id) AS warehouse_label FROM stock_items WHERE id = ?", [newRow.from_item_id]);
+  const stock_transfer = newRow?.stock_transfer_id == null ? null : await db.get('SELECT * FROM stock_transfers WHERE id = ?', [newRow.stock_transfer_id]);
+  const to_item = newRow?.to_item_id == null ? null : await db.get('SELECT * FROM stock_items WHERE id = ?', [newRow.to_item_id]);
+  if (!((newRow.from_item_id === oldRow.from_item_id))) {
     throw new Error("To move a different product, remove this line and add a new one.");
+  }
+  if (!((newRow.quantity > 0))) {
+    throw new Error("A transfer line has to move some quantity.");
+  }
+  if (!(((newRow.quantity - oldRow.quantity) <= need(from_item, "stock_transfer_lines", "from_item").quantity))) {
+    throw new Error("The source warehouse does not hold that much.");
   }
 
   const assignments = fields.map((c) => `${c} = ?`).join(', ');
   const values = fields.map((c) => toSQLite(body[c]));
   await db.run(`UPDATE stock_transfer_lines SET ${assignments} WHERE id = ?`, [...values, oldRow.id]);
+      await db.run("UPDATE stock_transfer_lines SET to_item_id = CAST(? AS INTEGER) WHERE (((CASE (id = CAST(? AS INTEGER)) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0)", [oldRow.to_item_id, newRow.id]);
       await db.run("UPDATE stock_items SET quantity = ((quantity + CAST(? AS DOUBLE PRECISION)) - CAST(? AS DOUBLE PRECISION)) WHERE (((CASE (id = CAST(? AS INTEGER)) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0)", [oldRow.quantity, newRow.quantity, newRow.from_item_id]);
-      await db.run("UPDATE stock_items SET quantity = ((quantity - CAST(? AS DOUBLE PRECISION)) + CAST(? AS DOUBLE PRECISION)) WHERE (((CASE (id = CAST(? AS INTEGER)) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0)", [oldRow.quantity, newRow.quantity, newRow.to_item_id]);
+      await db.run("UPDATE stock_items SET quantity = ((quantity - CAST(? AS DOUBLE PRECISION)) + CAST(? AS DOUBLE PRECISION)) WHERE (((CASE (id = CAST(? AS INTEGER)) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0)", [oldRow.quantity, newRow.quantity, oldRow.to_item_id]);
+      if ((newRow.quantity !== oldRow.quantity)) await db.run("INSERT INTO stock_moves (doc_no, doc_type, entry_date, in_qty, memo, out_qty, product_id, rate, stock_item_id, warehouse_id, company_id) VALUES (CAST(? AS TEXT), 'correction', to_char(CURRENT_DATE, 'YYYY-MM-DD'), (CASE WHEN (((CASE (CAST(? AS DOUBLE PRECISION) > CAST(? AS DOUBLE PRECISION)) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) THEN (CAST(? AS DOUBLE PRECISION) - CAST(? AS DOUBLE PRECISION)) ELSE 0 END), 'Transfer line changed', (CASE WHEN (((CASE (CAST(? AS DOUBLE PRECISION) > CAST(? AS DOUBLE PRECISION)) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) THEN (CAST(? AS DOUBLE PRECISION) - CAST(? AS DOUBLE PRECISION)) ELSE 0 END), CAST(? AS INTEGER), CAST(? AS DOUBLE PRECISION), CAST(? AS INTEGER), CAST(? AS INTEGER), ?)", [need(stock_transfer, "stock_transfer_lines", "stock_transfer").transfer_no, oldRow.quantity, newRow.quantity, oldRow.quantity, newRow.quantity, newRow.quantity, oldRow.quantity, newRow.quantity, oldRow.quantity, need(from_item, "stock_transfer_lines", "from_item").product_id, need(from_item, "stock_transfer_lines", "from_item").unit_cost, newRow.from_item_id, need(from_item, "stock_transfer_lines", "from_item").warehouse_id, newRow.company_id]);
+      if ((newRow.quantity !== oldRow.quantity)) await db.run("INSERT INTO stock_moves (doc_no, doc_type, entry_date, in_qty, memo, out_qty, product_id, rate, stock_item_id, warehouse_id, company_id) VALUES (CAST(? AS TEXT), 'correction', to_char(CURRENT_DATE, 'YYYY-MM-DD'), (CASE WHEN (((CASE (CAST(? AS DOUBLE PRECISION) > CAST(? AS DOUBLE PRECISION)) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) THEN (CAST(? AS DOUBLE PRECISION) - CAST(? AS DOUBLE PRECISION)) ELSE 0 END), 'Transfer line changed', (CASE WHEN (((CASE (CAST(? AS DOUBLE PRECISION) > CAST(? AS DOUBLE PRECISION)) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) THEN (CAST(? AS DOUBLE PRECISION) - CAST(? AS DOUBLE PRECISION)) ELSE 0 END), CAST(? AS INTEGER), CAST(? AS DOUBLE PRECISION), CAST(? AS INTEGER), CAST(? AS INTEGER), ?)", [need(stock_transfer, "stock_transfer_lines", "stock_transfer").transfer_no, newRow.quantity, oldRow.quantity, newRow.quantity, oldRow.quantity, oldRow.quantity, newRow.quantity, oldRow.quantity, newRow.quantity, need(to_item, "stock_transfer_lines", "to_item").product_id, need(from_item, "stock_transfer_lines", "from_item").unit_cost, oldRow.to_item_id, need(to_item, "stock_transfer_lines", "to_item").warehouse_id, newRow.company_id]);
 }
 
 async function deleteLine(oldRow) {
@@ -342,6 +423,14 @@ function buildListQuery(req, level) {
     }
 
     const f = filterKeys(req.query, FILTER_FIELDS);
+    if (present(f['from_warehouse'])) {
+      where.push('from_warehouse_id = ?');
+      whereParams.push(numberValue(f['from_warehouse'], 'from_warehouse'));
+    }
+    if (present(f['to_warehouse'])) {
+      where.push('to_warehouse_id = ?');
+      whereParams.push(numberValue(f['to_warehouse'], 'to_warehouse'));
+    }
     // Dates are stored as ISO text, so these are string comparisons -
     // which is precisely why ISO is the storage format.
     if (present(f['transfer_date']?.from)) {
@@ -398,6 +487,8 @@ router.get('/', async (req, res) => {
 const EXPORT_COLUMNS = [
   { key: "transfer_no", label: "Transfer No", kind: "sequence" },
   { key: "transfer_date", label: "Transfer Date", kind: "date" },
+  { key: "from_warehouse_label", label: "From Warehouse", kind: "string" },
+  { key: "to_warehouse_label", label: "To Warehouse", kind: "string" },
   { key: "carried_by", label: "Carried By", kind: "string" },
   { key: "item_count", label: "Item Count", kind: "int" },
   { key: "total_qty", label: "Total Qty", kind: "decimal" },
@@ -526,6 +617,11 @@ router.post('/', async (req, res) => {
   } catch (err) {
     return res.status(err.status ?? 400).json({ error: err.message });
   }
+  {
+    const wrong = await crossCompany(body, req.company.id);
+    if (wrong) return res.status(400).json({ error: wrong });
+  }
+  await fillDefaultRows(body, req.company ? req.company.id : null);
   // The day the record is entered, when nobody chose another.
   if (body.transfer_date === undefined || body.transfer_date === null || body.transfer_date === '') body.transfer_date = new Date().toLocaleDateString('en-CA');
   let lines;
@@ -561,6 +657,13 @@ router.post('/', async (req, res) => {
   }
 
   try {
+    // "new" is the incoming record itself - on_create has no existing
+    // row to read back, so guards and actions see exactly what's about
+    // to be written, not a re-fetched copy.
+    const newRow = body;
+    if (!((newRow.from_warehouse_id !== newRow.to_warehouse_id))) {
+      throw new Error("Choose two different warehouses.");
+    }
     const txn = async () => {
     return db.tx(async () => {
       // Allocated here, inside the transaction, so a failure anywhere
@@ -577,6 +680,13 @@ router.post('/', async (req, res) => {
         body.transfer_no = `ST-${d.getFullYear()}-${String(n).padStart(4, '0')}`;
       }
       const info = await insertRow();
+      // The row now has an id, and its own actions are entitled to it:
+      // a register entry that points back at the line that wrote it, or
+      // a notification that links to the record just created, is one of
+      // the commonest things an on_create step does. Without this,
+      // `new.id` is undefined and the write it feeds silently addresses
+      // no row at all.
+      newRow.id = info.lastInsertRowid;
       // The lines are part of the record being created, so they land
       // before any of the header's own actions fire - and inside the same
       // transaction, so a guard on line three unwinds lines one and two
@@ -613,6 +723,10 @@ router.put('/:id', async (req, res) => {
   // documents with it or leave them behind, and both are worse than
   // refusing: delete it here and create it there.
   delete body['company_id'];
+  {
+    const wrong = await crossCompany(body, req.company.id);
+    if (wrong) return res.status(400).json({ error: wrong });
+  }
   // An absent lines key means "leave the lines alone"; an empty array
   // means "this document now has no lines". Those are different requests
   // and must not be conflated.
@@ -639,13 +753,20 @@ router.put('/:id', async (req, res) => {
     // "own" restriction), so a document this role cannot see 404s here
     // rather than having its lines rewritten.
     const fetchParams = [req.params.id];
-    let fetchSql = `SELECT * FROM stock_transfers WHERE id = ?`;
+    let fetchSql = `${SELECT_SQL} WHERE id = ?`;
     if (req.company.id !== null) {
       fetchSql += ` AND company_id = ?`;
       fetchParams.push(req.company.id);
     }
     const oldRow = await db.get(fetchSql, fetchParams);
     if (!oldRow) return res.status(404).json({ error: 'stock_transfers not found' });
+    let newRow = { ...oldRow, ...body };
+    if (!((newRow.from_warehouse_id !== newRow.to_warehouse_id))) {
+      throw new Error("Choose two different warehouses.");
+    }
+    if (!((((newRow.from_warehouse_id === oldRow.from_warehouse_id) && (newRow.to_warehouse_id === oldRow.to_warehouse_id)) || (oldRow.item_count === 0)))) {
+      throw new Error("Remove the lines before changing the warehouses.");
+    }
     // Header and lines move together or not at all.
     const txn = async () => {
     return db.tx(async () => {

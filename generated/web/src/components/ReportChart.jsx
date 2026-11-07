@@ -52,7 +52,8 @@ export default function ReportChart({ report, height = 260, compact = false }) {
   const scheme = useComputedColorScheme('light');
   const theme = useMantineTheme();
   const chrome = CHROME[scheme];
-  const [view, setView] = useState('chart');
+  // chart.show: a report can open on its table instead of its chart.
+  const [view, setView] = useState(report.show === 'table' ? 'table' : 'chart');
 
   const { data, isLoading, error } = useQuery({
     queryKey: ['reports', report.name],
@@ -80,7 +81,11 @@ export default function ReportChart({ report, height = 260, compact = false }) {
   const brand = theme.colors.brand?.[scheme === 'dark' ? 5 : 6];
   const colors = seriesColors(plotted.length, scheme, brand);
 
-  const labelled = rows.map((row) => ({ ...row, _label: bucketLabel(row.bucket, data?.bucket) }));
+  // A report grouped by an enum shows each value's translation.
+  const labelled = rows.map((row) => ({
+    ...row,
+    _label: report.enumKey && row.bucket != null ? t(`${report.enumKey}.${row.bucket}`, String(row.bucket)) : bucketLabel(row.bucket, data?.bucket),
+  }));
 
   // A two-axis report arrives long - one row per (bucket, split) pair -
   // and a chart needs it wide: one row per bucket, one key per split

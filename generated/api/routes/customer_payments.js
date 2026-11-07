@@ -107,7 +107,7 @@ const SEQUENCE_COLUMNS = ["payment_no"];
 const SORTABLE_KEYS = new Set(["id", "amount", "amount_base", "currency", "exchange_rate", "method", "note", "payment_date", "payment_no", "ref_no", "company_id", "cash_account_id", "customer_id", "sale_id", "created_at", "updated_at", "cash_account_label", "customer_label", "sale_label"]);
 const SEARCH_COLUMNS = ["payment_no", "ref_no", "note", "customer_label", "sale_label"];
 const DEFAULT_SORT = "payment_date";
-const DEFAULT_DIR = "asc";
+const DEFAULT_DIR = "desc";
 
 // Compiled from ui.filters. A ?f[...] key outside this set is a 400
 // rather than a no-op, so a typo'd filter never silently returns
@@ -527,6 +527,7 @@ router.post('/', async (req, res) => {
         memo: ["Payment from ", need(customer, "customer_payments", "customer").name, " ", newRow.payment_no].join(''),
         sourceTable: "customer_payments",
         sourceId: info.lastInsertRowid,
+        sourceLabel: newRow.payment_no ?? null,
         user: postUser,
         // The books this posting belongs to are the books of the company
         // the write happened in. A sale in the milk company posts to the
@@ -617,6 +618,7 @@ router.put('/:id', async (req, res) => {
         memo: ["Correction of payment ", newRow.payment_no].join(''),
         sourceTable: "customer_payments",
         sourceId: newRow.id,
+        sourceLabel: newRow.payment_no ?? null,
         user: postUser,
         // The books this posting belongs to are the books of the company
         // the write happened in. A sale in the milk company posts to the
@@ -676,6 +678,7 @@ router.delete('/:id', async (req, res) => {
         memo: ["Reversal of payment ", oldRow.payment_no].join(''),
         sourceTable: "customer_payments",
         sourceId: oldRow.id,
+        sourceLabel: oldRow.payment_no ?? null,
         user: postUser,
         // The books this posting belongs to are the books of the company
         // the write happened in. A sale in the milk company posts to the

@@ -144,7 +144,7 @@ export default function PurchasesPrintPurchase({ embedded = false, onReady } = {
   }, [isLoading, preview]);
 
   const title = layout.title || t("purchases.print.purchase", "Purchase Factor");
-  const reference = data?.purchase_no ? String(data.purchase_no) : `#${id}`;
+  const reference = data?.title ? String(data.title) : `#${id}`;
 
   const sheet = (copy) => (
     <Box className="print-sheet" key={copy?.key ?? 'single'} style={{ maxWidth: paper.width, marginInline: 'auto' }}>

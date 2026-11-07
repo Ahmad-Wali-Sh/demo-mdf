@@ -444,6 +444,7 @@ router.post('/', async (req, res) => {
         memo: ["Delivery worker settlement ", need(worker_settlement, "worker_settlement_lines", "worker_settlement").settlement_no, " - sale ", need(sale, "worker_settlement_lines", "sale").sale_no].join(''),
         sourceTable: "worker_settlement_lines",
         sourceId: info.lastInsertRowid,
+        sourceLabel: null,
         user: postUser,
         // The books this posting belongs to are the books of the company
         // the write happened in. A sale in the milk company posts to the
@@ -576,6 +577,7 @@ router.delete('/:id', async (req, res) => {
         memo: ["Reversal of settlement ", need(worker_settlement, "worker_settlement_lines", "worker_settlement").settlement_no].join(''),
         sourceTable: "worker_settlement_lines",
         sourceId: oldRow.id,
+        sourceLabel: null,
         user: postUser,
         // The books this posting belongs to are the books of the company
         // the write happened in. A sale in the milk company posts to the

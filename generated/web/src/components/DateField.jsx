@@ -7,6 +7,8 @@
 //
 // Whichever calendar is showing, the value crossing this boundary is an
 // ISO Gregorian string. That is the whole contract.
+import { useMediaQuery } from '@mantine/hooks';
+import DateSheet from './DateSheet.jsx';
 // This app ships both calendars, so which one a field draws is a
 // question with two answers: what this reader prefers, and what this
 // PARTICULAR field is being filled in from.
@@ -25,7 +27,7 @@ import { inputDigits, parseStored, toISODate } from '../format.js';
 import { usePrefs } from '../prefs.js';
 import { useT } from '../i18n.jsx';
 
-export default function DateField({ value, onChange, label, required, ...props }) {
+function DesktopDateField({ value, onChange, label, required, ...props }) {
   const t = useT();
   const prefs = usePrefs();
   // The reader's own setting is the starting point, and a change to it
@@ -81,4 +83,10 @@ export default function DateField({ value, onChange, label, required, ...props }
       </Group>
     </Input.Wrapper>
   );
+}
+
+// A phone gets the sheet (DateSheet.jsx): a tap, no keyboard.
+export default function DateField(props) {
+  const phone = useMediaQuery('(max-width: 48em)');
+  return phone ? <DateSheet {...props} /> : <DesktopDateField {...props} />;
 }

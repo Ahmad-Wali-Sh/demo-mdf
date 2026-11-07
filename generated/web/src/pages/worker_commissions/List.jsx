@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
+  ActionIcon,
   Anchor,
   Badge,
   Box,
@@ -30,6 +31,7 @@ import ImportButton from '../../components/ImportButton.jsx';
 import { notifications } from '@mantine/notifications';
 import { useListDefaults } from '../../hooks/useFieldDefaults.js';
 import FilterBar from '../../components/FilterBar.jsx';
+import ChipRow from '../../components/ChipRow.jsx';
 import { activeFilterCount, readFilters, resolvePeriods, writeFilters } from '../../api/listParams.js';
 import { formatInteger, formatValue } from '../../format.js';
 import { styleTokens } from '../../theme.js';
@@ -197,6 +199,7 @@ const FILTERS = [
 const BADGE_COLORS = ['blue', 'teal', 'orange', 'grape', 'cyan', 'pink', 'lime', 'indigo'];
 
 function badgeColor(column, value) {
+  if (column.colors?.[value]) return column.colors[value];
   const i = column.enumValues?.indexOf(value) ?? -1;
   return i < 0 ? 'gray' : BADGE_COLORS[i % BADGE_COLORS.length];
 }
@@ -264,10 +267,12 @@ export default function WorkerCommissionsList({ embedded = false, onOpen, onNew 
   const page = Number(searchParams.get('page') ?? 1);
   const perPage = Number(searchParams.get('per_page') ?? DEFAULT_PAGE_SIZE);
   const sortKey = searchParams.get('sort') ?? "entry_date";
-  const sortDir = searchParams.get('dir') ?? 'asc';
+  const sortDir = searchParams.get('dir') ?? "asc";
   const urlQuery = searchParams.get('q') ?? '';
   const filterState = readFilters(searchParams);
   const activeFilters = activeFilterCount(filterState);
+  // The tab on screen is not counted as a filter somebody added.
+  const extraFilters = activeFilters - Object.keys(VIEWS.find((v) => v.key === activeView(filterState))?.state ?? {}).length;
   const [filtersOpen, setFiltersOpen] = useState(activeFilters > 0);
   const currentView = activeView(filterState);
   // Phones get the stacked table - a card per row - and no minimum width
@@ -334,6 +339,8 @@ export default function WorkerCommissionsList({ embedded = false, onOpen, onNew 
   // Local state so typing stays responsive; only the debounced value is
   // pushed into the URL.
   const [search, setSearch] = useState(urlQuery);
+  // A phone keeps the search behind an icon: filters come first there.
+  const [searchOpen, setSearchOpen] = useState(false);
   const [debouncedSearch] = useDebouncedValue(search, 250);
 
   useEffect(() => {
@@ -454,16 +461,21 @@ export default function WorkerCommissionsList({ embedded = false, onOpen, onNew 
         color={"grape"}
         count={isLoading ? null : total}
         icon={<IconTools size={22} stroke={1.7} />}
-        subtitle={isFiltered ? t('ui.filtered_view', 'Filtered view') : undefined}
+        subtitle={undefined}
         actions={
           <>
+            {phone && (
+              <ActionIcon variant={searchOpen || search ? 'light' : 'default'} size="lg" onClick={() => setSearchOpen((o) => !o)} aria-label={t('ui.search', 'Search')}>
+                <IconSearch size={18} />
+              </ActionIcon>
+            )}
             <Button
-              variant={activeFilters > 0 ? 'light' : 'default'}
+              variant={extraFilters > 0 ? 'light' : 'default'}
               leftSection={<IconFilter size={16} />}
               onClick={() => setFiltersOpen((o) => !o)}
             >
               {t('ui.filters', 'Filters')}
-              {activeFilters > 0 ? ` (${activeFilters})` : ''}
+              {extraFilters > 0 ? ` (${extraFilters})` : ''}
             </Button>
             {!pickerOrTab && (
               <Menu position="bottom-end">
@@ -540,7 +552,9 @@ export default function WorkerCommissionsList({ embedded = false, onOpen, onNew 
         }
       />
 
+      {(!phone || searchOpen || search) && (
       <TextInput
+        autoFocus={phone && searchOpen && !search}
         placeholder={`${t('ui.search', 'Search')} ${title.toLowerCase()}…`}
         value={search}
         onChange={(event) => setSearch(event.currentTarget.value)}
@@ -555,7 +569,9 @@ export default function WorkerCommissionsList({ embedded = false, onOpen, onNew 
           ) : null
         }
       />
+      )}
 
+      {!phone && (
       <ScrollArea type="never">
         <SegmentedControl
           value={currentView ?? ''}
@@ -568,11 +584,21 @@ export default function WorkerCommissionsList({ embedded = false, onOpen, onNew 
           ]}
         />
       </ScrollArea>
+      )}
+      {phone && (
+        <ChipRow
+          views={[{ key: 'all', label: t('ui.all', 'All') }, ...VIEWS.map((v) => ({ key: v.key, label: t(v.labelKey, v.label), color: v.color }))]}
+          activeView={currentView}
+          onView={(key) => update((params) => writeFilters(params, key === 'all' ? {} : VIEWS.find((v) => v.key === key)?.state ?? {}))}
+        />
+      )}
 
       <FilterBar
         filters={FILTERS}
         opened={filtersOpen}
+        onClose={() => setFiltersOpen(false)}
         state={filterState}
+        viewState={VIEWS.find((v) => v.key === currentView)?.state}
         onChange={(next) => update((params) => writeFilters(params, next))}
         onClear={() => update((params) => writeFilters(params, {}))}
       />
@@ -665,6 +691,7 @@ export default function WorkerCommissionsList({ embedded = false, onOpen, onNew 
         </Table.ScrollContainer>
       </Paper>
 
+      {!(phone && pageCount <= 1) && (
       <Group justify="space-between" wrap="wrap" gap="sm">
         <Group gap="xs" wrap="nowrap">
           <Text size="sm" c="dimmed">
@@ -692,6 +719,7 @@ export default function WorkerCommissionsList({ embedded = false, onOpen, onNew 
           />
         )}
       </Group>
+      )}
       {total > 0 && <ListSummary spec={SUMMARY} data={summary} />}
 
       {/* @custom:start(page) */}

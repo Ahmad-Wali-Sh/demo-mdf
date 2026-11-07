@@ -77,7 +77,7 @@ const SEQUENCE_COLUMNS = ["advance_no"];
 const SORTABLE_KEYS = new Set(["id", "advance_date", "advance_no", "amount", "note", "company_id", "cash_account_id", "employee_id", "created_at", "updated_at", "cash_account_label", "employee_label"]);
 const SEARCH_COLUMNS = ["advance_no", "employee_label"];
 const DEFAULT_SORT = "advance_date";
-const DEFAULT_DIR = "asc";
+const DEFAULT_DIR = "desc";
 
 // Compiled from ui.filters. A ?f[...] key outside this set is a 400
 // rather than a no-op, so a typo'd filter never silently returns
@@ -432,6 +432,7 @@ router.post('/', async (req, res) => {
         memo: ["Salary advance ", newRow.advance_no, " - ", need(employee, "salary_advances", "employee").name].join(''),
         sourceTable: "salary_advances",
         sourceId: info.lastInsertRowid,
+        sourceLabel: newRow.advance_no ?? null,
         user: postUser,
         // The books this posting belongs to are the books of the company
         // the write happened in. A sale in the milk company posts to the
@@ -550,6 +551,7 @@ router.delete('/:id', async (req, res) => {
         memo: ["Reversal of advance ", oldRow.advance_no].join(''),
         sourceTable: "salary_advances",
         sourceId: oldRow.id,
+        sourceLabel: oldRow.advance_no ?? null,
         user: postUser,
         // The books this posting belongs to are the books of the company
         // the write happened in. A sale in the milk company posts to the

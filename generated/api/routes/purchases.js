@@ -15,6 +15,7 @@ const {
   filterKeys,
   Forbidden,
   present,
+  booleanValue,
   numberValue,
   stringValue,
 } = require('../list.js');
@@ -38,7 +39,7 @@ function need(row, table, relation) {
 
 const router = express.Router();
 
-const SELECT_COLUMNS = ["id", "bill_no", "currency", "discount_amount", "discount_percent", "exchange_rate", "freight", "note", "posted_total", "purchase_date", "purchase_no", "status", "company_id", "supplier_id", "created_at", "updated_at", "((CAST((COALESCE((SELECT SUM(((purchase_lines.quantity * purchase_lines.price))) FROM purchase_lines WHERE purchase_lines.purchase_id = purchases.id), 0) * purchases.discount_percent) AS DOUBLE PRECISION) / 100) + purchases.discount_amount) AS discount_total", "COALESCE((SELECT SUM(((purchase_lines.quantity * purchase_lines.price))) FROM purchase_lines WHERE purchase_lines.purchase_id = purchases.id), 0) AS gross_total", "(SELECT COUNT(*) FROM purchase_lines WHERE purchase_lines.purchase_id = purchases.id) AS item_count", "(((COALESCE((SELECT SUM(((purchase_lines.quantity * purchase_lines.price))) FROM purchase_lines WHERE purchase_lines.purchase_id = purchases.id), 0) * (1 - (CAST(purchases.discount_percent AS DOUBLE PRECISION) / 100))) - purchases.discount_amount) + purchases.freight) AS net_total", "((((COALESCE((SELECT SUM(((purchase_lines.quantity * purchase_lines.price))) FROM purchase_lines WHERE purchase_lines.purchase_id = purchases.id), 0) * (1 - (CAST(purchases.discount_percent AS DOUBLE PRECISION) / 100))) - purchases.discount_amount) + purchases.freight) * purchases.exchange_rate) AS net_total_base", "COALESCE((SELECT SUM(purchase_lines.quantity) FROM purchase_lines WHERE purchase_lines.purchase_id = purchases.id), 0) AS total_qty", "(SELECT suppliers.name FROM suppliers WHERE suppliers.id = purchases.supplier_id) AS supplier_label"];
+const SELECT_COLUMNS = ["id", "bill_no", "currency", "discount_amount", "discount_percent", "exchange_rate", "freight", "note", "posted_total", "purchase_date", "purchase_no", "status", "company_id", "supplier_id", "created_at", "updated_at", "((CAST((COALESCE((SELECT SUM(((purchase_lines.quantity * purchase_lines.price))) FROM purchase_lines WHERE purchase_lines.purchase_id = purchases.id), 0) * purchases.discount_percent) AS DOUBLE PRECISION) / 100) + purchases.discount_amount) AS discount_total", "COALESCE((SELECT SUM(((purchase_lines.quantity * purchase_lines.price))) FROM purchase_lines WHERE purchase_lines.purchase_id = purchases.id), 0) AS gross_total", "(SELECT COUNT(*) FROM purchase_lines WHERE purchase_lines.purchase_id = purchases.id) AS item_count", "(((COALESCE((SELECT SUM(((purchase_lines.quantity * purchase_lines.price))) FROM purchase_lines WHERE purchase_lines.purchase_id = purchases.id), 0) * (1 - (CAST(purchases.discount_percent AS DOUBLE PRECISION) / 100))) - purchases.discount_amount) + purchases.freight) AS net_total", "((((COALESCE((SELECT SUM(((purchase_lines.quantity * purchase_lines.price))) FROM purchase_lines WHERE purchase_lines.purchase_id = purchases.id), 0) * (1 - (CAST(purchases.discount_percent AS DOUBLE PRECISION) / 100))) - purchases.discount_amount) + purchases.freight) * purchases.exchange_rate) AS net_total_base", "(CASE ((((CASE (purchases.status = 'posted') WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) AND (((CASE ((purchases.posted_total - COALESCE((SELECT SUM(supplier_payments.amount_base) FROM supplier_payments WHERE supplier_payments.purchase_id = purchases.id), 0)) > 0.005) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0)) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END) AS owing", "COALESCE((SELECT SUM(supplier_payments.amount_base) FROM supplier_payments WHERE supplier_payments.purchase_id = purchases.id), 0) AS paid_base", "(CASE WHEN (((CASE (purchases.status <> 'posted') WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) THEN 'not_posted' ELSE (CASE WHEN (((CASE ((purchases.posted_total - COALESCE((SELECT SUM(supplier_payments.amount_base) FROM supplier_payments WHERE supplier_payments.purchase_id = purchases.id), 0)) <= 0.005) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) THEN 'paid' ELSE (CASE WHEN (((CASE (COALESCE((SELECT SUM(supplier_payments.amount_base) FROM supplier_payments WHERE supplier_payments.purchase_id = purchases.id), 0) > 0.005) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) THEN 'partly_paid' ELSE 'unpaid' END) END) END) AS pay_status", "(CASE WHEN (((CASE ((((CASE (purchases.status = 'posted') WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) AND (((CASE ((purchases.posted_total - COALESCE((SELECT SUM(supplier_payments.amount_base) FROM supplier_payments WHERE supplier_payments.purchase_id = purchases.id), 0)) > 0.005) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0)) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) THEN (purchases.posted_total - COALESCE((SELECT SUM(supplier_payments.amount_base) FROM supplier_payments WHERE supplier_payments.purchase_id = purchases.id), 0)) ELSE 0 END) AS remaining_base", "(COALESCE(CAST(purchases.purchase_no AS TEXT), '') || COALESCE(CAST(' - ' AS TEXT), '') || COALESCE(CAST((SELECT suppliers.name FROM suppliers WHERE suppliers.id = purchases.supplier_id) AS TEXT), '')) AS title", "COALESCE((SELECT SUM(purchase_lines.quantity) FROM purchase_lines WHERE purchase_lines.purchase_id = purchases.id), 0) AS total_qty", "(SELECT suppliers.name FROM suppliers WHERE suppliers.id = purchases.supplier_id) AS supplier_label"];
 const WRITABLE_COLUMNS = ["bill_no", "currency", "discount_amount", "discount_percent", "exchange_rate", "freight", "note", "posted_total", "purchase_date", "status", "supplier_id"];
 
 // Optional text an untouched input sent as "" is stored as NULL: "" is a
@@ -65,16 +66,16 @@ const SEQUENCE_COLUMNS = ["purchase_no"];
 // Every name a row in the list response can be keyed by: real columns,
 // computed aliases, and joined <relation>_label columns alike. This is
 // the only set ?sort= is allowed to name.
-const SORTABLE_KEYS = new Set(["id", "bill_no", "currency", "discount_amount", "discount_percent", "exchange_rate", "freight", "note", "posted_total", "purchase_date", "purchase_no", "status", "company_id", "supplier_id", "created_at", "updated_at", "discount_total", "gross_total", "item_count", "net_total", "net_total_base", "total_qty", "supplier_label"]);
+const SORTABLE_KEYS = new Set(["id", "bill_no", "currency", "discount_amount", "discount_percent", "exchange_rate", "freight", "note", "posted_total", "purchase_date", "purchase_no", "status", "company_id", "supplier_id", "created_at", "updated_at", "discount_total", "gross_total", "item_count", "net_total", "net_total_base", "owing", "paid_base", "pay_status", "remaining_base", "title", "total_qty", "supplier_label"]);
 const SEARCH_COLUMNS = ["purchase_no", "bill_no", "note", "supplier_label"];
 const DEFAULT_SORT = "purchase_date";
-const DEFAULT_DIR = "asc";
+const DEFAULT_DIR = "desc";
 
 // Compiled from ui.filters. A ?f[...] key outside this set is a 400
 // rather than a no-op, so a typo'd filter never silently returns
 // unfiltered data. A table that declares no filters accepts no ?f[...]
 // at all - the empty set is a rule, not an absence of one.
-const FILTER_FIELDS = new Set(["supplier", "status", "purchase_date", "currency", "bill_no"]);
+const FILTER_FIELDS = new Set(["supplier", "status", "pay_status", "owing", "purchase_date", "currency", "bill_no"]);
 const { writingCompany } = require('../companies.js');
 
 // Every read of this table is inside one company, and every write lands
@@ -152,7 +153,7 @@ const PURCHASE_LINES_WRITABLE = ["price", "quantity", "stock_item_id"];
 // Written from the document, never from the body.
 const PURCHASE_LINES_COMPANY = ["company_id"];
 const PURCHASE_LINES_CONVERTED = ["price_base"];
-const PURCHASE_LINES_SELECT = ["id", "price", "price_base", "quantity", "company_id", "purchase_id", "stock_item_id", "created_at", "updated_at", "(purchase_lines.quantity * purchase_lines.price) AS line_total", "(purchase_lines.quantity * purchase_lines.price_base) AS line_total_base", "(SELECT purchases.purchase_no FROM purchases WHERE purchases.id = purchase_lines.purchase_id) AS purchase_label", "(SELECT ((CASE WHEN (((SELECT products.is_service FROM products WHERE products.id = stock_items.product_id)) <> 0) THEN (SELECT products.name FROM products WHERE products.id = stock_items.product_id) ELSE (COALESCE(CAST((SELECT products.name FROM products WHERE products.id = stock_items.product_id) AS TEXT), '') || COALESCE(CAST(' - ' AS TEXT), '') || COALESCE(CAST((SELECT warehouses.name FROM warehouses WHERE warehouses.id = stock_items.warehouse_id) AS TEXT), '')) END)) FROM stock_items WHERE stock_items.id = purchase_lines.stock_item_id) AS stock_item_label"];
+const PURCHASE_LINES_SELECT = ["id", "price", "price_base", "quantity", "company_id", "purchase_id", "stock_item_id", "created_at", "updated_at", "(purchase_lines.quantity * purchase_lines.price) AS line_total", "(purchase_lines.quantity * purchase_lines.price_base) AS line_total_base", "(SELECT ((COALESCE(CAST(purchases.purchase_no AS TEXT), '') || COALESCE(CAST(' - ' AS TEXT), '') || COALESCE(CAST((SELECT suppliers.name FROM suppliers WHERE suppliers.id = purchases.supplier_id) AS TEXT), ''))) FROM purchases WHERE purchases.id = purchase_lines.purchase_id) AS purchase_label", "(SELECT ((CASE WHEN (((SELECT products.is_service FROM products WHERE products.id = stock_items.product_id)) <> 0) THEN (SELECT products.name FROM products WHERE products.id = stock_items.product_id) ELSE (COALESCE(CAST((SELECT products.name FROM products WHERE products.id = stock_items.product_id) AS TEXT), '') || COALESCE(CAST(' - ' AS TEXT), '') || COALESCE(CAST((SELECT warehouses.name FROM warehouses WHERE warehouses.id = stock_items.warehouse_id) AS TEXT), '')) END)) FROM stock_items WHERE stock_items.id = purchase_lines.stock_item_id) AS stock_item_label"];
 
 function readLines(body) {
   const raw = body["purchase_lines"];
@@ -385,6 +386,14 @@ function buildListQuery(req, level) {
       where.push('status = ?');
       whereParams.push(stringValue(f['status'], 'status'));
     }
+    if (present(f['pay_status'])) {
+      where.push('pay_status = ?');
+      whereParams.push(stringValue(f['pay_status'], 'pay_status'));
+    }
+    if (present(f['owing'])) {
+      where.push('owing = ?');
+      whereParams.push(booleanValue(f['owing'], 'owing'));
+    }
     // Dates are stored as ISO text, so these are string comparisons -
     // which is precisely why ISO is the storage format.
     if (present(f['purchase_date']?.from)) {
@@ -452,6 +461,9 @@ const EXPORT_COLUMNS = [
   { key: "supplier_label", label: "Supplier", kind: "string" },
   { key: "bill_no", label: "Bill No", kind: "string" },
   { key: "net_total_base", label: "Net Total Base", kind: "decimal" },
+  { key: "paid_base", label: "Paid Base", kind: "decimal" },
+  { key: "remaining_base", label: "Remaining Base", kind: "decimal" },
+  { key: "pay_status", label: "Pay Status", kind: "enum" },
   { key: "status", label: "Status", kind: "enum" },
 ];
 
@@ -508,7 +520,7 @@ router.get('/export.xlsx', (req, res, next) => handleExport(req, res, 'xlsx').ca
 // the list selects - every page of them, not the one on screen - and a
 // role that sees only its own rows sees only their totals. Sort and paging
 // are ignored: a total does not depend on either.
-const SUMMARY_TOTALS = 'COUNT(*) AS count, COALESCE(SUM(net_total_base), 0) AS net_total_base';
+const SUMMARY_TOTALS = 'COUNT(*) AS count, COALESCE(SUM(net_total_base), 0) AS net_total_base, COALESCE(SUM(paid_base), 0) AS paid_base, COALESCE(SUM(remaining_base), 0) AS remaining_base';
 const SUMMARY_BY = [
 ];
 
@@ -765,6 +777,7 @@ router.put('/:id', async (req, res) => {
         memo: ["Purchase ", newRow.purchase_no, " - ", need(supplier, "purchases", "supplier").name].join(''),
         sourceTable: "purchases",
         sourceId: newRow.id,
+        sourceLabel: null,
         user: postUser,
         // The books this posting belongs to are the books of the company
         // the write happened in. A sale in the milk company posts to the
@@ -784,6 +797,7 @@ router.put('/:id', async (req, res) => {
         memo: ["Unposted purchase ", newRow.purchase_no].join(''),
         sourceTable: "purchases",
         sourceId: newRow.id,
+        sourceLabel: null,
         user: postUser,
         // The books this posting belongs to are the books of the company
         // the write happened in. A sale in the milk company posts to the
@@ -865,7 +879,7 @@ const TRANSITIONS = [
     from: "draft",
     to: "posted",
     label: "Post to accounts",
-    guard: (record) => ((record.net_total_base > 0)),
+    guard: (record, user) => ((record.net_total_base > 0)),
     error: "A purchase with no value cannot be posted.",
   },
   {
@@ -878,7 +892,7 @@ const TRANSITIONS = [
     from: "draft",
     to: "cancelled",
     label: "Cancel",
-    guard: (record) => ((record.item_count === 0)),
+    guard: (record, user) => ((record.item_count === 0)),
     error: "Remove the lines and save first - that is what takes the stock back out.",
   },
 ];
@@ -912,6 +926,11 @@ router.post('/:id/transition', async (req, res) => {
   // zero" is the kind of rule worth having, and total is not a column.
   const params = [req.params.id];
   let sql = `${SELECT_SQL} WHERE id = ?`;
+  // Another company's record is not one this request can move.
+  if (req.company.id !== null) {
+    sql += ` AND company_id = ?`;
+    params.push(req.company.id);
+  }
   const record = await db.get(sql, params);
   if (!record) return res.status(404).json({ error: 'purchases not found' });
 
@@ -939,7 +958,7 @@ router.post('/:id/transition', async (req, res) => {
   // The guard runs against the record as it WILL be - with the asked
   // values in it, so "a payment method is chosen" can be the rule. Nothing
   // has been written yet, so a rejection leaves the record where it was.
-  if (move.guard && !move.guard({ ...record, ...values })) {
+  if (move.guard && !move.guard({ ...record, ...values }, req.user)) {
     return res.status(400).json({ error: move.error });
   }
 
@@ -974,6 +993,7 @@ router.post('/:id/transition', async (req, res) => {
         memo: ["Purchase ", newRow.purchase_no, " - ", need(supplier, "purchases", "supplier").name].join(''),
         sourceTable: "purchases",
         sourceId: newRow.id,
+        sourceLabel: null,
         user: postUser,
         // The books this posting belongs to are the books of the company
         // the write happened in. A sale in the milk company posts to the
@@ -993,6 +1013,7 @@ router.post('/:id/transition', async (req, res) => {
         memo: ["Unposted purchase ", newRow.purchase_no].join(''),
         sourceTable: "purchases",
         sourceId: newRow.id,
+        sourceLabel: null,
         user: postUser,
         // The books this posting belongs to are the books of the company
         // the write happened in. A sale in the milk company posts to the
@@ -1028,7 +1049,21 @@ router.post('/:id/transition', async (req, res) => {
   }
 });
 
-const purchaseLinesColumns = ["id", "price", "price_base", "quantity", "company_id", "purchase_id", "stock_item_id", "created_at", "updated_at", "(purchase_lines.quantity * purchase_lines.price) AS line_total", "(purchase_lines.quantity * purchase_lines.price_base) AS line_total_base", "(SELECT purchases.purchase_no FROM purchases WHERE purchases.id = purchase_lines.purchase_id) AS purchase_label", "(SELECT ((CASE WHEN (((SELECT products.is_service FROM products WHERE products.id = stock_items.product_id)) <> 0) THEN (SELECT products.name FROM products WHERE products.id = stock_items.product_id) ELSE (COALESCE(CAST((SELECT products.name FROM products WHERE products.id = stock_items.product_id) AS TEXT), '') || COALESCE(CAST(' - ' AS TEXT), '') || COALESCE(CAST((SELECT warehouses.name FROM warehouses WHERE warehouses.id = stock_items.warehouse_id) AS TEXT), '')) END)) FROM stock_items WHERE stock_items.id = purchase_lines.stock_item_id) AS stock_item_label"];
+const paymentsColumns = ["id", "amount", "amount_base", "bill_no", "currency", "exchange_rate", "method", "note", "payment_date", "payment_no", "ref_no", "company_id", "cash_account_id", "purchase_id", "supplier_id", "created_at", "updated_at", "(SELECT cash_accounts.name FROM cash_accounts WHERE cash_accounts.id = supplier_payments.cash_account_id) AS cash_account_label", "(SELECT ((COALESCE(CAST(purchases.purchase_no AS TEXT), '') || COALESCE(CAST(' - ' AS TEXT), '') || COALESCE(CAST((SELECT suppliers.name FROM suppliers WHERE suppliers.id = purchases.supplier_id) AS TEXT), ''))) FROM purchases WHERE purchases.id = supplier_payments.purchase_id) AS purchase_label", "(SELECT suppliers.name FROM suppliers WHERE suppliers.id = supplier_payments.supplier_id) AS supplier_label"];
+
+// A document's lines are never paginated: you always need all of them.
+router.get('/:id/payments', async (req, res) => {
+  // Gated by the parent table's own read permission: this endpoint only
+  // ever lists a specific parent's children, so "can this role read
+  // this parent" is the relevant check, not the child table's own rules.
+  if (permissionLevel('read', req.user.role) === 'false') {
+    return res.status(403).json({ error: 'forbidden' });
+  }
+  const rows = await db.all(`SELECT ${paymentsColumns.join(', ')} FROM supplier_payments WHERE purchase_id = ? ORDER BY id`, [req.params.id]);
+  res.json(rows);
+});
+
+const purchaseLinesColumns = ["id", "price", "price_base", "quantity", "company_id", "purchase_id", "stock_item_id", "created_at", "updated_at", "(purchase_lines.quantity * purchase_lines.price) AS line_total", "(purchase_lines.quantity * purchase_lines.price_base) AS line_total_base", "(SELECT ((COALESCE(CAST(purchases.purchase_no AS TEXT), '') || COALESCE(CAST(' - ' AS TEXT), '') || COALESCE(CAST((SELECT suppliers.name FROM suppliers WHERE suppliers.id = purchases.supplier_id) AS TEXT), ''))) FROM purchases WHERE purchases.id = purchase_lines.purchase_id) AS purchase_label", "(SELECT ((CASE WHEN (((SELECT products.is_service FROM products WHERE products.id = stock_items.product_id)) <> 0) THEN (SELECT products.name FROM products WHERE products.id = stock_items.product_id) ELSE (COALESCE(CAST((SELECT products.name FROM products WHERE products.id = stock_items.product_id) AS TEXT), '') || COALESCE(CAST(' - ' AS TEXT), '') || COALESCE(CAST((SELECT warehouses.name FROM warehouses WHERE warehouses.id = stock_items.warehouse_id) AS TEXT), '')) END)) FROM stock_items WHERE stock_items.id = purchase_lines.stock_item_id) AS stock_item_label"];
 
 // A document's lines are never paginated: you always need all of them.
 router.get('/:id/purchase_lines', async (req, res) => {

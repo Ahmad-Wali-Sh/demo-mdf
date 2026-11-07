@@ -776,7 +776,7 @@ const VIEWS = [
         index: 1,
         labelKey: "ui.print_block_meta",
         label: "Details",
-        fields: [{ key: "transfer_no", labelKey: "stock_transfers.transfer_no", label: "Transfer No" }, { key: "transfer_date", labelKey: "stock_transfers.transfer_date", label: "Transfer Date" }, { key: "carried_by", labelKey: "stock_transfers.carried_by", label: "Carried By" }],
+        fields: [{ key: "transfer_no", labelKey: "stock_transfers.transfer_no", label: "Transfer No" }, { key: "transfer_date", labelKey: "stock_transfers.transfer_date", label: "Transfer Date" }, { key: "from_warehouse_label", labelKey: "stock_transfers.from_warehouse", label: "From Warehouse" }, { key: "to_warehouse_label", labelKey: "stock_transfers.to_warehouse", label: "To Warehouse" }, { key: "carried_by", labelKey: "stock_transfers.carried_by", label: "Carried By" }],
       },
       {
         index: 2,
@@ -826,7 +826,7 @@ const VIEWS = [
         index: 1,
         labelKey: "ui.print_block_meta",
         label: "Details",
-        fields: [{ key: "payment_no", labelKey: "supplier_payments.payment_no", label: "Payment No" }, { key: "payment_date", labelKey: "supplier_payments.payment_date", label: "Payment Date" }, { key: "supplier_label", labelKey: "supplier_payments.supplier", label: "Supplier" }, { key: "cash_account_label", labelKey: "supplier_payments.cash_account", label: "Cash Account" }, { key: "method", labelKey: "supplier_payments.method", label: "Method" }, { key: "currency", labelKey: "supplier_payments.currency", label: "Currency" }, { key: "exchange_rate", labelKey: "supplier_payments.exchange_rate", label: "Exchange Rate" }, { key: "amount", labelKey: "supplier_payments.amount", label: "Amount" }, { key: "amount_base", labelKey: "supplier_payments.amount_base", label: "Amount Base" }, { key: "ref_no", labelKey: "supplier_payments.ref_no", label: "Ref No" }],
+        fields: [{ key: "payment_no", labelKey: "supplier_payments.payment_no", label: "Payment No" }, { key: "payment_date", labelKey: "supplier_payments.payment_date", label: "Payment Date" }, { key: "supplier_label", labelKey: "supplier_payments.supplier", label: "Supplier" }, { key: "purchase_label", labelKey: "supplier_payments.purchase", label: "Purchase" }, { key: "bill_no", labelKey: "supplier_payments.bill_no", label: "Bill No" }, { key: "cash_account_label", labelKey: "supplier_payments.cash_account", label: "Cash Account" }, { key: "method", labelKey: "supplier_payments.method", label: "Method" }, { key: "currency", labelKey: "supplier_payments.currency", label: "Currency" }, { key: "exchange_rate", labelKey: "supplier_payments.exchange_rate", label: "Exchange Rate" }, { key: "amount", labelKey: "supplier_payments.amount", label: "Amount" }, { key: "amount_base", labelKey: "supplier_payments.amount_base", label: "Amount Base" }, { key: "ref_no", labelKey: "supplier_payments.ref_no", label: "Ref No" }],
       },
       {
         index: 2,

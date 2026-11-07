@@ -38,7 +38,7 @@ function need(row, table, relation) {
 
 const router = express.Router();
 
-const SELECT_COLUMNS = ["id", "currency", "exchange_rate", "note", "posted_total", "reason", "return_date", "return_no", "status", "company_id", "purchase_id", "supplier_id", "created_at", "updated_at", "(SELECT COUNT(*) FROM purchase_return_lines WHERE purchase_return_lines.purchase_return_id = purchase_returns.id) AS item_count", "COALESCE((SELECT SUM(((purchase_return_lines.quantity * purchase_return_lines.price))) FROM purchase_return_lines WHERE purchase_return_lines.purchase_return_id = purchase_returns.id), 0) AS total", "(COALESCE((SELECT SUM(((purchase_return_lines.quantity * purchase_return_lines.price))) FROM purchase_return_lines WHERE purchase_return_lines.purchase_return_id = purchase_returns.id), 0) * purchase_returns.exchange_rate) AS total_base", "(SELECT purchases.purchase_no FROM purchases WHERE purchases.id = purchase_returns.purchase_id) AS purchase_label", "(SELECT suppliers.name FROM suppliers WHERE suppliers.id = purchase_returns.supplier_id) AS supplier_label"];
+const SELECT_COLUMNS = ["id", "currency", "exchange_rate", "note", "posted_total", "reason", "return_date", "return_no", "status", "company_id", "purchase_id", "supplier_id", "created_at", "updated_at", "(SELECT COUNT(*) FROM purchase_return_lines WHERE purchase_return_lines.purchase_return_id = purchase_returns.id) AS item_count", "COALESCE((SELECT SUM(((purchase_return_lines.quantity * purchase_return_lines.price))) FROM purchase_return_lines WHERE purchase_return_lines.purchase_return_id = purchase_returns.id), 0) AS total", "(COALESCE((SELECT SUM(((purchase_return_lines.quantity * purchase_return_lines.price))) FROM purchase_return_lines WHERE purchase_return_lines.purchase_return_id = purchase_returns.id), 0) * purchase_returns.exchange_rate) AS total_base", "(SELECT ((COALESCE(CAST(purchases.purchase_no AS TEXT), '') || COALESCE(CAST(' - ' AS TEXT), '') || COALESCE(CAST((SELECT suppliers.name FROM suppliers WHERE suppliers.id = purchases.supplier_id) AS TEXT), ''))) FROM purchases WHERE purchases.id = purchase_returns.purchase_id) AS purchase_label", "(SELECT suppliers.name FROM suppliers WHERE suppliers.id = purchase_returns.supplier_id) AS supplier_label"];
 const WRITABLE_COLUMNS = ["currency", "exchange_rate", "note", "posted_total", "reason", "return_date", "status", "purchase_id", "supplier_id"];
 
 // Optional text an untouched input sent as "" is stored as NULL: "" is a
@@ -767,6 +767,7 @@ router.put('/:id', async (req, res) => {
         memo: ["Purchase return ", newRow.return_no, " - ", need(supplier, "purchase_returns", "supplier").name].join(''),
         sourceTable: "purchase_returns",
         sourceId: newRow.id,
+        sourceLabel: newRow.return_no ?? null,
         user: postUser,
         // The books this posting belongs to are the books of the company
         // the write happened in. A sale in the milk company posts to the
@@ -786,6 +787,7 @@ router.put('/:id', async (req, res) => {
         memo: ["Unposted purchase return ", newRow.return_no].join(''),
         sourceTable: "purchase_returns",
         sourceId: newRow.id,
+        sourceLabel: newRow.return_no ?? null,
         user: postUser,
         // The books this posting belongs to are the books of the company
         // the write happened in. A sale in the milk company posts to the
@@ -867,7 +869,7 @@ const TRANSITIONS = [
     from: "draft",
     to: "posted",
     label: "Post to accounts",
-    guard: (record) => ((record.total_base > 0)),
+    guard: (record, user) => ((record.total_base > 0)),
     error: "A return with no value cannot be posted.",
   },
   {
@@ -880,7 +882,7 @@ const TRANSITIONS = [
     from: "draft",
     to: "cancelled",
     label: "Cancel",
-    guard: (record) => ((record.item_count === 0)),
+    guard: (record, user) => ((record.item_count === 0)),
     error: "Remove the lines and save first - that is what puts the stock back.",
   },
 ];
@@ -914,6 +916,11 @@ router.post('/:id/transition', async (req, res) => {
   // zero" is the kind of rule worth having, and total is not a column.
   const params = [req.params.id];
   let sql = `${SELECT_SQL} WHERE id = ?`;
+  // Another company's record is not one this request can move.
+  if (req.company.id !== null) {
+    sql += ` AND company_id = ?`;
+    params.push(req.company.id);
+  }
   const record = await db.get(sql, params);
   if (!record) return res.status(404).json({ error: 'purchase_returns not found' });
 
@@ -941,7 +948,7 @@ router.post('/:id/transition', async (req, res) => {
   // The guard runs against the record as it WILL be - with the asked
   // values in it, so "a payment method is chosen" can be the rule. Nothing
   // has been written yet, so a rejection leaves the record where it was.
-  if (move.guard && !move.guard({ ...record, ...values })) {
+  if (move.guard && !move.guard({ ...record, ...values }, req.user)) {
     return res.status(400).json({ error: move.error });
   }
 
@@ -976,6 +983,7 @@ router.post('/:id/transition', async (req, res) => {
         memo: ["Purchase return ", newRow.return_no, " - ", need(supplier, "purchase_returns", "supplier").name].join(''),
         sourceTable: "purchase_returns",
         sourceId: newRow.id,
+        sourceLabel: newRow.return_no ?? null,
         user: postUser,
         // The books this posting belongs to are the books of the company
         // the write happened in. A sale in the milk company posts to the
@@ -995,6 +1003,7 @@ router.post('/:id/transition', async (req, res) => {
         memo: ["Unposted purchase return ", newRow.return_no].join(''),
         sourceTable: "purchase_returns",
         sourceId: newRow.id,
+        sourceLabel: newRow.return_no ?? null,
         user: postUser,
         // The books this posting belongs to are the books of the company
         // the write happened in. A sale in the milk company posts to the

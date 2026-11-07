@@ -26,7 +26,7 @@ const { levelFor } = require('../permissions.js');
 
 const router = express.Router();
 
-const SELECT_COLUMNS = ["id", "active", "address", "code", "credit_limit", "is_default", "name", "note", "opening_balance", "phone", "phone_2", "shop_name", "company_id", "city_id", "created_at", "updated_at", "(customers.opening_balance + COALESCE((SELECT SUM(((customer_ledger.debit - customer_ledger.credit))) FROM customer_ledger WHERE customer_ledger.customer_id = customers.id), 0)) AS balance", "(CASE ((((CASE (customers.credit_limit > 0) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) AND (((CASE ((customers.opening_balance + COALESCE((SELECT SUM(((customer_ledger.debit - customer_ledger.credit))) FROM customer_ledger WHERE customer_ledger.customer_id = customers.id), 0)) > customers.credit_limit) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0)) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END) AS over_limit", "(COALESCE(CAST(customers.code AS TEXT), '') || COALESCE(CAST(' - ' AS TEXT), '') || COALESCE(CAST(customers.name AS TEXT), '')) AS title", "(SELECT cities.name FROM cities WHERE cities.id = customers.city_id) AS city_label"];
+const SELECT_COLUMNS = ["id", "active", "address", "code", "credit_limit", "is_default", "name", "note", "opening_balance", "phone", "phone_2", "shop_name", "company_id", "city_id", "created_at", "updated_at", "(customers.opening_balance + COALESCE((SELECT SUM(((customer_ledger.debit - customer_ledger.credit))) FROM customer_ledger WHERE customer_ledger.customer_id = customers.id), 0)) AS balance", "(CASE ((((CASE (customers.credit_limit > 0) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) AND (((CASE ((customers.opening_balance + COALESCE((SELECT SUM(((customer_ledger.debit - customer_ledger.credit))) FROM customer_ledger WHERE customer_ledger.customer_id = customers.id), 0)) > customers.credit_limit) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0)) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END) AS over_limit", "(CASE ((customers.opening_balance + COALESCE((SELECT SUM(((customer_ledger.debit - customer_ledger.credit))) FROM customer_ledger WHERE customer_ledger.customer_id = customers.id), 0)) > 0.01) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END) AS owes_us", "(COALESCE(CAST(customers.code AS TEXT), '') || COALESCE(CAST(' - ' AS TEXT), '') || COALESCE(CAST(customers.name AS TEXT), '')) AS title", "(SELECT cities.name FROM cities WHERE cities.id = customers.city_id) AS city_label"];
 const WRITABLE_COLUMNS = ["active", "address", "code", "credit_limit", "is_default", "name", "note", "opening_balance", "phone", "phone_2", "shop_name", "city_id"];
 
 // Optional text an untouched input sent as "" is stored as NULL: "" is a
@@ -84,7 +84,7 @@ const SEQUENCE_COLUMNS = [];
 // Every name a row in the list response can be keyed by: real columns,
 // computed aliases, and joined <relation>_label columns alike. This is
 // the only set ?sort= is allowed to name.
-const SORTABLE_KEYS = new Set(["id", "active", "address", "code", "credit_limit", "is_default", "name", "note", "opening_balance", "phone", "phone_2", "shop_name", "company_id", "city_id", "created_at", "updated_at", "balance", "over_limit", "title", "city_label"]);
+const SORTABLE_KEYS = new Set(["id", "active", "address", "code", "credit_limit", "is_default", "name", "note", "opening_balance", "phone", "phone_2", "shop_name", "company_id", "city_id", "created_at", "updated_at", "balance", "over_limit", "owes_us", "title", "city_label"]);
 const SEARCH_COLUMNS = ["code", "name", "shop_name", "phone", "city_label"];
 const DEFAULT_SORT = "name";
 const DEFAULT_DIR = "asc";
@@ -93,7 +93,7 @@ const DEFAULT_DIR = "asc";
 // rather than a no-op, so a typo'd filter never silently returns
 // unfiltered data. A table that declares no filters accepts no ?f[...]
 // at all - the empty set is a rule, not an absence of one.
-const FILTER_FIELDS = new Set(["city", "active", "over_limit", "balance"]);
+const FILTER_FIELDS = new Set(["city", "active", "over_limit", "owes_us", "balance"]);
 const { writingCompany } = require('../companies.js');
 
 // Every read of this table is inside one company, and every write lands
@@ -167,6 +167,10 @@ function buildListQuery(req, level) {
     if (present(f['over_limit'])) {
       where.push('over_limit = ?');
       whereParams.push(booleanValue(f['over_limit'], 'over_limit'));
+    }
+    if (present(f['owes_us'])) {
+      where.push('owes_us = ?');
+      whereParams.push(booleanValue(f['owes_us'], 'owes_us'));
     }
     if (present(f['balance']?.gte)) {
       where.push('balance >= ?');
@@ -434,6 +438,7 @@ router.post('/', async (req, res) => {
         memo: ["Opening receivable - ", newRow.name].join(''),
         sourceTable: "customers",
         sourceId: info.lastInsertRowid,
+        sourceLabel: null,
         user: postUser,
         // The books this posting belongs to are the books of the company
         // the write happened in. A sale in the milk company posts to the
@@ -453,6 +458,7 @@ router.post('/', async (req, res) => {
         memo: ["Opening advance from customer - ", newRow.name].join(''),
         sourceTable: "customers",
         sourceId: info.lastInsertRowid,
+        sourceLabel: null,
         user: postUser,
         // The books this posting belongs to are the books of the company
         // the write happened in. A sale in the milk company posts to the

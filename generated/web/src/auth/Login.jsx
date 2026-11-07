@@ -36,7 +36,7 @@ export default function Login() {
   // the authenticated endpoint would 401 and leave the app unnamed.
   const settings = usePublicSettings();
   const logo = logoUrl(settings);
-  const appName = settings.app_name || 'Mdf Trading';
+  const appName = settings.app_name || 'MDF Trading';
 
   async function handleSubmit(event) {
     event.preventDefault();

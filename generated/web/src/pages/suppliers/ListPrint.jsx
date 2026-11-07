@@ -43,6 +43,7 @@ const COLUMNS = [
 const FILTERS = [
   { field: "active", labelKey: "suppliers.active", label: "Active", type: "boolean" },
   { field: "balance", labelKey: "suppliers.balance", label: "Balance", type: "range" },
+  { field: "we_owe", labelKey: "suppliers.we_owe", label: "We Owe", type: "boolean" },
 ];
 
 export default function SuppliersListPrint() {

@@ -98,7 +98,7 @@ const SEQUENCE_COLUMNS = ["settlement_no"];
 const SORTABLE_KEYS = new Set(["id", "currency", "exchange_rate", "note", "settlement_date", "settlement_no", "company_id", "cash_account_id", "delivery_worker_id", "created_at", "updated_at", "line_count", "total_amount", "total_base", "cash_account_label", "delivery_worker_label"]);
 const SEARCH_COLUMNS = ["settlement_no", "delivery_worker_label"];
 const DEFAULT_SORT = "settlement_date";
-const DEFAULT_DIR = "asc";
+const DEFAULT_DIR = "desc";
 
 // Compiled from ui.filters. A ?f[...] key outside this set is a 400
 // rather than a no-op, so a typo'd filter never silently returns
@@ -314,6 +314,7 @@ async function insertLine(parentId, line, postUser, postCompany) {
         memo: ["Delivery worker settlement ", need(worker_settlement, "worker_settlement_lines", "worker_settlement").settlement_no, " - sale ", need(sale, "worker_settlement_lines", "sale").sale_no].join(''),
         sourceTable: "worker_settlement_lines",
         sourceId: info.lastInsertRowid,
+        sourceLabel: null,
         user: postUser,
         // The books this posting belongs to are the books of the company
         // the write happened in. A sale in the milk company posts to the
@@ -369,6 +370,7 @@ async function deleteLine(oldRow, postUser, postCompany) {
         memo: ["Reversal of settlement ", need(worker_settlement, "worker_settlement_lines", "worker_settlement").settlement_no].join(''),
         sourceTable: "worker_settlement_lines",
         sourceId: oldRow.id,
+        sourceLabel: null,
         user: postUser,
         // The books this posting belongs to are the books of the company
         // the write happened in. A sale in the milk company posts to the

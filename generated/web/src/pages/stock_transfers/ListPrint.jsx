@@ -34,12 +34,16 @@ const SUMMARY = {
 const COLUMNS = [
   { key: "transfer_no", labelKey: "stock_transfers.transfer_no", label: "Transfer No", kind: "sequence", numeric: false },
   { key: "transfer_date", labelKey: "stock_transfers.transfer_date", label: "Transfer Date", kind: "date", numeric: false },
+  { key: "from_warehouse_label", labelKey: "stock_transfers.from_warehouse", label: "From Warehouse", kind: "string", numeric: false },
+  { key: "to_warehouse_label", labelKey: "stock_transfers.to_warehouse", label: "To Warehouse", kind: "string", numeric: false },
   { key: "carried_by", labelKey: "stock_transfers.carried_by", label: "Carried By", kind: "string", numeric: false },
   { key: "item_count", labelKey: "stock_transfers.item_count", label: "Item Count", kind: "int", numeric: true },
   { key: "total_qty", labelKey: "stock_transfers.total_qty", label: "Total Qty", kind: "decimal", numeric: true },
 ];
 
 const FILTERS = [
+  { field: "from_warehouse", labelKey: "stock_transfers.from_warehouse", label: "From Warehouse", type: "select" },
+  { field: "to_warehouse", labelKey: "stock_transfers.to_warehouse", label: "To Warehouse", type: "select" },
   { field: "transfer_date", labelKey: "stock_transfers.transfer_date", label: "Transfer Date", type: "date_range" },
 ];
 

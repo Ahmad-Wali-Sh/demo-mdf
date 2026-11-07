@@ -410,6 +410,7 @@ router.post('/', async (req, res) => {
         memo: ["Opening balance - ", newRow.name].join(''),
         sourceTable: "cash_accounts",
         sourceId: info.lastInsertRowid,
+        sourceLabel: newRow.name ?? null,
         user: postUser,
         // The books this posting belongs to are the books of the company
         // the write happened in. A sale in the milk company posts to the

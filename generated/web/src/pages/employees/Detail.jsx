@@ -11,6 +11,8 @@ import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
+  ActionIcon,
+  Anchor,
   Alert,
   Badge,
   Box,
@@ -27,12 +29,14 @@ import {
   Title,
 } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
-import { IconAlertTriangle, IconArrowBackUp, IconEdit, IconPrinter, IconTrash, IconUsers } from '@tabler/icons-react';
+import { IconAlertTriangle, IconArrowBackUp, IconBrandWhatsapp, IconEdit, IconPhone, IconPrinter, IconTrash, IconUsers } from '@tabler/icons-react';
 import { apiDelete, apiGet } from '../../api/client.js';
-import { formatValue } from '../../format.js';
+import { formatValue, whatsappUrl } from '../../format.js';
 import { accentVars, styleTokens } from '../../theme.js';
 import PageHeader from '../../components/PageHeader.jsx';
 import EmptyState from '../../components/EmptyState.jsx';
+import { useMediaQuery } from '@mantine/hooks';
+import RecordCard from '../../components/RecordCard.jsx';
 import { useT } from '../../i18n.jsx';
 import { useAuth } from '../../auth/AuthContext.jsx';
 
@@ -47,6 +51,8 @@ const RELATED = [
       { key: "quantity", labelKey: "worker_commissions.quantity", label: "Quantity", kind: "decimal", numeric: true },
       { key: "commission", labelKey: "worker_commissions.commission", label: "Commission", kind: "decimal", numeric: true },
     ],
+    // The child's own screen, narrowed to this record.
+    open: "/worker_commissions?f[employee]=",
   },
   {
     key: "delivered_sales",
@@ -58,17 +64,36 @@ const RELATED = [
       { key: "customer_label", labelKey: "sales.customer", label: "Customer", kind: "string", numeric: false },
       { key: "customer_name", labelKey: "sales.customer_name", label: "Customer Name", kind: "string", numeric: false },
     ],
+    // The child's own screen, narrowed to this record.
+    open: "/sales?f[delivery_worker]=",
+    card: {
+  title: { key: "buyer", labelKey: "sales.buyer", label: "Buyer", kind: "string" },
+  subtitle: { key: "sale_no", labelKey: "sales.sale_no", label: "Sale No", kind: "sequence" },
+  amount: { key: "net_total", labelKey: "sales.net_total", label: "Net Total", kind: "decimal" },
+  currency: { key: "currency", labelKey: "sales.currency", label: "Currency", kind: "enum", enumValues: ["AFN", "USD"] },
+  badge: { key: "status", labelKey: "sales.status", label: "Status", kind: "enum", enumValues: ["draft", "posted", "cancelled"], colors: { "cancelled": "red", "draft": "gray", "posted": "green" } },
+  meta: [{ key: "sale_date", labelKey: "sales.sale_date", label: "Sale Date", kind: "date" }, { key: "payment", labelKey: "sales.payment", label: "Payment", kind: "enum", enumValues: ["full", "part", "credit"], colors: { "credit": "orange", "full": "green", "part": "yellow" } }, { key: "balance_due", labelKey: "sales.balance_due", label: "Balance Due", kind: "decimal" }, { key: "delivery_worker_label", labelKey: "sales.delivery_worker", label: "Delivery Worker", kind: "string" }],
+},
   },
   {
     key: "pay_lines",
     table: "payroll_lines",
     title: "Pay Lines",
     columns: [
-      { key: "employee_label", labelKey: "payroll_lines.employee", label: "Employee", kind: "string", numeric: false },
       { key: "payroll_label", labelKey: "payroll_lines.payroll", label: "Payroll", kind: "string", numeric: false },
       { key: "commission", labelKey: "payroll_lines.commission", label: "Commission", kind: "decimal", numeric: true },
       { key: "net_pay", labelKey: "payroll_lines.net_pay", label: "Net Pay", kind: "decimal", numeric: true },
+      { key: "paid_amount", labelKey: "payroll_lines.paid_amount", label: "Paid Amount", kind: "decimal", numeric: true },
     ],
+    // The child's own screen, narrowed to this record.
+    open: "/payroll_lines?f[employee]=",
+    card: {
+  title: { key: "employee_label", labelKey: "payroll_lines.employee", label: "Employee", kind: "string" },
+  subtitle: { key: "payroll_label", labelKey: "payroll_lines.payroll", label: "Payroll", kind: "string" },
+  amount: { key: "owed", labelKey: "payroll_lines.owed", label: "Owed", kind: "decimal" },
+  badge: { key: "pay_status", labelKey: "payroll_lines.pay_status", label: "Pay Status", kind: "enum", enumValues: ["draft", "unpaid", "partly_paid", "paid"], colors: { "draft": "gray", "paid": "green", "partly_paid": "yellow", "unpaid": "red" } },
+  meta: [{ key: "net_pay", labelKey: "payroll_lines.net_pay", label: "Net Pay", kind: "decimal" }, { key: "paid_amount", labelKey: "payroll_lines.paid_amount", label: "Paid Amount", kind: "decimal" }],
+},
   },
   {
     key: "payments",
@@ -77,9 +102,17 @@ const RELATED = [
     columns: [
       { key: "payment_no", labelKey: "salary_payments.payment_no", label: "Payment No", kind: "sequence", numeric: false },
       { key: "payment_date", labelKey: "salary_payments.payment_date", label: "Payment Date", kind: "date", numeric: false },
-      { key: "employee_label", labelKey: "salary_payments.employee", label: "Employee", kind: "string", numeric: false },
       { key: "payroll_line_label", labelKey: "salary_payments.payroll_line", label: "Payroll Line", kind: "string", numeric: false },
+      { key: "cash_account_label", labelKey: "salary_payments.cash_account", label: "Cash Account", kind: "string", numeric: false },
     ],
+    // The child's own screen, narrowed to this record.
+    open: "/salary_payments?f[employee]=",
+    card: {
+  title: { key: "employee_label", labelKey: "salary_payments.employee", label: "Employee", kind: "string" },
+  subtitle: { key: "payment_no", labelKey: "salary_payments.payment_no", label: "Payment No", kind: "sequence" },
+  amount: { key: "amount", labelKey: "salary_payments.amount", label: "Amount", kind: "decimal" },
+  meta: [{ key: "payment_date", labelKey: "salary_payments.payment_date", label: "Payment Date", kind: "date" }, { key: "cash_account_label", labelKey: "salary_payments.cash_account", label: "Cash Account", kind: "string" }],
+},
   },
   {
     key: "advances",
@@ -88,12 +121,23 @@ const RELATED = [
     columns: [
       { key: "advance_no", labelKey: "salary_advances.advance_no", label: "Advance No", kind: "sequence", numeric: false },
       { key: "advance_date", labelKey: "salary_advances.advance_date", label: "Advance Date", kind: "date", numeric: false },
-      { key: "employee_label", labelKey: "salary_advances.employee", label: "Employee", kind: "string", numeric: false },
       { key: "cash_account_label", labelKey: "salary_advances.cash_account", label: "Cash Account", kind: "string", numeric: false },
+      { key: "amount", labelKey: "salary_advances.amount", label: "Amount", kind: "decimal", numeric: true },
     ],
+    // The child's own screen, narrowed to this record.
+    open: "/salary_advances?f[employee]=",
+    card: {
+  title: { key: "employee_label", labelKey: "salary_advances.employee", label: "Employee", kind: "string" },
+  subtitle: { key: "advance_no", labelKey: "salary_advances.advance_no", label: "Advance No", kind: "sequence" },
+  amount: { key: "amount", labelKey: "salary_advances.amount", label: "Amount", kind: "decimal" },
+  meta: [{ key: "advance_date", labelKey: "salary_advances.advance_date", label: "Advance Date", kind: "date" }, { key: "cash_account_label", labelKey: "salary_advances.cash_account", label: "Cash Account", kind: "string" }],
+},
   },
 ];
 
+// A number as somebody types it ("0799 214 560") is dialled without its
+// spaces and dashes; a leading + stays.
+const dial = (n) => `tel:${String(n).replace(/[^0-9+]/g, '')}`;
 export default function EmployeesDetail() {
   const t = useT();
   const { id } = useParams();
@@ -170,18 +214,18 @@ export default function EmployeesDetail() {
         color={"grape"}
         icon={<IconUsers size={22} stroke={1.7} />}
         actions={
-          <>
+          <div className="detail-tools">
             {canUpdate && (
-              <Button component={Link} to={`/employees/${id}/edit`} leftSection={<IconEdit size={16} />}>
+              <Button component={Link} to={`/employees/${id}/edit`} variant="light" title={t('ui.edit', 'Edit')} leftSection={<IconEdit size={16} />}>
                 {t('ui.edit', 'Edit')}
               </Button>
             )}
             {canDelete && (
-              <Button color="red" variant="light" onClick={() => setConfirmOpen(true)} leftSection={<IconTrash size={16} />}>
+              <Button color="red" variant="light" onClick={() => setConfirmOpen(true)} title={t('ui.delete', 'Delete')} leftSection={<IconTrash size={16} />}>
                 {t('ui.delete', 'Delete')}
               </Button>
             )}
-          </>
+          </div>
         }
       />
 
@@ -346,9 +390,23 @@ export default function EmployeesDetail() {
             <Text component="div" className="detail-field-label">
               {t("employees.phone", "Phone")}
             </Text>
-            <Text mt={2} className={"string" === 'int' || "string" === 'decimal' ? 'numeric-cell' : undefined}>
-              {formatValue(record?.phone, "string") || '—'}
-            </Text>
+            {record?.phone ? (
+              <Group gap="xs" wrap="nowrap" mt={2}>
+                <Anchor href={dial(record.phone)} className="tel-link" dir="ltr" fw={600}>
+                  {record.phone}
+                </Anchor>
+                <ActionIcon component="a" href={dial(record.phone)} variant="light" radius="xl" size="lg" aria-label={t('ui.call', 'Call')}>
+                  <IconPhone size={18} />
+                </ActionIcon>
+                {whatsappUrl(record.phone) && (
+                  <ActionIcon component="a" href={whatsappUrl(record.phone)} target="_blank" rel="noreferrer" variant="light" color="green" radius="xl" size="lg" aria-label="WhatsApp">
+                    <IconBrandWhatsapp size={18} />
+                  </ActionIcon>
+                )}
+              </Group>
+            ) : (
+              <Text c="dimmed">—</Text>
+            )}
           </Box>
           <Box>
             <Text component="div" className="detail-field-label">
@@ -366,11 +424,11 @@ export default function EmployeesDetail() {
               {formatValue(record?.father_name, "string") || '—'}
             </Text>
           </Box>
-          <Box>
+          <Box data-wide>
             <Text component="div" className="detail-field-label">
               {t("employees.note", "Note")}
             </Text>
-            <Text mt={2} className={"text" === 'int' || "text" === 'decimal' ? 'numeric-cell' : undefined}>
+            <Text mt={2} className={"text" === 'int' || "text" === 'decimal' ? 'numeric-cell' : undefined} style={{ whiteSpace: 'pre-wrap' }}>
               {formatValue(record?.note, "text") || '—'}
             </Text>
           </Box>
@@ -432,6 +490,7 @@ const NOT_A_TOTAL = /(price|rate|percent|pct|factor|per_|days|_no$|^id$|unit_|ma
 // properly.
 function RelatedTable({ parentId, related }) {
   const t = useT();
+  const phone = useMediaQuery('(max-width: 48em)');
   const { data, isLoading } = useQuery({
     queryKey: ["employees", parentId, related.key],
     queryFn: () => apiGet(`/employees/${parentId}/${related.key}`),
@@ -464,6 +523,21 @@ function RelatedTable({ parentId, related }) {
   }
 
   return (
+    <>
+      {related.open && (
+        <Group justify="flex-end" px="md" pt="sm">
+          <Button component={Link} to={`${related.open}${parentId}`} variant="light" size="compact-sm">
+            {t('ui.open_in', 'Open in {page}', { page: t(related.table, related.title) })}
+          </Button>
+        </Group>
+      )}
+      {phone && related.card ? (
+        <Stack gap={8} p="sm" className="record-cards">
+          {rows.map((row) => (
+            <RecordCard key={row.id} row={row} spec={related.card} to={`/${related.table}/${row.id}`} />
+          ))}
+        </Stack>
+      ) : (
     <Table.ScrollContainer minWidth={480} className="thin-scroll">
       <Table {...styleTokens.table} className="data-table" data-head={styleTokens.table.head}>
         <Table.Thead>
@@ -505,6 +579,8 @@ function RelatedTable({ parentId, related }) {
         )}
       </Table>
     </Table.ScrollContainer>
+      )}
+    </>
   );
 }
 

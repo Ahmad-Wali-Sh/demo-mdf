@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
+  ActionIcon,
   Anchor,
   Badge,
   Box,
@@ -12,6 +13,8 @@ import {
   Menu,
   Pagination,
   Paper,
+  ScrollArea,
+  SegmentedControl,
   Select,
   Skeleton,
   Stack,
@@ -27,11 +30,13 @@ import { apiGet, apiPut, apiDownload } from '../../api/client.js';
 import { notifications } from '@mantine/notifications';
 import { useListDefaults } from '../../hooks/useFieldDefaults.js';
 import FilterBar from '../../components/FilterBar.jsx';
+import ChipRow from '../../components/ChipRow.jsx';
 import { activeFilterCount, readFilters, resolvePeriods, writeFilters } from '../../api/listParams.js';
 import { formatInteger, formatValue } from '../../format.js';
 import { styleTokens } from '../../theme.js';
 import PageHeader from '../../components/PageHeader.jsx';
 import EmptyState from '../../components/EmptyState.jsx';
+import RecordCard from '../../components/RecordCard.jsx';
 import { useMediaQuery } from '@mantine/hooks';
 import { useT } from '../../i18n.jsx';
 import ListSummary from '../../components/ListSummary.jsx';
@@ -120,6 +125,7 @@ const COLUMNS = [
     isLink: false,
     fit: "nowrap",
     enumValues: ["full", "part", "credit"],
+    colors: { "credit": "orange", "full": "green", "part": "yellow" },
   },
   {
     key: "balance_due",
@@ -165,12 +171,52 @@ const COLUMNS = [
     isLink: false,
     fit: "nowrap",
     enumValues: ["draft", "posted", "cancelled"],
+    colors: { "cancelled": "red", "draft": "gray", "posted": "green" },
   },
 ];
+
+// ui.quick: filters whose values are chips at the top of a phone's list.
+const QUICK_FIELDS = ["payment"];
+
+// ui.sorts: what a phone's Sort chip offers.
+const SORTS = [{ key: "sale_date", dir: "desc", labelKey: "sales.sale_date", label: "Sale Date" }, { key: "net_total_base", dir: "desc", labelKey: "sales.net_total_base", label: "Net Total Base" }, { key: "balance_due", dir: "desc", labelKey: "sales.balance_due", label: "Balance Due" }];
+
+// ui.card: a phone draws each row as a card (components/RecordCard.jsx).
+const CARD = {
+  title: { key: "buyer", labelKey: "sales.buyer", label: "Buyer", kind: "string" },
+  subtitle: { key: "sale_no", labelKey: "sales.sale_no", label: "Sale No", kind: "sequence" },
+  amount: { key: "net_total", labelKey: "sales.net_total", label: "Net Total", kind: "decimal" },
+  currency: { key: "currency", labelKey: "sales.currency", label: "Currency", kind: "enum", enumValues: ["AFN", "USD"] },
+  badge: { key: "status", labelKey: "sales.status", label: "Status", kind: "enum", enumValues: ["draft", "posted", "cancelled"], colors: { "cancelled": "red", "draft": "gray", "posted": "green" } },
+  meta: [{ key: "sale_date", labelKey: "sales.sale_date", label: "Sale Date", kind: "date" }, { key: "payment", labelKey: "sales.payment", label: "Payment", kind: "enum", enumValues: ["full", "part", "credit"], colors: { "credit": "orange", "full": "green", "part": "yellow" } }, { key: "balance_due", labelKey: "sales.balance_due", label: "Balance Due", kind: "decimal" }, { key: "delivery_worker_label", labelKey: "sales.delivery_worker", label: "Delivery Worker", kind: "string" }],
+};
+
+function SkeletonCards() {
+  return [0, 1, 2, 3].map((i) => <Skeleton key={i} height={68} radius="md" />);
+}
+
 
 // Compiled from this table's ui.filters. The FilterBar renders these; the
 // API independently rejects any filter key not declared here.
 const FILTERS = [
+  {
+    field: "is_unpaid",
+    labelKey: "sales.is_unpaid",
+    label: "Is Unpaid",
+    type: "boolean",
+  },
+  {
+    field: "with_worker",
+    labelKey: "sales.with_worker",
+    label: "With Worker",
+    type: "boolean",
+  },
+  {
+    field: "to_deliver",
+    labelKey: "sales.to_deliver",
+    label: "To Deliver",
+    type: "boolean",
+  },
   {
     field: "customer",
     labelKey: "sales.customer",
@@ -248,6 +294,7 @@ const FILTERS = [
 const BADGE_COLORS = ['blue', 'teal', 'orange', 'grape', 'cyan', 'pink', 'lime', 'indigo'];
 
 function badgeColor(column, value) {
+  if (column.colors?.[value]) return column.colors[value];
   const i = column.enumValues?.indexOf(value) ?? -1;
   return i < 0 ? 'gray' : BADGE_COLORS[i % BADGE_COLORS.length];
 }
@@ -256,6 +303,26 @@ function badgeColor(column, value) {
 function humanizeValue(value) {
   const s = String(value ?? '').replace(/[_-]+/g, ' ');
   return s.charAt(0).toUpperCase() + s.slice(1);
+}
+
+// ui.views: tabs above the list, each the filter state it writes - the
+// same state the Filters panel keeps in the URL.
+const VIEWS = [
+  { key: 'v0', labelKey: "view.sales.Drafts", label: "Drafts", state: { "status": "draft" }, isDefault: false, color: "gray" },
+  { key: 'v1', labelKey: "view.sales.Unpaid", label: "Unpaid", state: { "is_unpaid": "true" }, isDefault: false, color: "red" },
+  { key: 'v2', labelKey: "view.sales.With worker", label: "With worker", state: { "with_worker": "true" }, isDefault: false, color: "teal" },
+  { key: 'v3', labelKey: "view.sales.To deliver", label: "To deliver", state: { "to_deliver": "true" }, isDefault: false, color: "orange" },
+];
+
+// Which view the filters currently are, if any: every field the view sets
+// has its value, and nothing else is filtered.
+function activeView(state) {
+  const keys = Object.keys(state ?? {});
+  if (keys.length === 0) return 'all';
+  const view = VIEWS.find(
+    (v) => Object.keys(v.state).length === keys.length && keys.every((k) => JSON.stringify(v.state[k]) === JSON.stringify(state[k]))
+  );
+  return view ? view.key : null;
 }
 
 // `embedded` is set when this list is a tab of a hub page. It suppresses
@@ -281,11 +348,14 @@ export default function SalesList({ embedded = false, onOpen, onNew } = {}) {
   const page = Number(searchParams.get('page') ?? 1);
   const perPage = Number(searchParams.get('per_page') ?? DEFAULT_PAGE_SIZE);
   const sortKey = searchParams.get('sort') ?? "sale_date";
-  const sortDir = searchParams.get('dir') ?? 'asc';
+  const sortDir = searchParams.get('dir') ?? "desc";
   const urlQuery = searchParams.get('q') ?? '';
   const filterState = readFilters(searchParams);
   const activeFilters = activeFilterCount(filterState);
+  // The tab on screen is not counted as a filter somebody added.
+  const extraFilters = activeFilters - Object.keys(VIEWS.find((v) => v.key === activeView(filterState))?.state ?? {}).length;
   const [filtersOpen, setFiltersOpen] = useState(activeFilters > 0);
+  const currentView = activeView(filterState);
   // Phones get the stacked table - a card per row - and no minimum width
   // to scroll sideways across.
   const phone = useMediaQuery('(max-width: 48em)');
@@ -301,7 +371,7 @@ export default function SalesList({ embedded = false, onOpen, onNew } = {}) {
   }
 
   // The view a list opens on: the reader's own saved default, else the
-  // business's (Settings > Defaults) - once, when
+  // business's (Settings > Defaults), else the default tab - once, when
   // the URL says nothing else, so a link to a filtered list still means
   // what it says. A date saved as a period (Today) is today's dates.
   const queryClient = useQueryClient();
@@ -318,6 +388,8 @@ export default function SalesList({ embedded = false, onOpen, onNew } = {}) {
     const saved = myDefault ?? businessDefault;
     if (bare && saved) {
       setSearchParams(resolvePeriods(new URLSearchParams(saved)), { replace: true });
+    } else if (bare && VIEWS.some((v) => v.isDefault)) {
+      update((params) => writeFilters(params, VIEWS.find((v) => v.isDefault).state));
     } else {
       const fresh = resolvePeriods(new URLSearchParams(searchParams));
       if (fresh.toString() !== searchParams.toString()) setSearchParams(fresh, { replace: true });
@@ -348,6 +420,8 @@ export default function SalesList({ embedded = false, onOpen, onNew } = {}) {
   // Local state so typing stays responsive; only the debounced value is
   // pushed into the URL.
   const [search, setSearch] = useState(urlQuery);
+  // A phone keeps the search behind an icon: filters come first there.
+  const [searchOpen, setSearchOpen] = useState(false);
   const [debouncedSearch] = useDebouncedValue(search, 250);
 
   useEffect(() => {
@@ -468,16 +542,21 @@ export default function SalesList({ embedded = false, onOpen, onNew } = {}) {
         color={"blue"}
         count={isLoading ? null : total}
         icon={<IconFileInvoice size={22} stroke={1.7} />}
-        subtitle={isFiltered ? t('ui.filtered_view', 'Filtered view') : undefined}
+        subtitle={undefined}
         actions={
           <>
+            {phone && (
+              <ActionIcon variant={searchOpen || search ? 'light' : 'default'} size="lg" onClick={() => setSearchOpen((o) => !o)} aria-label={t('ui.search', 'Search')}>
+                <IconSearch size={18} />
+              </ActionIcon>
+            )}
             <Button
-              variant={activeFilters > 0 ? 'light' : 'default'}
+              variant={extraFilters > 0 ? 'light' : 'default'}
               leftSection={<IconFilter size={16} />}
               onClick={() => setFiltersOpen((o) => !o)}
             >
               {t('ui.filters', 'Filters')}
-              {activeFilters > 0 ? ` (${activeFilters})` : ''}
+              {extraFilters > 0 ? ` (${extraFilters})` : ''}
             </Button>
             {!pickerOrTab && (
               <Menu position="bottom-end">
@@ -553,7 +632,9 @@ export default function SalesList({ embedded = false, onOpen, onNew } = {}) {
         }
       />
 
+      {(!phone || searchOpen || search) && (
       <TextInput
+        autoFocus={phone && searchOpen && !search}
         placeholder={`${t('ui.search', 'Search')} ${title.toLowerCase()}…`}
         value={search}
         onChange={(event) => setSearch(event.currentTarget.value)}
@@ -568,15 +649,64 @@ export default function SalesList({ embedded = false, onOpen, onNew } = {}) {
           ) : null
         }
       />
+      )}
+
+      {!phone && (
+      <ScrollArea type="never">
+        <SegmentedControl
+          value={currentView ?? ''}
+          onChange={(key) =>
+            update((params) => writeFilters(params, key === 'all' ? {} : VIEWS.find((v) => v.key === key)?.state ?? {}))
+          }
+          data={[
+            { value: 'all', label: t('ui.all', 'All') },
+            ...VIEWS.map((v) => ({ value: v.key, label: t(v.labelKey, v.label) })),
+          ]}
+        />
+      </ScrollArea>
+      )}
+      {phone && (
+        <ChipRow
+          views={[{ key: 'all', label: t('ui.all', 'All') }, ...VIEWS.map((v) => ({ key: v.key, label: t(v.labelKey, v.label), color: v.color }))]}
+          activeView={currentView}
+          onView={(key) => update((params) => writeFilters(params, key === 'all' ? {} : VIEWS.find((v) => v.key === key)?.state ?? {}))}
+          quick={FILTERS.filter((f) => QUICK_FIELDS.includes(f.field)).map((f) => (f.type === 'boolean' ? { ...f, options: [{ value: 'true', labelKey: f.labelKey, label: f.label }] } : f))}
+          state={filterState}
+          onFilter={(field, value) => update((params) => writeFilters(params, { ...filterState, [field]: value }))}
+          sorts={SORTS}
+          sort={{ key: sortKey, dir: sortDir }}
+          onSort={(key, dir) => update((params) => { params.set('sort', key); params.set('dir', dir); })}
+        />
+      )}
 
       <FilterBar
         filters={FILTERS}
         opened={filtersOpen}
+        onClose={() => setFiltersOpen(false)}
         state={filterState}
+        viewState={VIEWS.find((v) => v.key === currentView)?.state}
         onChange={(next) => update((params) => writeFilters(params, next))}
         onClear={() => update((params) => writeFilters(params, {}))}
       />
 
+      {phone && (
+        <Stack gap={8} className="record-cards">
+          {isLoading ? (
+            <SkeletonCards />
+          ) : rows.length === 0 ? (
+            <Paper {...styleTokens.surface} p={0}>
+              <EmptyState
+                title={t('ui.nothing_yet', 'Nothing here yet')}
+                message={t('ui.nothing_yet_hint', 'No {records} have been added yet.', { records: title.toLowerCase() })}
+                icon={<IconFileInvoice size={28} stroke={1.5} />}
+              />
+            </Paper>
+          ) : (
+            rows.map((row) => <RecordCard key={row.id} row={row} spec={CARD} to={`/sales/${row.id}`} onOpen={onOpen} />)
+          )}
+        </Stack>
+      )}
+      {!(phone) && (
       <Paper {...styleTokens.surface} p={0} style={{ overflow: 'hidden' }}>
         <Table.ScrollContainer minWidth={phone ? 0 : 640} className="thin-scroll">
           <Table {...styleTokens.table} className="data-table stack-table" data-head={styleTokens.table.head} stickyHeader>
@@ -664,7 +794,9 @@ export default function SalesList({ embedded = false, onOpen, onNew } = {}) {
           </Table>
         </Table.ScrollContainer>
       </Paper>
+      )}
 
+      {!(phone && pageCount <= 1) && (
       <Group justify="space-between" wrap="wrap" gap="sm">
         <Group gap="xs" wrap="nowrap">
           <Text size="sm" c="dimmed">
@@ -692,6 +824,7 @@ export default function SalesList({ embedded = false, onOpen, onNew } = {}) {
           />
         )}
       </Group>
+      )}
       {total > 0 && <ListSummary spec={SUMMARY} data={summary} />}
 
       {/* @custom:start(page) */}

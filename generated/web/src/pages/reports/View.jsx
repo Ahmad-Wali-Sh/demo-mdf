@@ -1380,7 +1380,11 @@ export default function ReportView() {
               <Table.Tbody>
                 {rows.map((row, i) => (
                   <Table.Tr key={i}>
-                    <Table.Td>{bucketLabel(row.bucket, definition.bucket)}</Table.Td>
+                    <Table.Td>
+                      {definition.enumKey && row.bucket != null
+                        ? t(`${definition.enumKey}.${row.bucket}`, String(row.bucket))
+                        : bucketLabel(row.bucket, definition.bucket)}
+                    </Table.Td>
                     {hasSplit && <Table.Td>{row.split}</Table.Td>}
                     {definition.metrics.map((m) => (
                       <Table.Td key={m.key} className="numeric-cell">

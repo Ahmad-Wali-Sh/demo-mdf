@@ -276,7 +276,7 @@ const TABLES = [
     fields: [
       { key: "quantity", labelKey: "purchase_lines.quantity", label: "Quantity", kind: "decimal" },
       { key: "price", labelKey: "purchase_lines.price", label: "Price", kind: "decimal" },
-      { key: "purchase_id", labelKey: "purchase_lines.purchase", label: "Purchase", kind: "relation", table: "purchases", targetLabel: "purchase_no" },
+      { key: "purchase_id", labelKey: "purchase_lines.purchase", label: "Purchase", kind: "relation", table: "purchases", targetLabel: "title" },
       { key: "stock_item_id", labelKey: "purchase_lines.stock_item", label: "Stock Item", kind: "relation", table: "stock_items", targetLabel: "title" },
     ],
   },
@@ -301,7 +301,7 @@ const TABLES = [
       { key: "exchange_rate", labelKey: "purchase_returns.exchange_rate", label: "Exchange Rate", kind: "decimal" },
       { key: "posted_total", labelKey: "purchase_returns.posted_total", label: "Posted Total", kind: "decimal" },
       { key: "reason", labelKey: "purchase_returns.reason", label: "Reason", kind: "string" },
-      { key: "purchase_id", labelKey: "purchase_returns.purchase", label: "Purchase", kind: "relation", table: "purchases", targetLabel: "purchase_no" },
+      { key: "purchase_id", labelKey: "purchase_returns.purchase", label: "Purchase", kind: "relation", table: "purchases", targetLabel: "title" },
       { key: "supplier_id", labelKey: "purchase_returns.supplier", label: "Supplier", kind: "relation", table: "suppliers", targetLabel: "name" },
     ],
   },
@@ -509,6 +509,8 @@ const TABLES = [
     fields: [
       { key: "transfer_date", labelKey: "stock_transfers.transfer_date", label: "Transfer Date", kind: "date" },
       { key: "carried_by", labelKey: "stock_transfers.carried_by", label: "Carried By", kind: "string" },
+      { key: "from_warehouse_id", labelKey: "stock_transfers.from_warehouse", label: "From Warehouse", kind: "relation", table: "warehouses", targetLabel: "name" },
+      { key: "to_warehouse_id", labelKey: "stock_transfers.to_warehouse", label: "To Warehouse", kind: "relation", table: "warehouses", targetLabel: "name" },
     ],
   },
   {
@@ -531,6 +533,8 @@ const TABLES = [
     label: "Supplier Payments",
     fields: [
       { key: "supplier_id", labelKey: "supplier_payments.supplier", label: "Supplier", kind: "relation", table: "suppliers", targetLabel: "name" },
+      { key: "purchase_id", labelKey: "supplier_payments.purchase", label: "Purchase", kind: "relation", table: "purchases", targetLabel: "title" },
+      { key: "bill_no", labelKey: "supplier_payments.bill_no", label: "Bill No", kind: "string" },
       { key: "amount", labelKey: "supplier_payments.amount", label: "Amount", kind: "decimal" },
       { key: "cash_account_id", labelKey: "supplier_payments.cash_account", label: "Cash Account", kind: "relation", table: "cash_accounts", targetLabel: "name" },
       { key: "payment_date", labelKey: "supplier_payments.payment_date", label: "Payment Date", kind: "date" },

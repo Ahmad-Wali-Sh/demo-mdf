@@ -74,6 +74,8 @@ const EMPTY_HEADER = {
   customer_phone: '',
   note: '',
 };
+
+const headerPick = (key, value) => ({ [key]: value });
 // ui.show_if: a header field drawn - and sent - only while its condition
 // holds.
 const SHOW_IF = {
@@ -89,6 +91,14 @@ const DERIVE = [
   { key: "paid_now", when: (header, lines) => (header.payment === "full"), value: (header, lines) => (((((lines).map((sale_lines) => Number(((sale_lines.quantity * sale_lines.price))) || 0)).reduce((_a, _v) => _a + _v, 0) ?? 0) * (1 - (header.discount_percent / 100))) - header.discount_amount) },
 ];
 const round2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
+// A derived date is kept as worked out; a derived amount is rounded to
+// cents. Nothing to work a date from (no start date yet) leaves it alone.
+const derived = (d, header, lines) => {
+  if (!d.date) return round2(d.value(header, lines));
+  const v = d.value(header, lines);
+  return typeof v === 'string' && /^\d{4}-\d{2}-\d{2}/.test(v) ? v.slice(0, 10) : undefined;
+};
+const sameDerived = (d, a, b) => (d.date ? String(a ?? '').slice(0, 10) === b : Number(a) === b);
 
 // How many editable cells a row has. The LAST one is the only cell that
 // starts a new line - see handleLineKeyDown.
@@ -225,8 +235,17 @@ function emptyLine() {
 // fills the price from its sale price. Each entry is [line field, field of
 // the picked row]. Only ever into an EMPTY field: a value already typed is
 // the deliberate one, and re-picking the product must not discard it.
+//
+// A third entry of true is document.follow: the field always takes the
+// picked row's value - a tax rate is its code's rate, whichever code that
+// is now. And a fill that sets another relation (the product's tax code)
+// goes on to make that relation's own fills, from the row its picker has
+// already loaded.
 const AUTO_FILL = {
-  stock_item_id: [["quantity", "quantity"], ["price", "sale_price"]],
+  stock_item_id: [["price", "sale_price"]],
+};
+const AUTO_FILL_TABLE = {
+  stock_item_id: "stock_items",
 };
 
 // Worked out on the page as a line is typed, the way the server works it
@@ -330,6 +349,10 @@ const PREFILL = {
       from: "sale_lines",
       fields: [["commission_percent", "commission_percent"], ["cost_price", "cost_price"], ["is_service", "is_service"], ["price", "price"], ["quantity", "quantity"], ["sheets_cut", "sheets_cut"], ["product_id", "product_id"], ["stock_item_id", "stock_item_id"], ["worker_id", "worker_id"]],
     },
+  },
+  customers: {
+    fields: [["customer_id", "id"]],
+    lines: null,
   },
 };
 
@@ -780,8 +803,8 @@ function SalesDocumentInner({ record, isNew, id, navigate, queryClient, prefillH
     const patch = {};
     for (const d of DERIVE) {
       if (!d.when(header, filled)) continue;
-      const v = round2(d.value(header, filled));
-      if (Number(header[d.key]) !== v) patch[d.key] = v;
+      const v = derived(d, header, filled);
+      if (v !== undefined && !sameDerived(d, header[d.key], v)) patch[d.key] = v;
     }
     if (Object.keys(patch).length > 0) setHeader((h) => ({ ...h, ...patch }));
   }, [header, lines]);
@@ -861,7 +884,11 @@ function SalesDocumentInner({ record, isNew, id, navigate, queryClient, prefillH
     };
     // A hidden field is not an answer: it goes as it started.
     for (const key of Object.keys(SHOW_IF)) if (!shown(key, header)) payload[key] = EMPTY_HEADER[key] ?? null;
-    for (const d of DERIVE) if (d.when(payload, filledLines)) payload[d.key] = round2(d.value(payload, filledLines));
+    for (const d of DERIVE) {
+      if (!d.when(payload, filledLines)) continue;
+      const v = derived(d, payload, filledLines);
+      if (v !== undefined) payload[d.key] = v;
+    }
 
     try {
       const saved = isNew
@@ -1035,6 +1062,7 @@ function SalesDocumentInner({ record, isNew, id, navigate, queryClient, prefillH
             <TransitionBar
               table={"sales"}
               recordId={id}
+              record={record}
               onMoved={(to) => runPrintAfter(id, to)}
               transitions={TRANSITIONS}
               current={String(header.status)}
@@ -1067,7 +1095,7 @@ function SalesDocumentInner({ record, isNew, id, navigate, queryClient, prefillH
             label={t("sales.customer", "Customer")}
             required={ false }
             value={header.customer_id}
-            onChange={(v) => setHeader((h) => ({ ...h, customer_id: v }))}
+            onChange={(v, row) => setHeader((h) => ({ ...h, ...headerPick("customer_id", v, row, queryClient) }))}
             defaultFlag="is_default"
             fillDefault={isNew}
             info={[{ key: "balance", labelKey: "customers.balance", label: "Balance", kind: "decimal" }, { key: "credit_limit", labelKey: "customers.credit_limit", label: "Credit Limit", kind: "decimal" }]}
@@ -1103,7 +1131,7 @@ function SalesDocumentInner({ record, isNew, id, navigate, queryClient, prefillH
             label={t("sales.cash_account", "Cash Account")}
             required={ false }
             value={header.cash_account_id}
-            onChange={(v) => setHeader((h) => ({ ...h, cash_account_id: v }))}
+            onChange={(v, row) => setHeader((h) => ({ ...h, ...headerPick("cash_account_id", v, row, queryClient) }))}
             defaultFlag="is_default"
             fillDefault={isNew}
           />
@@ -1115,7 +1143,7 @@ function SalesDocumentInner({ record, isNew, id, navigate, queryClient, prefillH
             label={t("sales.delivery_worker", "Delivery Worker")}
             required={ false }
             value={header.delivery_worker_id}
-            onChange={(v) => setHeader((h) => ({ ...h, delivery_worker_id: v }))}
+            onChange={(v, row) => setHeader((h) => ({ ...h, ...headerPick("delivery_worker_id", v, row, queryClient) }))}
             only="&f[is_delivery_worker]=true"
           />
           </>)}
@@ -1135,7 +1163,7 @@ function SalesDocumentInner({ record, isNew, id, navigate, queryClient, prefillH
             label={t("sales.warehouse", "Warehouse")}
             required={ false }
             value={header.warehouse_id}
-            onChange={(v) => setHeader((h) => ({ ...h, warehouse_id: v }))}
+            onChange={(v, row) => setHeader((h) => ({ ...h, ...headerPick("warehouse_id", v, row, queryClient) }))}
             defaultFlag="is_default"
             fillDefault={isNew}
           />
@@ -1309,9 +1337,9 @@ function SalesDocumentInner({ record, isNew, id, navigate, queryClient, prefillH
           expression the server's SQL is compiled from; a figure marked
           "as saved" reaches something this page does not hold, and says
           so rather than pretending. */}
-      <Card {...styleTokens.surface}>
-        <Group gap="xl" wrap="wrap">
-          <Stack gap={2}>
+      <Card {...styleTokens.surface} className="doc-totals" data-layout={styleTokens.docTotals}>
+        <Group gap="xl" wrap="wrap" className="doc-totals-list">
+          <Stack gap={2} className="doc-total">
             <Text size="xs" c="dimmed" tt="uppercase" fw={600}>
               {t("sales.gross_total", "Gross Total")}
             </Text>
@@ -1319,7 +1347,7 @@ function SalesDocumentInner({ record, isNew, id, navigate, queryClient, prefillH
               {formatValue(liveTotals.gross_total, "decimal")}
             </Text>
           </Stack>
-          <Stack gap={2}>
+          <Stack gap={2} className="doc-total">
             <Text size="xs" c="dimmed" tt="uppercase" fw={600}>
               {t("sales.discount_total", "Discount Total")}
             </Text>
@@ -1327,7 +1355,7 @@ function SalesDocumentInner({ record, isNew, id, navigate, queryClient, prefillH
               {formatValue(liveTotals.discount_total, "decimal")}
             </Text>
           </Stack>
-          <Stack gap={2}>
+          <Stack gap={2} className="doc-total">
             <Text size="xs" c="dimmed" tt="uppercase" fw={600}>
               {t("sales.net_total", "Net Total")}
             </Text>
@@ -1335,7 +1363,7 @@ function SalesDocumentInner({ record, isNew, id, navigate, queryClient, prefillH
               {formatValue(liveTotals.net_total, "decimal")}
             </Text>
           </Stack>
-          <Stack gap={2}>
+          <Stack gap={2} className="doc-total">
             <Text size="xs" c="dimmed" tt="uppercase" fw={600}>
               {t("sales.net_total_base", "Net Total Base")}
             </Text>
@@ -1343,7 +1371,7 @@ function SalesDocumentInner({ record, isNew, id, navigate, queryClient, prefillH
               {formatValue(liveTotals.net_total_base, "decimal")}
             </Text>
           </Stack>
-          <Stack gap={2}>
+          <Stack gap={2} className="doc-total">
             <Text size="xs" c="dimmed" tt="uppercase" fw={600}>
               {t("sales.worker_amount", "Worker Amount")}
             </Text>
@@ -1351,7 +1379,7 @@ function SalesDocumentInner({ record, isNew, id, navigate, queryClient, prefillH
               {formatValue(liveTotals.worker_amount, "decimal")}
             </Text>
           </Stack>
-          <Stack gap={2}>
+          <Stack gap={2} className="doc-total">
             <Text size="xs" c="dimmed" tt="uppercase" fw={600}>
               {t("sales.paid_base", "Paid Base")}
               {' '}
@@ -1363,7 +1391,7 @@ function SalesDocumentInner({ record, isNew, id, navigate, queryClient, prefillH
               {isNew ? '—' : formatValue(record?.paid_base, "decimal")}
             </Text>
           </Stack>
-          <Stack gap={2}>
+          <Stack gap={2} className="doc-total">
             <Text size="xs" c="dimmed" tt="uppercase" fw={600}>
               {t("sales.worker_pending", "Worker Pending")}
               {' '}
@@ -1375,7 +1403,7 @@ function SalesDocumentInner({ record, isNew, id, navigate, queryClient, prefillH
               {isNew ? '—' : formatValue(record?.worker_pending, "decimal")}
             </Text>
           </Stack>
-          <Stack gap={2}>
+          <Stack gap={2} className="doc-total">
             <Text size="xs" c="dimmed" tt="uppercase" fw={600}>
               {t("sales.balance_due", "Balance Due")}
               {' '}
@@ -1387,7 +1415,7 @@ function SalesDocumentInner({ record, isNew, id, navigate, queryClient, prefillH
               {isNew ? '—' : formatValue(record?.balance_due, "decimal")}
             </Text>
           </Stack>
-          <Stack gap={2}>
+          <Stack gap={2} className="doc-total">
             <Text size="xs" c="dimmed" tt="uppercase" fw={600}>
               {t("sales.commission_total", "Commission Total")}
             </Text>
@@ -1542,6 +1570,9 @@ function SalesDocumentInner({ record, isNew, id, navigate, queryClient, prefillH
 // every callback it takes is a stable useCallback and every line carries
 // a stable _key.
 const LineRow = memo(function LineRow({ line, index, setLine, removeLine, onKeyDown, registerRow, bad, dupOf, mergeInto }) {
+  // The pickers' own loaded lists, which a fill that sets one relation
+  // from another reads the second row out of.
+  const queryClient = useQueryClient();
   const t = useT();
   // The refused required cell, while it is still empty.
   const need = (i) => bad === i && isBlankValue(line[LINE_KEYS[i]]);
@@ -1553,7 +1584,7 @@ const LineRow = memo(function LineRow({ line, index, setLine, removeLine, onKeyD
           table="stock_items"
           labelKey="title"
           value={line.stock_item_id}
-          onChange={(v, row) => setLine(index, applyAutoFill(line, "stock_item_id", v, row))}
+          onChange={(v, row) => setLine(index, applyAutoFill(line, "stock_item_id", v, row, queryClient))}
           onKeyDown={(e) => onKeyDown(e, index, 0)}
           compact
         />
@@ -1605,7 +1636,7 @@ const LineRow = memo(function LineRow({ line, index, setLine, removeLine, onKeyD
           labelKey="name"
           only="&f[active]=true"
           value={line.worker_id}
-          onChange={(v, row) => setLine(index, applyAutoFill(line, "worker_id", v, row))}
+          onChange={(v, row) => setLine(index, applyAutoFill(line, "worker_id", v, row, queryClient))}
           onKeyDown={(e) => onKeyDown(e, index, 3)}
           compact
         />
@@ -1712,28 +1743,51 @@ function cleanLine(line) {
 
 // applyAutoFill returns the patch for picking a related row: the relation
 // itself, plus any shared field that is still empty.
-function applyAutoFill(line, relationKey, value, row) {
+function applyAutoFill(line, relationKey, value, row, queryClient) {
   const patch = { [relationKey]: value };
   const factors = captureFactors(line, relationKey, row);
   if (factors) patch._factor = factors;
-  const fields = AUTO_FILL[relationKey];
-  if (!row || !fields) return patch;
+  if (!AUTO_FILL[relationKey]) return patch;
 
   // A new line's cell still holding the default it was made with is as
   // untouched as an empty one: a commission column that starts at 0 is
   // not a figure anybody typed.
   const blank = line.id == null ? emptyLine() : null;
-  for (const [field, from] of fields) {
-    const current = line[field];
-    const isEmpty =
-      current === '' ||
-      current === null ||
-      current === undefined ||
-      (blank !== null && blank[field] !== '' && blank[field] != null && String(current) === String(blank[field]));
-    if (isEmpty && row[from] !== undefined && row[from] !== null) {
-      patch[field] = row[from];
+  const fillFrom = (key, picked, depth) => {
+    for (const [field, from, always] of AUTO_FILL[key] ?? []) {
+      const current = field in patch ? patch[field] : line[field];
+      const isEmpty =
+        current === '' ||
+        current === null ||
+        current === undefined ||
+        (blank !== null && blank[field] !== '' && blank[field] != null && String(current) === String(blank[field]));
+      const settled = false;
+      const carried = picked?.[from];
+      if (always) {
+        // A followed field has no value of its own: nothing picked,
+        // nothing held.
+        patch[field] = picked ? picked[from] ?? null : null;
+      } else if (picked && (isEmpty || settled) && carried !== undefined && carried !== null) {
+        patch[field] = carried;
+      } else {
+        continue;
+      }
+      // The field just set is itself a picker with fills of its own: read
+      // its row out of the list its picker loaded. One step further and
+      // no more - a chain of three is a schema to look at again.
+      if (depth === 0 && AUTO_FILL[field] && queryClient) {
+        const id = patch[field];
+        const cached = queryClient.getQueriesData({ queryKey: [AUTO_FILL_TABLE[field], 'options'] });
+        let next = null;
+        for (const [, data] of cached) {
+          next = (data?.data ?? []).find((r) => String(r.id) === String(id)) ?? null;
+          if (next) break;
+        }
+        if (next || id == null) fillFrom(field, next, 1);
+      }
     }
-  }
+  };
+  fillFrom(relationKey, row ?? null, 0);
   return patch;
 }
 

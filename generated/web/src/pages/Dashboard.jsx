@@ -8,10 +8,13 @@
 // A card that added up rows itself could disagree with the chart directly
 // below it, which is the one thing a dashboard must never do.
 import { useQuery } from '@tanstack/react-query';
-import { Box, Group, Paper, SimpleGrid, Skeleton, Stack, Text } from '@mantine/core';
-import { IconBuildingWarehouse, IconCashBanknote, IconCashRegister, IconDashboard, IconFileInvoice, IconReportMoney, IconScale, IconTools, IconTrendingDown, IconTrendingUp, IconTruckDelivery } from '@tabler/icons-react';
+import { Link } from 'react-router-dom';
+import { Box, Button, Group, Paper, SimpleGrid, Skeleton, Stack, Text, Title, UnstyledButton } from '@mantine/core';
+import { IconAlertTriangle, IconBuildingWarehouse, IconCashBanknote, IconCashRegister, IconChevronRight, IconDashboard, IconFileInvoice, IconPackage, IconPlus, IconReceipt2, IconReportMoney, IconScale, IconTransfer, IconTrendingDown, IconTrendingUp, IconTruckDelivery, IconTruckLoading, IconUserCheck } from '@tabler/icons-react';
 import { apiGet } from '../api/client.js';
-import { formatDecimal, formatInteger } from '../format.js';
+import { formatDate, formatDecimal, formatInteger, toISODate } from '../format.js';
+import { writeFilters } from '../api/listParams.js';
+import RecordCard from '../components/RecordCard.jsx';
 import { accentVars, styleTokens } from '../theme.js';
 import PageHeader from '../components/PageHeader.jsx';
 import EmptyState from '../components/EmptyState.jsx';
@@ -29,6 +32,104 @@ function forRole(entry, role) {
 }
 
 const CARDS = [
+  {
+    labelKey: "card.Unpaid factors",
+    label: "Unpaid factors",
+    report: "",
+    metric: "",
+    kind: "int",
+    agg: "",
+    color: "red",
+    table: "sales",
+    state: { "is_unpaid": "true" },
+    alert: false,
+    roles: [],
+    Icon: IconReportMoney,
+  },
+  {
+    labelKey: "card.Money with workers",
+    label: "Money with workers",
+    report: "",
+    metric: "",
+    kind: "int",
+    agg: "",
+    color: "teal",
+    table: "sales",
+    state: { "with_worker": "true" },
+    alert: true,
+    roles: [],
+    Icon: IconTruckDelivery,
+  },
+  {
+    labelKey: "card.Goods to deliver",
+    label: "Goods to deliver",
+    report: "",
+    metric: "",
+    kind: "int",
+    agg: "",
+    color: "orange",
+    table: "sales",
+    state: { "to_deliver": "true" },
+    alert: false,
+    roles: [],
+    Icon: IconPackage,
+  },
+  {
+    labelKey: "card.Draft factors",
+    label: "Draft factors",
+    report: "",
+    metric: "",
+    kind: "int",
+    agg: "",
+    color: "gray",
+    table: "sales",
+    state: { "status": "draft" },
+    alert: false,
+    roles: [],
+    Icon: IconFileInvoice,
+  },
+  {
+    labelKey: "card.Low stock",
+    label: "Low stock",
+    report: "",
+    metric: "",
+    kind: "int",
+    agg: "",
+    color: "red",
+    table: "products",
+    state: { "is_low": "true" },
+    alert: true,
+    roles: [],
+    Icon: IconAlertTriangle,
+  },
+  {
+    labelKey: "card.Purchases to pay",
+    label: "Purchases to pay",
+    report: "",
+    metric: "",
+    kind: "int",
+    agg: "",
+    color: "indigo",
+    table: "purchases",
+    state: { "owing": "true" },
+    alert: false,
+    roles: [],
+    Icon: IconTruckLoading,
+  },
+  {
+    labelKey: "card.Salaries unpaid",
+    label: "Salaries unpaid",
+    report: "",
+    metric: "",
+    kind: "int",
+    agg: "",
+    color: "grape",
+    table: "payroll_lines",
+    state: { "pay_status": "unpaid" },
+    alert: false,
+    roles: [],
+    Icon: IconUserCheck,
+  },
   {
     labelKey: "card.Sales This Month",
     label: "Sales This Month",
@@ -63,28 +164,6 @@ const CARDS = [
     Icon: IconCashRegister,
   },
   {
-    labelKey: "card.Unpaid Factors",
-    label: "Unpaid Factors",
-    report: "unpaid_sales",
-    metric: "due",
-    kind: "decimal",
-    agg: "sum",
-    color: "red",
-    roles: ["admin", "manager", "accountant", "cashier"],
-    Icon: IconReportMoney,
-  },
-  {
-    labelKey: "card.With Delivery Workers",
-    label: "With Delivery Workers",
-    report: "money_with_workers",
-    metric: "pending",
-    kind: "decimal",
-    agg: "sum",
-    color: "teal",
-    roles: ["admin", "manager", "accountant", "cashier"],
-    Icon: IconTruckDelivery,
-  },
-  {
     labelKey: "card.Customers Owe",
     label: "Customers Owe",
     report: "customer_balances",
@@ -117,39 +196,6 @@ const CARDS = [
     roles: ["admin", "manager", "accountant"],
     Icon: IconBuildingWarehouse,
   },
-  {
-    labelKey: "card.Salaries Owed",
-    label: "Salaries Owed",
-    report: "salaries_owed",
-    metric: "owed",
-    kind: "decimal",
-    agg: "sum",
-    color: "grape",
-    roles: ["admin", "manager", "accountant"],
-    Icon: IconCashBanknote,
-  },
-  {
-    labelKey: "card.Services This Month",
-    label: "Services This Month",
-    report: "services_by_month",
-    metric: "work",
-    kind: "decimal",
-    agg: "last",
-    color: "cyan",
-    roles: ["admin", "manager", "accountant"],
-    Icon: IconTools,
-  },
-  {
-    labelKey: "card.Commission to Put on Salary",
-    label: "Commission to Put on Salary",
-    report: "commissions_by_worker",
-    metric: "not_on_a_sheet",
-    kind: "decimal",
-    agg: "sum",
-    color: "grape",
-    roles: ["admin", "manager", "accountant"],
-    Icon: IconTools,
-  },
 ];
 
 const CHARTS = [
@@ -167,33 +213,49 @@ const CHARTS = [
     series: ["collected"],
     roles: ["admin", "manager", "accountant", "cashier"],
   },
+];
+
+// dashboard.lists: the first rows of a list view, as cards.
+const LISTS = [
   {
-    name: "sales_by_product",
-    title: "Sales by Product",
-    type: "bar",
-    series: ["sales"],
+    labelKey: "card.Latest factors",
+    label: "Latest factors",
+    table: "sales",
+    state: {},
+    limit: 4,
+    sort: "sale_date",
+    dir: "desc",
+    hideEmpty: false,
     roles: [],
+    card: {
+  title: { key: "buyer", labelKey: "sales.buyer", label: "Buyer", kind: "string" },
+  subtitle: { key: "sale_no", labelKey: "sales.sale_no", label: "Sale No", kind: "sequence" },
+  amount: { key: "net_total", labelKey: "sales.net_total", label: "Net Total", kind: "decimal" },
+  currency: { key: "currency", labelKey: "sales.currency", label: "Currency", kind: "enum", enumValues: ["AFN", "USD"] },
+  badge: { key: "status", labelKey: "sales.status", label: "Status", kind: "enum", enumValues: ["draft", "posted", "cancelled"], colors: { "cancelled": "red", "draft": "gray", "posted": "green" } },
+  meta: [{ key: "sale_date", labelKey: "sales.sale_date", label: "Sale Date", kind: "date" }, { key: "payment", labelKey: "sales.payment", label: "Payment", kind: "enum", enumValues: ["full", "part", "credit"], colors: { "credit": "orange", "full": "green", "part": "yellow" } }, { key: "balance_due", labelKey: "sales.balance_due", label: "Balance Due", kind: "decimal" }, { key: "delivery_worker_label", labelKey: "sales.delivery_worker", label: "Delivery Worker", kind: "string" }],
+},
   },
-  {
-    name: "expenses_by_head",
-    title: "Expenses by Head",
-    type: "donut",
-    series: ["amount"],
-    roles: ["admin", "manager", "accountant"],
-  },
-  {
-    name: "stock_valuation",
-    title: "Stock Valuation",
-    type: "donut",
-    series: ["value"],
-    roles: [],
-  },
+];
+
+// dashboard.actions: a new record, one tap from home.
+const ACTIONS = [
+  { table: "sales", color: "blue", Icon: IconFileInvoice },
+  { table: "customer_payments", color: "green", Icon: IconCashRegister },
+  { table: "purchases", color: "indigo", Icon: IconTruckLoading },
+  { table: "supplier_payments", color: "indigo", Icon: IconCashBanknote },
+  { table: "expenses", color: "red", Icon: IconReceipt2 },
+  { table: "stock_transfers", color: "orange", Icon: IconTransfer },
 ];
 
 export default function Dashboard() {
   const t = useT();
   const { user } = useAuth();
   const role = user?.role;
+  // A tile, a list or a button over a table this role cannot read (or
+  // create in) is not drawn; the list route would refuse it anyway.
+  const canRead = (table) => !user?.permissions || user.permissions[table]?.read !== 'false';
+  const canCreate = (table) => !user?.permissions || user.permissions[table]?.create === 'true';
 
   // Which reports this role may actually run. The API decides; the page
   // only avoids drawing a card that would 403.
@@ -204,38 +266,63 @@ export default function Dashboard() {
 
   const allowed = new Set((available?.data ?? []).map((r) => r.name));
 
-  const cards = CARDS.filter((c) => allowed.has(c.report) && forRole(c, role));
+  const cards = CARDS.filter((c) => (c.table ? canRead(c.table) : allowed.has(c.report)) && forRole(c, role));
 
   const charts = CHARTS.filter((c) => allowed.has(c.name) && forRole(c, role));
+  const lists = LISTS.filter((l) => canRead(l.table) && forRole(l, role));
+  const actions = ACTIONS.filter((a) => canCreate(a.table));
   // A role allowed to see nothing gets a sentence saying so, rather than
   // a heading over an empty page that looks like a failed load.
   const nothingVisible =
-    !isLoading && cards.length === 0 && charts.length === 0;
+    !isLoading && cards.length === 0 && charts.length === 0 && lists.length === 0 && actions.length === 0;
 
   return (
     <Stack gap="lg">
-      <PageHeader
-        title={t('ui.dashboard', "Today")}
-        icon={<IconDashboard size={22} stroke={1.7} />}
-        subtitle={t('ui.dashboard_subtitle', 'An overview of what is happening right now.')}
-      />
+      <Stack gap={0} className="home-greeting">
+        <Text size="sm" c="dimmed">
+          {formatDate(toISODate(new Date()))}
+        </Text>
+        <Title order={2}>{t('ui.hello', 'Hello, {name}', { name: user?.name || user?.username || '' })}</Title>
+      </Stack>
+      {actions.length > 0 && (
+        <div className="home-actions">
+          {actions.map((a) => (
+            <Button
+              key={a.table}
+              component={Link}
+              to={`/${a.table}/new`}
+              variant="light"
+              color={a.color === 'brand' ? undefined : a.color}
+              radius="md"
+              className="home-action"
+              leftSection={a.Icon ? <a.Icon size={20} stroke={1.8} /> : <IconPlus size={20} />}
+            >
+              {t(`record.${a.table}`, a.table)}
+            </Button>
+          ))}
+        </div>
+      )}
 
       {isLoading ? (
-        <SimpleGrid cols={{ base: 1, sm: 2, lg: 4 }} spacing="md">
+        <SimpleGrid cols={{ base: 2, sm: 2, lg: 4 }} spacing="md">
           {cards.map((c) => (
             <Skeleton key={c.label} height={96} />
           ))}
         </SimpleGrid>
       ) : (
         cards.length > 0 && (
-          <SimpleGrid cols={{ base: 1, sm: 2, lg: 4 }} spacing="md">
+          <SimpleGrid cols={{ base: 2, sm: 2, lg: 4 }} spacing="sm" className="home-cards">
             {cards.map((card) => (
+              card.table ? <TileCard key={card.labelKey} card={card} /> :
               <StatCard key={`${card.report}.${card.metric}`} card={card} />
             ))}
           </SimpleGrid>
         )
       )}
 
+      {lists.map((list) => (
+        <HomeList key={list.labelKey} list={list} />
+      ))}
       <SimpleGrid cols={{ base: 1, lg: 2 }} spacing="md">
         {charts.map((chart) => (
           <ReportChart key={chart.name} report={chart} />
@@ -255,6 +342,95 @@ export default function Dashboard() {
     </Stack>
   );
 }
+// A tile is the number of rows in a list view - the list route's own
+// total, so whatever this role may not see is not counted - and a tap
+// opens that view. An alert tile turns red while it is above zero.
+function TileCard({ card }) {
+  const t = useT();
+  const filters = writeFilters(new URLSearchParams(), card.state);
+  const query = new URLSearchParams(filters);
+  query.set('per_page', '1');
+  const { data, isLoading } = useQuery({
+    queryKey: [card.table, 'count', filters.toString()],
+    queryFn: () => apiGet(`/${card.table}?${query}`),
+    staleTime: 30 * 1000,
+  });
+  const n = data?.total ?? null;
+  const hot = card.alert && n > 0;
+  const color = hot ? 'red' : card.color;
+  return (
+    <UnstyledButton
+      component={Link}
+      to={`/${card.table}${filters.toString() ? `?${filters}` : ''}`}
+      className="home-tile"
+      data-alert={hot || undefined}
+      style={{ ...accentVars(color, 'page'), '--stat-accent': `var(--mantine-color-${color}-filled)` }}
+    >
+      <Group justify="space-between" wrap="nowrap" align="flex-start" gap={6}>
+        {isLoading ? (
+          <Box className="shimmer" h={30} w={48} style={{ borderRadius: 6 }} />
+        ) : (
+          <Text fz={28} fw={800} lh={1.1} className="home-tile-figure">
+            {n === null ? '—' : formatInteger(n)}
+          </Text>
+        )}
+        {card.Icon && (
+          <span className="page-icon-tile">
+            <card.Icon size={18} stroke={1.8} />
+          </span>
+        )}
+      </Group>
+      <Text size="sm" fw={600} mt={6} lineClamp={2} className="home-tile-label">
+        {t(card.labelKey, card.label)}
+      </Text>
+    </UnstyledButton>
+  );
+}
+
+// One home list: the first rows of a list view as cards, and "See all"
+// opening the view itself.
+function HomeList({ list }) {
+  const t = useT();
+  const filters = writeFilters(new URLSearchParams(), list.state);
+  const query = new URLSearchParams(filters);
+  query.set('per_page', String(list.limit));
+  query.set('sort', list.sort);
+  query.set('dir', list.dir);
+  const { data, isLoading } = useQuery({
+    queryKey: [list.table, 'home', query.toString()],
+    queryFn: () => apiGet(`/${list.table}?${query}`),
+    staleTime: 30 * 1000,
+  });
+  const rows = data?.data ?? [];
+  if (list.hideEmpty && !isLoading && rows.length === 0) return null;
+  return (
+    <Stack gap={8}>
+      <Group justify="space-between" wrap="nowrap">
+        <Text fw={700}>{t(list.labelKey, list.label)}</Text>
+        <Button
+          component={Link}
+          to={`/${list.table}${filters.toString() ? `?${filters}` : ''}`}
+          variant="light"
+          size="compact-sm"
+          radius="xl"
+          rightSection={<IconChevronRight size={14} className="flip-rtl" />}
+        >
+          {t('ui.see_all', 'See all')}{data?.total > 0 ? ` (${formatInteger(data.total)})` : ''}
+        </Button>
+      </Group>
+      {isLoading ? (
+        <Skeleton height={64} radius="md" />
+      ) : rows.length === 0 ? (
+        <Text size="sm" c="dimmed">
+          {t('ui.nothing_here', 'Nothing here')}
+        </Text>
+      ) : (
+        rows.map((row) => <RecordCard key={row.id} row={row} spec={list.card} to={`/${list.table}/${row.id}`} />)
+      )}
+    </Stack>
+  );
+}
+
 
 function StatCard({ card }) {
   const t = useT();

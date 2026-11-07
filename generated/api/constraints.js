@@ -250,6 +250,8 @@ const FIELD_LABELS = {
   "stock_moves.doc_type": "Doc Type",
   "stock_moves.entry_date": "Entry Date",
   "stock_transfer_lines.quantity": "Quantity",
+  "stock_transfers.from_warehouse_id": "From Warehouse",
+  "stock_transfers.to_warehouse_id": "To Warehouse",
   "stock_transfers.transfer_date": "Transfer Date",
   "supplier_ledger.doc_type": "Doc Type",
   "supplier_ledger.entry_date": "Entry Date",

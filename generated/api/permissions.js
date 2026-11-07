@@ -90,8 +90,8 @@ const VERBS = ['create', 'read', 'update', 'delete'];
 // Parts of the application a role can be kept out of, stored beside the
 // tables as "@<area>" rows. A missing row is the area allowed: areas are
 // taken away, never granted.
-const AREAS = ["reports", "accounting", "audit", "money"];
-const AREA_LABELS = { "reports": "Reports", "accounting": "Accounting", "audit": "Audit log", "money": "Money on the dashboard and in reports" };
+const AREAS = ["reports", "accounting", "journal", "audit", "money"];
+const AREA_LABELS = { "reports": "Reports", "accounting": "Accounting", "journal": "Keep the books by hand: journal entries and the chart of accounts", "audit": "Audit log", "money": "Money on the dashboard and in reports" };
 
 // "own" is deliberately absent from create's list. A record cannot own
 // itself before it exists, which is why the schema validator refuses
@@ -199,9 +199,17 @@ function permissionsFor(role) {
 // acts - reversing a journal entry, editing roles - because those are
 // not about one table and so cannot be expressed as one table's
 // permission.
-// areaAllowed: whether a role may use an area. Unset is yes.
+// Areas a role has only when it was GIVEN them - writing to the books
+// by hand. A role that may do everything has them without being told.
+const GRANTED_AREAS = ['journal'];
+
+// areaAllowed: whether a role may use an area. Unset is yes - except
+// for a granted area, where unset is no.
 function areaAllowed(role, area) {
-  if (!AREAS.includes(area)) return true;
+  if (!AREAS.includes(area)) return !GRANTED_AREAS.includes(area);
+  if (GRANTED_AREAS.includes(area)) {
+    return map()[role]?.[`@${area}`]?.read === 'true' || hasFullAccess(role);
+  }
   return map()[role]?.[`@${area}`]?.read !== 'false';
 }
 

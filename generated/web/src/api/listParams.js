@@ -158,9 +158,12 @@ export function describeFilter(filter, value, optionLabel, t) {
   const label = say(filter.labelKey, filter.label);
   if (value === null || value === undefined || value === '') return null;
 
+  // "me" on a filter at the user table is whoever is reading.
+  const name = (v) => (filter.me && v === 'me' ? say('ui.me', 'Me') : optionLabel ? optionLabel(v) : v);
+
   switch (filter.type) {
     case 'select':
-      return `${label}: ${optionLabel ? optionLabel(value) : value}`;
+      return `${label}: ${name(value)}`;
     case 'boolean':
       return `${label}: ${value === 'true' ? say('ui.yes', 'Yes') : say('ui.no', 'No')}`;
     case 'contains':
@@ -168,7 +171,7 @@ export function describeFilter(filter, value, optionLabel, t) {
     case 'multiselect': {
       const items = String(value.in ?? '').split(',').filter(Boolean);
       if (items.length === 0) return null;
-      const shown = optionLabel ? items.map(optionLabel) : items;
+      const shown = items.map(name);
       return `${label}: ${shown.join(', ')}`;
     }
     case 'range': {

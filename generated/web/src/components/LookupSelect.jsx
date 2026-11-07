@@ -80,8 +80,18 @@ function typedSearch(search, selectedLabel) {
   return s !== '' && s !== String(selectedLabel ?? '').trim();
 }
 
-export default function LookupSelect({ data, value, onChange, onKeyDown, nothingFoundMessage, ...props }) {
-  const options = data ?? [];
+const ADD = '__add__';
+
+export default function LookupSelect({ data, value, onChange, onKeyDown, nothingFoundMessage, onCreate, createLabel, ...props }) {
+  const [search, setSearch] = useState('');
+  const base = data ?? [];
+  // onCreate: a search nothing matches is offered as a new row - the one
+  // option that matches it, so Enter and Tab pick it like any other.
+  const wanted = String(search ?? '').trim();
+  const options =
+    onCreate && wanted !== '' && !firstMatch(base, wanted)
+      ? [...base, { value: ADD, label: String(createLabel ?? '+ {text}').replace('{text}', wanted) }]
+      : base;
   const typedOnlyMode = usePrefs().pickers !== 'open';
   const selectedLabel = value != null ? flatten(options).find((o) => o.value === value)?.label : undefined;
 
@@ -104,8 +114,21 @@ export default function LookupSelect({ data, value, onChange, onKeyDown, nothing
     (next) => {
       searchRef.current = next;
       setTyped(typedSearch(next, selectedLabel));
+      if (onCreate) setSearch(next);
     },
-    [selectedLabel]
+    [selectedLabel, onCreate]
+  );
+
+  const handleChange = useCallback(
+    (v, option) => {
+      if (v === ADD) {
+        const text = String(searchRef.current ?? '').trim();
+        if (text) onCreate(text);
+        return;
+      }
+      onChange?.(v, option);
+    },
+    [onChange, onCreate]
   );
 
   const handleKeyDown = useCallback(
@@ -135,14 +158,14 @@ export default function LookupSelect({ data, value, onChange, onKeyDown, nothing
         // through a field nobody touched must not silently pick whatever
         // happens to sort first.
         if (match && match.value !== value) {
-          onChange?.(match.value, match);
+          handleChange(match.value, match);
           searchRef.current = match.label;
         }
       }
 
       onKeyDown?.(event);
     },
-    [options, value, selectedLabel, typedOnlyMode, onChange, onKeyDown]
+    [options, value, selectedLabel, typedOnlyMode, handleChange, onKeyDown]
   );
 
   return (
@@ -150,7 +173,7 @@ export default function LookupSelect({ data, value, onChange, onKeyDown, nothing
       {...props}
       data={options}
       value={value}
-      onChange={onChange}
+      onChange={handleChange}
       searchable
       filter={typedOnlyMode ? typedOnly : undefined}
       nothingFoundMessage={typed || !typedOnlyMode ? nothingFoundMessage : undefined}

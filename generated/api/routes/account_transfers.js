@@ -77,10 +77,6 @@ async function fillDefaultRows(row, companyId) {
     const found = await db.get("SELECT id FROM cash_accounts WHERE is_default = 1 AND company_id = ? ORDER BY id LIMIT 1", [companyId ?? null]);
     if (found) row.from_account_id = found.id;
   }
-  if (row.to_account_id === undefined || row.to_account_id === null || row.to_account_id === '') {
-    const found = await db.get("SELECT id FROM cash_accounts WHERE is_default = 1 AND company_id = ? ORDER BY id LIMIT 1", [companyId ?? null]);
-    if (found) row.to_account_id = found.id;
-  }
 }
 // Set by the route from the session, so it is not writable by a client -
 // and listed here because it still has to be WRITTEN. Those are two
@@ -105,7 +101,7 @@ const SEQUENCE_COLUMNS = ["transfer_no"];
 const SORTABLE_KEYS = new Set(["id", "amount_base", "amount_received", "amount_sent", "exchange_rate", "note", "ref_no", "transfer_date", "transfer_no", "company_id", "from_account_id", "to_account_id", "created_at", "updated_at", "from_account_label", "to_account_label"]);
 const SEARCH_COLUMNS = ["transfer_no", "ref_no", "note", "from_account_label", "to_account_label"];
 const DEFAULT_SORT = "transfer_date";
-const DEFAULT_DIR = "asc";
+const DEFAULT_DIR = "desc";
 
 // Compiled from ui.filters. A ?f[...] key outside this set is a 400
 // rather than a no-op, so a typo'd filter never silently returns
@@ -503,6 +499,7 @@ router.post('/', async (req, res) => {
         memo: ["Transfer ", newRow.transfer_no, ": ", need(from_account, "account_transfers", "from_account").name, " to ", need(to_account, "account_transfers", "to_account").name].join(''),
         sourceTable: "account_transfers",
         sourceId: info.lastInsertRowid,
+        sourceLabel: newRow.transfer_no ?? null,
         user: postUser,
         // The books this posting belongs to are the books of the company
         // the write happened in. A sale in the milk company posts to the
@@ -594,6 +591,7 @@ router.put('/:id', async (req, res) => {
         memo: ["Correction of transfer ", newRow.transfer_no].join(''),
         sourceTable: "account_transfers",
         sourceId: newRow.id,
+        sourceLabel: newRow.transfer_no ?? null,
         user: postUser,
         // The books this posting belongs to are the books of the company
         // the write happened in. A sale in the milk company posts to the
@@ -654,6 +652,7 @@ router.delete('/:id', async (req, res) => {
         memo: ["Reversal of transfer ", oldRow.transfer_no].join(''),
         sourceTable: "account_transfers",
         sourceId: oldRow.id,
+        sourceLabel: oldRow.transfer_no ?? null,
         user: postUser,
         // The books this posting belongs to are the books of the company
         // the write happened in. A sale in the milk company posts to the

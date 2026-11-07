@@ -44,6 +44,8 @@ async function requireAuth(req, res, next) {
   }
 
   req.user = user;
+  // When this session was signed, so GET /auth/me can renew one in use.
+  req.sessionIssuedAt = payload.iat;
   next();
 }
 

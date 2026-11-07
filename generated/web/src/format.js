@@ -337,9 +337,22 @@ export function isNumericKind(kind) {
 // formatValue renders one cell by its schema type. Booleans and enums are
 // handled by the table itself (as an icon and a badge respectively), so
 // they deliberately fall through to their raw value here.
+// The chart's names, for a `type: account` cell: "6800 · Telephone and
+// Internet" rather than a bare code nobody remembers. A page that shows
+// account columns reads the chart (useAccountNames) and hands it here.
+let accountNames = new Map();
+export function setAccountNames(rows) {
+  if (!Array.isArray(rows) || rows.length === 0) return;
+  accountNames = new Map(rows.map((a) => [String(a.code), a.name]));
+}
+
 export function formatValue(value, kind) {
   if (value === null || value === undefined) return '';
   switch (kind) {
+    case 'account': {
+      const name = accountNames.get(String(value));
+      return name ? `${value} · ${name}` : String(value);
+    }
     case 'date':
       return formatDate(value);
     case 'datetime':
@@ -353,6 +366,12 @@ export function formatValue(value, kind) {
     default:
       return String(value);
   }
+}
+
+// A share of a hundred (ui.percent), written "62%".
+export function formatPercent(value) {
+  if (value === null || value === undefined || value === '') return '';
+  return `${formatInteger(Math.round(Number(value)))}%`;
 }
 
 // An amount, written out.
@@ -548,4 +567,15 @@ export function amountInWords(value, lang) {
   if (fraction > 0) words += writer.and(fraction);
   if (negative) words = writer.minus(words);
   return words;
+}
+
+// ui.whatsapp: a phone number as a WhatsApp link (wa.me), or null when the
+// app has no calling code. A local "0799 123 456" becomes +93 799 123 456.
+export function whatsappUrl(phone) {
+  let d = String(phone ?? '').replace(/[^0-9+]/g, '');
+  if (!d) return null;
+  if (d.startsWith('+')) d = d.slice(1);
+  else if (d.startsWith('00')) d = d.slice(2);
+  else if (d.startsWith('0')) d = "93" + d.slice(1);
+  return `https://wa.me/${d}`;
 }

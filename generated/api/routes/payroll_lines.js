@@ -74,7 +74,7 @@ const COMPANY_COLUMNS = ["company_id"];
 const SORTABLE_KEYS = new Set(["id", "advance_recovered", "bonus", "commission", "days", "deduction", "paid_advance", "paid_amount", "pay_status", "rate", "company_id", "employee_id", "payroll_id", "created_at", "updated_at", "earned", "gross_pay", "net_pay", "owed", "salary_cost", "title", "unpaid_flag", "employee_label", "payroll_label"]);
 const SEARCH_COLUMNS = ["employee_label", "payroll_label"];
 const DEFAULT_SORT = "id";
-const DEFAULT_DIR = "asc";
+const DEFAULT_DIR = "desc";
 
 // Compiled from ui.filters. A ?f[...] key outside this set is a 400
 // rather than a no-op, so a typo'd filter never silently returns

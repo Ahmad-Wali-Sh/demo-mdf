@@ -46,6 +46,9 @@ const COLUMNS = [
 ];
 
 const FILTERS = [
+  { field: "is_unpaid", labelKey: "sales.is_unpaid", label: "Is Unpaid", type: "boolean" },
+  { field: "with_worker", labelKey: "sales.with_worker", label: "With Worker", type: "boolean" },
+  { field: "to_deliver", labelKey: "sales.to_deliver", label: "To Deliver", type: "boolean" },
   { field: "customer", labelKey: "sales.customer", label: "Customer", type: "select" },
   { field: "status", labelKey: "sales.status", label: "Status", type: "select" },
   { field: "sale_date", labelKey: "sales.sale_date", label: "Sale Date", type: "date_range" },

@@ -181,7 +181,7 @@ const TARGETS = [
     title: "Purchase Lines",
     labelExpr: "'#' || id",
     subtitleExpr: "(SELECT ((CASE WHEN (((SELECT products.is_service FROM products WHERE products.id = stock_items.product_id)) <> 0) THEN (SELECT products.name FROM products WHERE products.id = stock_items.product_id) ELSE (COALESCE(CAST((SELECT products.name FROM products WHERE products.id = stock_items.product_id) AS TEXT), '') || COALESCE(CAST(' - ' AS TEXT), '') || COALESCE(CAST((SELECT warehouses.name FROM warehouses WHERE warehouses.id = stock_items.warehouse_id) AS TEXT), '')) END)) FROM stock_items WHERE id = purchase_lines.stock_item_id)",
-    columns: ["(SELECT ((CASE WHEN (((SELECT products.is_service FROM products WHERE products.id = stock_items.product_id)) <> 0) THEN (SELECT products.name FROM products WHERE products.id = stock_items.product_id) ELSE (COALESCE(CAST((SELECT products.name FROM products WHERE products.id = stock_items.product_id) AS TEXT), '') || COALESCE(CAST(' - ' AS TEXT), '') || COALESCE(CAST((SELECT warehouses.name FROM warehouses WHERE warehouses.id = stock_items.warehouse_id) AS TEXT), '')) END)) FROM stock_items WHERE id = purchase_lines.stock_item_id)", "(SELECT purchase_no FROM purchases WHERE id = purchase_lines.purchase_id)"],
+    columns: ["(SELECT ((CASE WHEN (((SELECT products.is_service FROM products WHERE products.id = stock_items.product_id)) <> 0) THEN (SELECT products.name FROM products WHERE products.id = stock_items.product_id) ELSE (COALESCE(CAST((SELECT products.name FROM products WHERE products.id = stock_items.product_id) AS TEXT), '') || COALESCE(CAST(' - ' AS TEXT), '') || COALESCE(CAST((SELECT warehouses.name FROM warehouses WHERE warehouses.id = stock_items.warehouse_id) AS TEXT), '')) END)) FROM stock_items WHERE id = purchase_lines.stock_item_id)", "(SELECT ((COALESCE(CAST(purchases.purchase_no AS TEXT), '') || COALESCE(CAST(' - ' AS TEXT), '') || COALESCE(CAST((SELECT suppliers.name FROM suppliers WHERE suppliers.id = purchases.supplier_id) AS TEXT), ''))) FROM purchases WHERE id = purchase_lines.purchase_id)"],
     companyScoped: true,
 
   },
@@ -199,15 +199,15 @@ const TARGETS = [
     title: "Purchase Returns",
     labelExpr: "return_no",
     subtitleExpr: "reason",
-    columns: ["return_no", "reason", "(SELECT name FROM suppliers WHERE id = purchase_returns.supplier_id)", "(SELECT purchase_no FROM purchases WHERE id = purchase_returns.purchase_id)"],
+    columns: ["return_no", "reason", "(SELECT name FROM suppliers WHERE id = purchase_returns.supplier_id)", "(SELECT ((COALESCE(CAST(purchases.purchase_no AS TEXT), '') || COALESCE(CAST(' - ' AS TEXT), '') || COALESCE(CAST((SELECT suppliers.name FROM suppliers WHERE suppliers.id = purchases.supplier_id) AS TEXT), ''))) FROM purchases WHERE id = purchase_returns.purchase_id)"],
     companyScoped: true,
 
   },
   {
     table: "purchases",
     title: "Purchases",
-    labelExpr: "purchase_no",
-    subtitleExpr: "bill_no",
+    labelExpr: "((COALESCE(CAST(purchases.purchase_no AS TEXT), '') || COALESCE(CAST(' - ' AS TEXT), '') || COALESCE(CAST((SELECT suppliers.name FROM suppliers WHERE suppliers.id = purchases.supplier_id) AS TEXT), '')))",
+    subtitleExpr: "purchase_no",
     columns: ["purchase_no", "bill_no", "note", "(SELECT name FROM suppliers WHERE id = purchases.supplier_id)"],
     companyScoped: true,
 
@@ -351,8 +351,8 @@ const TARGETS = [
     table: "supplier_payments",
     title: "Supplier Payments",
     labelExpr: "payment_no",
-    subtitleExpr: "ref_no",
-    columns: ["payment_no", "ref_no", "note", "(SELECT name FROM suppliers WHERE id = supplier_payments.supplier_id)"],
+    subtitleExpr: "bill_no",
+    columns: ["payment_no", "bill_no", "ref_no", "note", "(SELECT name FROM suppliers WHERE id = supplier_payments.supplier_id)", "(SELECT ((COALESCE(CAST(purchases.purchase_no AS TEXT), '') || COALESCE(CAST(' - ' AS TEXT), '') || COALESCE(CAST((SELECT suppliers.name FROM suppliers WHERE suppliers.id = purchases.supplier_id) AS TEXT), ''))) FROM purchases WHERE id = supplier_payments.purchase_id)"],
     companyScoped: true,
 
   },

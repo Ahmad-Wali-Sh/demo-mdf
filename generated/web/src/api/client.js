@@ -4,6 +4,7 @@
 // too, so there is nothing to point at; in development vite proxies /api
 // to the API's own port, which means the browser is on one origin in both
 // - no CORS, and a cookie that behaves the same way in each.
+import { translateMessage } from '../i18n.jsx';
 const API_URL = import.meta.env.VITE_API_URL || '/api';
 
 async function request(method, path, body) {
@@ -18,7 +19,7 @@ async function request(method, path, body) {
     let message = `${method} ${path} failed with status ${res.status}`;
     try {
       const data = await res.json();
-      if (data && data.error) message = data.error;
+      if (data && data.error) message = translateMessage(data.error);
     } catch {
       // response body wasn't JSON; keep the generic message
     }
@@ -34,12 +35,45 @@ export const apiPost = (path, body) => request('POST', path, body);
 export const apiPut = (path, body) => request('PUT', path, body);
 export const apiDelete = (path) => request('DELETE', path);
 
+// shrinkImage redraws a camera photo at most MAX_EDGE pixels on its long
+// side before it is sent. A phone's photo is 3-8 MB and 4000 pixels wide;
+// a screen shows 1920 at most - so the upload over a phone's connection,
+// the disk it lands on and every page that shows it get a tenth of the
+// bytes. Only JPEGs over SHRINK_FROM bytes are redrawn (a camera's
+// format, iPhone's included once Safari has sent it): a PNG may be a logo
+// with transparency, and anything else goes exactly as it was chosen.
+// The orientation the camera recorded is applied, the name and type stay.
+const MAX_EDGE = 1920;
+const SHRINK_FROM = 700 * 1024;
+
+export async function shrinkImage(file) {
+  if (!file || file.type !== 'image/jpeg' || file.size < SHRINK_FROM || typeof createImageBitmap !== 'function') {
+    return file;
+  }
+  try {
+    const bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' });
+    const scale = Math.min(1, MAX_EDGE / Math.max(bitmap.width, bitmap.height));
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.round(bitmap.width * scale);
+    canvas.height = Math.round(bitmap.height * scale);
+    canvas.getContext('2d').drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    bitmap.close?.();
+    const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.85));
+    if (!blob || blob.size >= file.size) return file;
+    return new File([blob], file.name, { type: 'image/jpeg', lastModified: file.lastModified });
+  } catch {
+    // A picture the browser cannot decode is sent as it is; the server's
+    // own checks still decide whether it is accepted.
+    return file;
+  }
+}
+
 // apiUpload posts a single file as multipart/form-data. The Content-Type
 // header is deliberately not set: the browser has to add it itself so it
 // can include the multipart boundary.
 export async function apiUpload(path, file) {
   const form = new FormData();
-  form.append('file', file);
+  form.append('file', await shrinkImage(file));
 
   const res = await fetch(`${API_URL}${path}`, {
     method: 'POST',
@@ -51,7 +85,7 @@ export async function apiUpload(path, file) {
     let message = `Upload failed with status ${res.status}`;
     try {
       const data = await res.json();
-      if (data && data.error) message = data.error;
+      if (data && data.error) message = translateMessage(data.error);
     } catch {
       // response body wasn't JSON; keep the generic message
     }
@@ -74,7 +108,7 @@ export async function apiDownload(path) {
     let message = `Download failed with status ${res.status}`;
     try {
       const data = await res.json();
-      if (data && data.error) message = data.error;
+      if (data && data.error) message = translateMessage(data.error);
     } catch {
       // not JSON; keep the generic message
     }

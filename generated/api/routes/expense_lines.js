@@ -435,6 +435,7 @@ router.post('/', async (req, res) => {
         memo: ["Expense ", need(expense, "expense_lines", "expense").voucher_no, " - ", need(expense_head, "expense_lines", "expense_head").name].join(''),
         sourceTable: "expense_lines",
         sourceId: info.lastInsertRowid,
+        sourceLabel: null,
         user: postUser,
         // The books this posting belongs to are the books of the company
         // the write happened in. A sale in the milk company posts to the
@@ -531,6 +532,7 @@ router.put('/:id', async (req, res) => {
         memo: ["Correction of expense ", need(expense, "expense_lines", "expense").voucher_no].join(''),
         sourceTable: "expense_lines",
         sourceId: newRow.id,
+        sourceLabel: null,
         user: postUser,
         // The books this posting belongs to are the books of the company
         // the write happened in. A sale in the milk company posts to the
@@ -591,6 +593,7 @@ router.delete('/:id', async (req, res) => {
         memo: ["Reversal of expense line ", need(expense, "expense_lines", "expense").voucher_no].join(''),
         sourceTable: "expense_lines",
         sourceId: oldRow.id,
+        sourceLabel: null,
         user: postUser,
         // The books this posting belongs to are the books of the company
         // the write happened in. A sale in the milk company posts to the

@@ -37,13 +37,13 @@ function need(row, table, relation) {
 
 const router = express.Router();
 
-const SELECT_COLUMNS = ["id", "amount", "amount_base", "currency", "exchange_rate", "method", "note", "payment_date", "payment_no", "ref_no", "company_id", "cash_account_id", "supplier_id", "created_at", "updated_at", "(SELECT cash_accounts.name FROM cash_accounts WHERE cash_accounts.id = supplier_payments.cash_account_id) AS cash_account_label", "(SELECT suppliers.name FROM suppliers WHERE suppliers.id = supplier_payments.supplier_id) AS supplier_label"];
-const WRITABLE_COLUMNS = ["amount", "currency", "exchange_rate", "method", "note", "payment_date", "ref_no", "cash_account_id", "supplier_id"];
+const SELECT_COLUMNS = ["id", "amount", "amount_base", "bill_no", "currency", "exchange_rate", "method", "note", "payment_date", "payment_no", "ref_no", "company_id", "cash_account_id", "purchase_id", "supplier_id", "created_at", "updated_at", "(SELECT cash_accounts.name FROM cash_accounts WHERE cash_accounts.id = supplier_payments.cash_account_id) AS cash_account_label", "(SELECT ((COALESCE(CAST(purchases.purchase_no AS TEXT), '') || COALESCE(CAST(' - ' AS TEXT), '') || COALESCE(CAST((SELECT suppliers.name FROM suppliers WHERE suppliers.id = purchases.supplier_id) AS TEXT), ''))) FROM purchases WHERE purchases.id = supplier_payments.purchase_id) AS purchase_label", "(SELECT suppliers.name FROM suppliers WHERE suppliers.id = supplier_payments.supplier_id) AS supplier_label"];
+const WRITABLE_COLUMNS = ["amount", "bill_no", "currency", "exchange_rate", "method", "note", "payment_date", "ref_no", "cash_account_id", "purchase_id", "supplier_id"];
 
 // Optional text an untouched input sent as "" is stored as NULL: "" is a
 // value, and two records without a phone would otherwise collide on a
 // unique phone column.
-const BLANK_IS_NULL = ["note", "ref_no"];
+const BLANK_IS_NULL = ["bill_no", "note", "ref_no"];
 function blanksToNull(body) {
   for (const c of BLANK_IS_NULL) {
     if (typeof body[c] === 'string' && body[c].trim() === '') body[c] = null;
@@ -100,16 +100,16 @@ const SEQUENCE_COLUMNS = ["payment_no"];
 // Every name a row in the list response can be keyed by: real columns,
 // computed aliases, and joined <relation>_label columns alike. This is
 // the only set ?sort= is allowed to name.
-const SORTABLE_KEYS = new Set(["id", "amount", "amount_base", "currency", "exchange_rate", "method", "note", "payment_date", "payment_no", "ref_no", "company_id", "cash_account_id", "supplier_id", "created_at", "updated_at", "cash_account_label", "supplier_label"]);
-const SEARCH_COLUMNS = ["payment_no", "ref_no", "note", "supplier_label"];
+const SORTABLE_KEYS = new Set(["id", "amount", "amount_base", "bill_no", "currency", "exchange_rate", "method", "note", "payment_date", "payment_no", "ref_no", "company_id", "cash_account_id", "purchase_id", "supplier_id", "created_at", "updated_at", "cash_account_label", "purchase_label", "supplier_label"]);
+const SEARCH_COLUMNS = ["payment_no", "bill_no", "ref_no", "note", "supplier_label", "purchase_label"];
 const DEFAULT_SORT = "payment_date";
-const DEFAULT_DIR = "asc";
+const DEFAULT_DIR = "desc";
 
 // Compiled from ui.filters. A ?f[...] key outside this set is a 400
 // rather than a no-op, so a typo'd filter never silently returns
 // unfiltered data. A table that declares no filters accepts no ?f[...]
 // at all - the empty set is a rule, not an absence of one.
-const FILTER_FIELDS = new Set(["supplier", "cash_account", "method", "currency", "payment_date", "amount_base"]);
+const FILTER_FIELDS = new Set(["supplier", "purchase", "bill_no", "cash_account", "method", "currency", "payment_date", "amount_base"]);
 const { writingCompany } = require('../companies.js');
 
 // Every read of this table is inside one company, and every write lands
@@ -139,6 +139,13 @@ async function crossCompany(body, companyId) {
     if (!row) return 'that Cash Account no longer exists';
     if (row.company_id !== companyId) {
       return 'that Cash Account belongs to another company and cannot be used here';
+    }
+  }
+  if (body.purchase_id !== undefined && body.purchase_id !== null) {
+    const row = await db.get('SELECT company_id FROM purchases WHERE id = ?', [body.purchase_id]);
+    if (!row) return 'that Purchase no longer exists';
+    if (row.company_id !== companyId) {
+      return 'that Purchase belongs to another company and cannot be used here';
     }
   }
   if (body.supplier_id !== undefined && body.supplier_id !== null) {
@@ -223,6 +230,14 @@ function buildListQuery(req, level) {
       where.push('supplier_id = ?');
       whereParams.push(numberValue(f['supplier'], 'supplier'));
     }
+    if (present(f['purchase'])) {
+      where.push('purchase_id = ?');
+      whereParams.push(numberValue(f['purchase'], 'purchase'));
+    }
+    if (present(f['bill_no']?.contains)) {
+      where.push("LOWER(CAST(bill_no AS TEXT)) LIKE LOWER('%' || ? || '%')");
+      whereParams.push(stringValue(f['bill_no'].contains, 'bill_no'));
+    }
     if (present(f['cash_account'])) {
       where.push('cash_account_id = ?');
       whereParams.push(numberValue(f['cash_account'], 'cash_account'));
@@ -300,12 +315,13 @@ const EXPORT_COLUMNS = [
   { key: "payment_no", label: "Payment No", kind: "sequence" },
   { key: "payment_date", label: "Payment Date", kind: "date" },
   { key: "supplier_label", label: "Supplier", kind: "string" },
+  { key: "purchase_label", label: "Purchase", kind: "string" },
+  { key: "bill_no", label: "Bill No", kind: "string" },
   { key: "cash_account_label", label: "Cash Account", kind: "string" },
   { key: "method", label: "Method", kind: "enum" },
   { key: "currency", label: "Currency", kind: "enum" },
   { key: "amount", label: "Amount", kind: "decimal" },
   { key: "amount_base", label: "Amount Base", kind: "decimal" },
-  { key: "ref_no", label: "Ref No", kind: "string" },
 ];
 
 function chooseExportColumns(requested) {
@@ -474,12 +490,19 @@ router.post('/', async (req, res) => {
     applyDefaults(body);
     const newRow = body;
     const cash_account = newRow?.cash_account_id == null ? null : await db.get('SELECT * FROM cash_accounts WHERE id = ?', [newRow.cash_account_id]);
+    const purchase = newRow?.purchase_id == null ? null : await db.get('SELECT * FROM purchases WHERE id = ?', [newRow.purchase_id]);
     const supplier = newRow?.supplier_id == null ? null : await db.get('SELECT * FROM suppliers WHERE id = ?', [newRow.supplier_id]);
     if (!((newRow.amount > 0))) {
       throw new Error("A payment has to carry an amount.");
     }
     if (!((newRow.currency === need(cash_account, "supplier_payments", "cash_account").currency))) {
       throw new Error("The payment currency has to be the cash account's currency.");
+    }
+    if (!(((newRow.purchase_id == null) || (need(purchase, "supplier_payments", "purchase").supplier_id === newRow.supplier_id)))) {
+      throw new Error("That purchase factor belongs to a different company.");
+    }
+    if (!(((newRow.purchase_id == null) || (need(purchase, "supplier_payments", "purchase").status === "posted")))) {
+      throw new Error("Post the purchase factor before paying it.");
     }
     const txn = async () => {
     return db.tx(async () => {
@@ -510,6 +533,7 @@ router.post('/', async (req, res) => {
         memo: ["Payment to ", need(supplier, "supplier_payments", "supplier").name, " ", newRow.payment_no].join(''),
         sourceTable: "supplier_payments",
         sourceId: info.lastInsertRowid,
+        sourceLabel: newRow.payment_no ?? null,
         user: postUser,
         // The books this posting belongs to are the books of the company
         // the write happened in. A sale in the milk company posts to the
@@ -588,8 +612,12 @@ router.put('/:id', async (req, res) => {
     if (!oldRow) return res.status(404).json({ error: 'supplier_payments not found' });
     let newRow = { ...oldRow, ...body };
     const cash_account = newRow?.cash_account_id == null ? null : await db.get('SELECT * FROM cash_accounts WHERE id = ?', [newRow.cash_account_id]);
+    const purchase = newRow?.purchase_id == null ? null : await db.get('SELECT * FROM purchases WHERE id = ?', [newRow.purchase_id]);
     if (!((((newRow.supplier_id === oldRow.supplier_id) && (newRow.cash_account_id === oldRow.cash_account_id)) && (newRow.currency === oldRow.currency)))) {
       throw new Error("To change the supplier, the account or the currency, delete this payment and enter it again.");
+    }
+    if (!(((newRow.purchase_id == null) || (need(purchase, "supplier_payments", "purchase").supplier_id === newRow.supplier_id)))) {
+      throw new Error("That purchase factor belongs to a different company.");
     }
     const txn = async () => {
     return db.tx(async () => {
@@ -600,6 +628,7 @@ router.put('/:id', async (req, res) => {
         memo: ["Correction of payment ", newRow.payment_no].join(''),
         sourceTable: "supplier_payments",
         sourceId: newRow.id,
+        sourceLabel: newRow.payment_no ?? null,
         user: postUser,
         // The books this posting belongs to are the books of the company
         // the write happened in. A sale in the milk company posts to the
@@ -659,6 +688,7 @@ router.delete('/:id', async (req, res) => {
         memo: ["Reversal of payment ", oldRow.payment_no].join(''),
         sourceTable: "supplier_payments",
         sourceId: oldRow.id,
+        sourceLabel: oldRow.payment_no ?? null,
         user: postUser,
         // The books this posting belongs to are the books of the company
         // the write happened in. A sale in the milk company posts to the

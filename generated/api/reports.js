@@ -2966,7 +2966,7 @@ const { areaAllowed } = require('./permissions.js');
 // the reports the dashboard draws stay available - the dashboard is not
 // the reporting area.
 const MONEY_REPORTS = new Set(["salaries_by_month", "salaries_owed", "salary_payments_report"]);
-const ON_DASHBOARD = new Set(["sales_by_month", "customer_payments_report", "unpaid_sales", "money_with_workers", "customer_balances", "supplier_balances", "stock_valuation", "salaries_owed", "services_by_month", "commissions_by_worker", "factor_collections_daily", "sales_by_product", "expenses_by_head"]);
+const ON_DASHBOARD = new Set(["", "sales_by_month", "customer_payments_report", "customer_balances", "supplier_balances", "stock_valuation", "factor_collections_daily"]);
 
 function areaRefuses(report, role) {
   if (MONEY_REPORTS.has(report.name) && !areaAllowed(role, 'money')) return true;

@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
+  ActionIcon,
   Anchor,
   Badge,
   Box,
@@ -28,7 +29,7 @@ import ImportButton from '../../components/ImportButton.jsx';
 import { notifications } from '@mantine/notifications';
 import { useListDefaults } from '../../hooks/useFieldDefaults.js';
 import { resolvePeriods } from '../../api/listParams.js';
-import { formatInteger, formatValue } from '../../format.js';
+import { formatInteger, formatValue, setAccountNames } from '../../format.js';
 import { styleTokens } from '../../theme.js';
 import PageHeader from '../../components/PageHeader.jsx';
 import EmptyState from '../../components/EmptyState.jsx';
@@ -92,6 +93,7 @@ const COLUMNS = [
 const BADGE_COLORS = ['blue', 'teal', 'orange', 'grape', 'cyan', 'pink', 'lime', 'indigo'];
 
 function badgeColor(column, value) {
+  if (column.colors?.[value]) return column.colors[value];
   const i = column.enumValues?.indexOf(value) ?? -1;
   return i < 0 ? 'gray' : BADGE_COLORS[i % BADGE_COLORS.length];
 }
@@ -123,6 +125,9 @@ const IMPORT_FIELDS = [
 
 export default function ExpenseHeadsList({ embedded = false, onOpen, onNew } = {}) {
   const t = useT();
+  // Account cells say the account's name: read the chart once a session.
+  const { data: chart } = useQuery({ queryKey: ['accounting', 'accounts'], queryFn: () => apiGet('/accounting/accounts'), staleTime: 5 * 60 * 1000 });
+  setAccountNames(chart?.data);
   const navigate = useNavigate();
   const { user } = useAuth();
   const canCreate = user?.permissions?.expense_heads?.create === 'true';
@@ -134,7 +139,7 @@ export default function ExpenseHeadsList({ embedded = false, onOpen, onNew } = {
   const page = Number(searchParams.get('page') ?? 1);
   const perPage = Number(searchParams.get('per_page') ?? DEFAULT_PAGE_SIZE);
   const sortKey = searchParams.get('sort') ?? "name";
-  const sortDir = searchParams.get('dir') ?? 'asc';
+  const sortDir = searchParams.get('dir') ?? "asc";
   const urlQuery = searchParams.get('q') ?? '';
   // Phones get the stacked table - a card per row - and no minimum width
   // to scroll sideways across.
@@ -198,6 +203,8 @@ export default function ExpenseHeadsList({ embedded = false, onOpen, onNew } = {
   // Local state so typing stays responsive; only the debounced value is
   // pushed into the URL.
   const [search, setSearch] = useState(urlQuery);
+  // A phone keeps the search behind an icon: filters come first there.
+  const [searchOpen, setSearchOpen] = useState(false);
   const [debouncedSearch] = useDebouncedValue(search, 250);
 
   useEffect(() => {
@@ -306,9 +313,14 @@ export default function ExpenseHeadsList({ embedded = false, onOpen, onNew } = {
         color={"red"}
         count={isLoading ? null : total}
         icon={<IconReceipt2 size={22} stroke={1.7} />}
-        subtitle={isFiltered ? t('ui.filtered_view', 'Filtered view') : undefined}
+        subtitle={undefined}
         actions={
           <>
+            {phone && (
+              <ActionIcon variant={searchOpen || search ? 'light' : 'default'} size="lg" onClick={() => setSearchOpen((o) => !o)} aria-label={t('ui.search', 'Search')}>
+                <IconSearch size={18} />
+              </ActionIcon>
+            )}
             {!pickerOrTab && (
               <Menu position="bottom-end">
                 <Menu.Target>
@@ -384,7 +396,9 @@ export default function ExpenseHeadsList({ embedded = false, onOpen, onNew } = {
         }
       />
 
+      {(!phone || searchOpen || search) && (
       <TextInput
+        autoFocus={phone && searchOpen && !search}
         placeholder={`${t('ui.search', 'Search')} ${title.toLowerCase()}…`}
         value={search}
         onChange={(event) => setSearch(event.currentTarget.value)}
@@ -399,6 +413,7 @@ export default function ExpenseHeadsList({ embedded = false, onOpen, onNew } = {
           ) : null
         }
       />
+      )}
 
       <Paper {...styleTokens.surface} p={0} style={{ overflow: 'hidden' }}>
         <Table.ScrollContainer minWidth={phone ? 0 : 640} className="thin-scroll">
@@ -488,6 +503,7 @@ export default function ExpenseHeadsList({ embedded = false, onOpen, onNew } = {
         </Table.ScrollContainer>
       </Paper>
 
+      {!(phone && pageCount <= 1) && (
       <Group justify="space-between" wrap="wrap" gap="sm">
         <Group gap="xs" wrap="nowrap">
           <Text size="sm" c="dimmed">
@@ -515,6 +531,7 @@ export default function ExpenseHeadsList({ embedded = false, onOpen, onNew } = {
           />
         )}
       </Group>
+      )}
 
       {/* @custom:start(page) */}
       {/* Extra content for this page goes here; preserved on regeneration. */}

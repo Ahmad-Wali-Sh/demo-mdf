@@ -15,6 +15,9 @@ import './app.css';
 import App from './App.jsx';
 import { LanguageProvider, useLanguage } from './i18n.jsx';
 import { theme, colorScheme, cssVariablesResolver } from './theme.js';
+import { registerPWA } from './pwa.js';
+
+registerPWA();
 import { AuthProvider } from './auth/AuthContext.jsx';
 
 const queryClient = new QueryClient();

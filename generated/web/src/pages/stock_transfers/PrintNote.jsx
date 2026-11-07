@@ -41,6 +41,8 @@ const VIEW_KEY = 'stock_transfers.note';
 const META_1 = [
   { key: "transfer_no", labelKey: "stock_transfers.transfer_no", label: "Transfer No", kind: "sequence" },
   { key: "transfer_date", labelKey: "stock_transfers.transfer_date", label: "Transfer Date", kind: "date" },
+  { key: "from_warehouse_label", labelKey: "stock_transfers.from_warehouse", label: "From Warehouse", kind: "string" },
+  { key: "to_warehouse_label", labelKey: "stock_transfers.to_warehouse", label: "To Warehouse", kind: "string" },
   { key: "carried_by", labelKey: "stock_transfers.carried_by", label: "Carried By", kind: "string" },
 ];
 

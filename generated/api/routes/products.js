@@ -51,7 +51,7 @@ const WRITABLE_COLUMNS = ["active", "barcode", "code", "color", "commission_perc
 // Optional text an untouched input sent as "" is stored as NULL: "" is a
 // value, and two records without a phone would otherwise collide on a
 // unique phone column.
-const BLANK_IS_NULL = ["barcode", "color", "note", "size"];
+const BLANK_IS_NULL = ["barcode", "color", "note", "size", "thickness_mm"];
 function blanksToNull(body) {
   for (const c of BLANK_IS_NULL) {
     if (typeof body[c] === 'string' && body[c].trim() === '') body[c] = null;

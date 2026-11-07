@@ -67,7 +67,7 @@ const SEQUENCE_COLUMNS = ["payroll_no"];
 const SORTABLE_KEYS = new Set(["id", "from_date", "note", "pay_basis", "payroll_no", "period", "posted_advance", "posted_commission", "posted_expense", "posted_net", "sheet_date", "status", "to_date", "company_id", "created_at", "updated_at", "advance_total", "bonus_total", "commission_total", "deduction_total", "employee_count", "expense_total", "gross_total", "net_total", "owed_total", "paid_total", "unpaid_count"]);
 const SEARCH_COLUMNS = ["payroll_no", "period"];
 const DEFAULT_SORT = "sheet_date";
-const DEFAULT_DIR = "asc";
+const DEFAULT_DIR = "desc";
 
 // Compiled from ui.filters. A ?f[...] key outside this set is a 400
 // rather than a no-op, so a typo'd filter never silently returns
@@ -721,6 +721,7 @@ router.put('/:id', async (req, res) => {
         memo: ["Salaries ", newRow.period, " - ", newRow.payroll_no].join(''),
         sourceTable: "payrolls",
         sourceId: newRow.id,
+        sourceLabel: newRow.period ?? null,
         user: postUser,
         // The books this posting belongs to are the books of the company
         // the write happened in. A sale in the milk company posts to the
@@ -742,6 +743,7 @@ router.put('/:id', async (req, res) => {
         memo: ["Salary sheet approval undone ", newRow.payroll_no].join(''),
         sourceTable: "payrolls",
         sourceId: newRow.id,
+        sourceLabel: newRow.period ?? null,
         user: postUser,
         // The books this posting belongs to are the books of the company
         // the write happened in. A sale in the milk company posts to the
@@ -825,7 +827,7 @@ const TRANSITIONS = [
     from: "draft",
     to: "approved",
     label: "Approve",
-    guard: (record) => ((((record.employee_count > 0) && ((record.expense_total + record.commission_total) > 0)) && (record.net_total >= 0))),
+    guard: (record, user) => ((((record.employee_count > 0) && ((record.expense_total + record.commission_total) > 0)) && (record.net_total >= 0))),
     error: "A salary sheet needs at least one employee, and deductions and advances cannot be more than the pay.",
   },
   {
@@ -833,14 +835,14 @@ const TRANSITIONS = [
     to: "draft",
     label: "Undo approval",
     roles: ["admin", "manager", "accountant"],
-    guard: (record) => ((record.paid_total === 0)),
+    guard: (record, user) => ((record.paid_total === 0)),
     error: "Salaries have already been paid from this sheet. Delete those payments first.",
   },
   {
     from: "draft",
     to: "cancelled",
     label: "Cancel",
-    guard: (record) => ((record.employee_count === 0)),
+    guard: (record, user) => ((record.employee_count === 0)),
     error: "Remove the lines first.",
   },
 ];
@@ -874,6 +876,11 @@ router.post('/:id/transition', async (req, res) => {
   // zero" is the kind of rule worth having, and total is not a column.
   const params = [req.params.id];
   let sql = `${SELECT_SQL} WHERE id = ?`;
+  // Another company's record is not one this request can move.
+  if (req.company.id !== null) {
+    sql += ` AND company_id = ?`;
+    params.push(req.company.id);
+  }
   const record = await db.get(sql, params);
   if (!record) return res.status(404).json({ error: 'payrolls not found' });
 
@@ -901,7 +908,7 @@ router.post('/:id/transition', async (req, res) => {
   // The guard runs against the record as it WILL be - with the asked
   // values in it, so "a payment method is chosen" can be the rule. Nothing
   // has been written yet, so a rejection leaves the record where it was.
-  if (move.guard && !move.guard({ ...record, ...values })) {
+  if (move.guard && !move.guard({ ...record, ...values }, req.user)) {
     return res.status(400).json({ error: move.error });
   }
 
@@ -933,6 +940,7 @@ router.post('/:id/transition', async (req, res) => {
         memo: ["Salaries ", newRow.period, " - ", newRow.payroll_no].join(''),
         sourceTable: "payrolls",
         sourceId: newRow.id,
+        sourceLabel: newRow.period ?? null,
         user: postUser,
         // The books this posting belongs to are the books of the company
         // the write happened in. A sale in the milk company posts to the
@@ -954,6 +962,7 @@ router.post('/:id/transition', async (req, res) => {
         memo: ["Salary sheet approval undone ", newRow.payroll_no].join(''),
         sourceTable: "payrolls",
         sourceId: newRow.id,
+        sourceLabel: newRow.period ?? null,
         user: postUser,
         // The books this posting belongs to are the books of the company
         // the write happened in. A sale in the milk company posts to the

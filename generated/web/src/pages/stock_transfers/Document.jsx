@@ -14,6 +14,7 @@ import {
   Button,
   Card,
   Checkbox,
+  Collapse,
   Divider,
   Group,
   Loader,
@@ -53,14 +54,18 @@ const OPTION_LIMIT = 200;
 // required enum whose column declares `default: open` has to arrive as
 // 'open', or saving it unchanged trips the column's CHECK constraint.
 const EMPTY_HEADER = {
+  from_warehouse_id: null,
+  to_warehouse_id: null,
   transfer_date: new Date().toLocaleDateString('en-CA'),
   carried_by: '',
   note: '',
 };
 
+const headerPick = (key, value) => ({ [key]: value });
+
 // How many editable cells a row has. The LAST one is the only cell that
 // starts a new line - see handleLineKeyDown.
-const LINE_FIELD_COUNT = 3;
+const LINE_FIELD_COUNT = 2;
 
 // "Print after": the sheets a reader chose to print, together, when a
 // Stock Transfer is done - first saved.
@@ -70,21 +75,21 @@ const PRINT_SHEETS = [
 ];
 // Each cell's line key, and whether the line cannot be saved without it:
 // Tab and Enter do not leave such a cell empty on a line being filled in.
-const LINE_KEYS = ["from_item_id", "to_item_id", "quantity"];
-const LINE_REQUIRED = [true, false, true];
+const LINE_KEYS = ["from_item_id", "quantity"];
+const LINE_REQUIRED = [true, true];
 const isBlankValue = (v) => v === null || v === undefined || v === '';
 
 // Two lines are the same line when all of these agree - the item, and
 // whatever else tells two of it apart (a batch, in or out). The same
 // thing twice is one line with more of it.
-const MERGE_BY = ["from_item_id", "to_item_id"];
+const MERGE_BY = ["from_item_id"];
 // A line is not an item until these are chosen.
-const MERGE_ITEM = ["from_item_id", "to_item_id"];
+const MERGE_ITEM = ["from_item_id"];
 // Picking one of these merges at once; a typed key merges on Save.
-const MERGE_TRIGGER = ["from_item_id", "to_item_id"];
+const MERGE_TRIGGER = ["from_item_id"];
 // The quantities that add up. A repeat pick with none typed adds one to the first.
 const MERGE_ADD = ["quantity"];
-const MERGE_ADD_CELL = 2;
+const MERGE_ADD_CELL = 1;
 
 const isItem = (line) => MERGE_ITEM.every((k) => line[k] !== undefined && line[k] !== null && line[k] !== '');
 const mergeKey = (line) => MERGE_BY.map((k) => String(line[k] ?? '')).join('\u0001');
@@ -126,21 +131,10 @@ function emptyLine() {
     id: null,
     _key: nextLineKey(),
     from_item_id: null,
-    to_item_id: null,
     quantity: '',
     ...lineDefaults,
   };
 }
-
-// Picking a related row fills in line fields from it - the ones it shares
-// by name and type, and the ones document.carry names: choosing a product
-// fills the price from its sale price. Each entry is [line field, field of
-// the picked row]. Only ever into an EMPTY field: a value already typed is
-// the deliberate one, and re-picking the product must not discard it.
-const AUTO_FILL = {
-  from_item_id: [["quantity", "quantity"]],
-  to_item_id: [["quantity", "quantity"]],
-};
 
 
 // What one line is worth, compiled from the schema rather than assumed.
@@ -204,6 +198,23 @@ function StockTransfersDocumentInner({ record, isNew, id, navigate, queryClient,
   // through a ref when it works a line out.
   const headerRef = useRef(header);
   headerRef.current = header;
+  // Open on an empty new document - you are filling the header in - and
+  // shut once there is a line, because from then on the header is
+  // something you refer to rather than something you are writing. A
+  // manual toggle wins from then on: a screen that keeps re-deciding
+  // what the operator already decided is worse than one that never
+  // decides anything.
+  const [detailsOpen, setDetailsOpen] = useState(isNew);
+  const detailsTouched = useRef(false);
+  const toggleDetails = useCallback(() => {
+    detailsTouched.current = true;
+    setDetailsOpen((open) => !open);
+  }, []);
+  const hasLines = lines.some(isFilledLine);
+  useEffect(() => {
+    if (detailsTouched.current || !hasLines) return;
+    setDetailsOpen(false);
+  }, [hasLines]);
   const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
@@ -603,12 +614,34 @@ function StockTransfersDocumentInner({ record, isNew, id, navigate, queryClient,
           generate time; this page draws two lists. */}
       <Card {...styleTokens.surface}>
         <SimpleGrid cols={{ base: 1, sm: 2, lg: 3 }} spacing="md">
+          <RelationSelect
+            table="warehouses"
+            labelKey="name"
+            label={t("stock_transfers.from_warehouse", "From Warehouse")}
+            required={ true }
+            value={header.from_warehouse_id}
+            onChange={(v, row) => setHeader((h) => ({ ...h, ...headerPick("from_warehouse_id", v, row, queryClient) }))}
+            defaultFlag="is_default"
+            fillDefault={isNew}
+          />
+          <RelationSelect
+            table="warehouses"
+            labelKey="name"
+            label={t("stock_transfers.to_warehouse", "To Warehouse")}
+            required={ true }
+            value={header.to_warehouse_id}
+            onChange={(v, row) => setHeader((h) => ({ ...h, ...headerPick("to_warehouse_id", v, row, queryClient) }))}
+          />
           <DateField
             label={t("stock_transfers.transfer_date", "Transfer Date")}
             required={ true }
             value={header.transfer_date}
             onChange={(v) => setHeader((h) => ({ ...h, transfer_date: v }))}
           />
+        </SimpleGrid>
+
+        <Collapse in={detailsOpen}>
+          <SimpleGrid cols={{ base: 1, sm: 2, lg: 3 }} spacing="md" mt="md">
           <TextInput
             label={t("stock_transfers.carried_by", "Carried By")}
             required={ false }
@@ -623,7 +656,22 @@ function StockTransfersDocumentInner({ record, isNew, id, navigate, queryClient,
             value={header.note ?? ''}
             onChange={(e) => setHeader((h) => ({ ...h, note: e.currentTarget.value }))}
           />
-        </SimpleGrid>
+          </SimpleGrid>
+        </Collapse>
+
+        <Group justify="flex-end" mt={detailsOpen ? 'sm' : 'xs'}>
+          <Button
+            variant="subtle"
+            color="gray"
+            size="compact-sm"
+            onClick={toggleDetails}
+            rightSection={detailsOpen ? <IconChevronUp size={14} /> : <IconChevronDown size={14} />}
+          >
+            {detailsOpen
+              ? t('ui.hide_details', 'Hide details')
+              : t('ui.more_fields', '{count} more fields', { count: 2 })}
+          </Button>
+        </Group>
       </Card>
 
       <Card {...styleTokens.surface}>
@@ -655,12 +703,11 @@ function StockTransfersDocumentInner({ record, isNew, id, navigate, queryClient,
             column (what the line IS - the product) takes the rest, never
             less than its minimum: below the sum the grid scrolls sideways
             instead of squeezing the name away, with the item pinned. */}
-        <Table.ScrollContainer minWidth={phone ? 0 : 624} maxHeight={phone ? undefined : 'min(58vh, 620px)'} type="native">
+        <Table.ScrollContainer minWidth={phone ? 0 : 424} maxHeight={phone ? undefined : 'min(58vh, 620px)'} type="native">
           <Table {...styleTokens.table} layout={phone ? undefined : 'fixed'} stickyHeader className="line-grid stack-table" onFocus={(e) => keepCellInView(e.target)}>
             <Table.Thead>
               <Table.Tr>
                 <Table.Th data-pin title={t("stock_transfer_lines.from_item", "From Item")}>{t("stock_transfer_lines.from_item.short", t("stock_transfer_lines.from_item", "From Item"))}<span className="req-mark" aria-hidden="true">*</span></Table.Th>
-                <Table.Th w={200} title={t("stock_transfer_lines.to_item", "To Item")}>{t("stock_transfer_lines.to_item.short", t("stock_transfer_lines.to_item", "To Item"))}</Table.Th>
                 <Table.Th w={100} ta="end" title={t("stock_transfer_lines.quantity", "Quantity")}>{t("stock_transfer_lines.quantity.short", t("stock_transfer_lines.quantity", "Quantity"))}<span className="req-mark" aria-hidden="true">*</span></Table.Th>
                 <Table.Th w={44} />
               </Table.Tr>
@@ -712,9 +759,9 @@ function StockTransfersDocumentInner({ record, isNew, id, navigate, queryClient,
           expression the server's SQL is compiled from; a figure marked
           "as saved" reaches something this page does not hold, and says
           so rather than pretending. */}
-      <Card {...styleTokens.surface}>
-        <Group gap="xl" wrap="wrap">
-          <Stack gap={2}>
+      <Card {...styleTokens.surface} className="doc-totals" data-layout={styleTokens.docTotals}>
+        <Group gap="xl" wrap="wrap" className="doc-totals-list">
+          <Stack gap={2} className="doc-total">
             <Text size="xs" c="dimmed" tt="uppercase" fw={600}>
               {t("stock_transfers.item_count", "Item Count")}
             </Text>
@@ -722,7 +769,7 @@ function StockTransfersDocumentInner({ record, isNew, id, navigate, queryClient,
               {formatValue(liveTotals.item_count, "int")}
             </Text>
           </Stack>
-          <Stack gap={2}>
+          <Stack gap={2} className="doc-total">
             <Text size="xs" c="dimmed" tt="uppercase" fw={600}>
               {t("stock_transfers.total_qty", "Total Qty")}
             </Text>
@@ -862,30 +909,19 @@ const LineRow = memo(function LineRow({ line, index, setLine, removeLine, onKeyD
           </Text>
         )}
       </Table.Td>
-      <Table.Td data-cell={1} data-wide data-label={t("stock_transfer_lines.to_item", "To Item")}>
-        <RelationSelect
-          table="stock_items"
-          labelKey="title"
-          only="&f[is_service]=false"
-          value={line.to_item_id}
-          onChange={(v, row) => setLine(index, applyAutoFill(line, "to_item_id", v, row))}
-          onKeyDown={(e) => onKeyDown(e, index, 1)}
-          compact
-        />
-      </Table.Td>
-      <Table.Td data-cell={2} data-invalid={need(2) || undefined} data-label={t("stock_transfer_lines.quantity", "Quantity")}>
+      <Table.Td data-cell={1} data-invalid={need(1) || undefined} data-label={t("stock_transfer_lines.quantity", "Quantity")}>
         <NumberInput
           decimalScale={2}
           fixedDecimalScale
           min={ 0 }
           value={line.quantity}
           onChange={(v) => setLine(index, { quantity: v })}
-          onKeyDown={(e) => onKeyDown(e, index, 2)}
+          onKeyDown={(e) => onKeyDown(e, index, 1)}
           size="xs"
           ta="end"
           hideControls
         />
-        {need(2) && (
+        {need(1) && (
           <Text size="xs" c="red" className="cell-hint">
             {t('ui.cell_required', 'Fill this in first')}
           </Text>
@@ -904,7 +940,7 @@ const LineRow = memo(function LineRow({ line, index, setLine, removeLine, onKeyD
     </Table.Tr>
     {dupOf >= 0 && (
       <Table.Tr className="dup-note">
-        <Table.Td colSpan={ 4 }>
+        <Table.Td colSpan={ 3 }>
           <Group gap="xs" wrap="nowrap">
             <IconAlertTriangle size={14} color="var(--mantine-color-yellow-7)" />
             <Text size="xs">{t('ui.line_duplicate', 'Already on line {n}', { n: dupOf + 1 })}</Text>
@@ -988,29 +1024,8 @@ function cleanLine(line) {
 }
 
 
-// applyAutoFill returns the patch for picking a related row: the relation
-// itself, plus any shared field that is still empty.
-function applyAutoFill(line, relationKey, value, row) {
-  const patch = { [relationKey]: value };
-  const fields = AUTO_FILL[relationKey];
-  if (!row || !fields) return patch;
-
-  // A new line's cell still holding the default it was made with is as
-  // untouched as an empty one: a commission column that starts at 0 is
-  // not a figure anybody typed.
-  const blank = line.id == null ? emptyLine() : null;
-  for (const [field, from] of fields) {
-    const current = line[field];
-    const isEmpty =
-      current === '' ||
-      current === null ||
-      current === undefined ||
-      (blank !== null && blank[field] !== '' && blank[field] != null && String(current) === String(blank[field]));
-    if (isEmpty && row[from] !== undefined && row[from] !== null) {
-      patch[field] = row[from];
-    }
-  }
-  return patch;
+function applyAutoFill(line, relationKey, value) {
+  return { [relationKey]: value };
 }
 
 function RelationSelect({ table, labelKey, label, required, value, onChange, onKeyDown, compact, defaultFlag, fillDefault, only = '', info }) {

@@ -27,6 +27,9 @@ import {
 import DateField from '../../components/DateField.jsx';
 import DateTimeField from '../../components/DateTimeField.jsx';
 import LookupSelect from '../../components/LookupSelect.jsx';
+import SheetPicker from '../../components/SheetPicker.jsx';
+import { useMediaQuery } from '@mantine/hooks';
+import ChoiceField from '../../components/ChoiceField.jsx';
 import { notifications } from '@mantine/notifications';
 import { IconAlertTriangle, IconArrowBackUp, IconCashRegister, IconDeviceFloppy, IconPlus, IconPrinter, IconTrash, IconX } from '@tabler/icons-react';
 import { apiDelete, apiGet, apiPost, apiPut } from '../../api/client.js';
@@ -101,6 +104,9 @@ function validate(values, t) {
 // own route already serves, so its permissions, its ownership and its
 // company all still apply.
 const PREFILL = {
+  customers: {
+    fields: [["customer_id", "id"]],
+  },
   sales: {
     fields: [["cash_account_id", "cash_account_id"], ["currency", "currency"], ["customer_id", "customer_id"], ["exchange_rate", "exchange_rate"], ["sale_id", "id"]],
   },
@@ -163,9 +169,16 @@ export default function CustomerPaymentsForm({ id: idProp, onDone, embedded = fa
 
   // Where "done" goes: back to the list on a page, back to the caller in
   // a modal.
+  // A record started from another one's page ("Follow up", "Add bid" on
+  // an estate) goes back to that page once saved, not to its own list.
+  const cameFrom = /^([a-z_][a-z0-9_]*):(\d+)$/.exec(searchParams.get('from') ?? '');
   const leave = (row) => {
     if (embedded) {
       onDone?.(row);
+      return;
+    }
+    if (isNew && row?.id && cameFrom && cameFrom[1] !== "customer_payments") {
+      navigate(`/${cameFrom[1]}/${cameFrom[2]}`, { replace: true });
       return;
     }
     navigate('/customer_payments');
@@ -375,7 +388,7 @@ function CustomerPaymentsFormInner({ initial, record, isNew, id, navigate, query
 
 
       <form onSubmit={form.onSubmit(handleSubmit)}>
-        <Card {...styleTokens.surface}>
+        <Card {...styleTokens.surface} className="app-form">
           <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="md" verticalSpacing="md">
             <RelationSelect
               table="customers"
@@ -416,6 +429,7 @@ function CustomerPaymentsFormInner({ initial, record, isNew, id, navigate, query
               onChange={(v) => form.setFieldValue("cash_account_id", v)}
               defaultFlag="is_default"
               fillDefault={isNew}
+              info={[{ key: "balance", labelKey: "cash_accounts.balance", label: "Balance", kind: "decimal" }]}
             />
             <DateField
               label={t("customer_payments.payment_date", "Payment Date")}
@@ -424,7 +438,7 @@ function CustomerPaymentsFormInner({ initial, record, isNew, id, navigate, query
               onChange={(v) => form.setFieldValue("payment_date", v)}
               error={form.errors.payment_date}
               />
-            <Select
+            <ChoiceField
               label={t("customer_payments.currency", "Currency")}
               required={ true }
               data={[{ value: "AFN", label: t("customer_payments.currency.AFN", "AFN") }, { value: "USD", label: t("customer_payments.currency.USD", "USD") }]}
@@ -439,7 +453,7 @@ function CustomerPaymentsFormInner({ initial, record, isNew, id, navigate, query
               min={ 0 }
               {...form.getInputProps("exchange_rate")}
             />
-            <Select
+            <ChoiceField
               label={t("customer_payments.method", "Method")}
               required={ true }
               data={[{ value: "cash", label: t("customer_payments.method.cash", "cash") }, { value: "bank_transfer", label: t("customer_payments.method.bank_transfer", "bank_transfer") }, { value: "hawala", label: t("customer_payments.method.hawala", "hawala") }, { value: "cheque", label: t("customer_payments.method.cheque", "cheque") }]}
@@ -465,7 +479,7 @@ function CustomerPaymentsFormInner({ initial, record, isNew, id, navigate, query
         {/* The action bar stays reachable on a long form rather than
             sitting below the fold at the bottom of the page. */}
         <Paper
-          className="action-bar"
+          className={embedded ? 'action-bar' : 'action-bar action-bar-page'}
           {...styleTokens.surface}
           mt="md"
           pos="sticky"
@@ -476,6 +490,7 @@ function CustomerPaymentsFormInner({ initial, record, isNew, id, navigate, query
             <Group gap="xs">
               <Button
                 type="submit"
+                className="action-save"
                 loading={saving}
                 disabled={(!isNew && !canUpdate)}
                 leftSection={<IconDeviceFloppy size={16} />}
@@ -526,6 +541,8 @@ function CustomerPaymentsFormInner({ initial, record, isNew, id, navigate, query
               <Button
                 color="red"
                 variant="light"
+                className="action-delete"
+                title={t('ui.delete', 'Delete')}
                 leftSection={<IconTrash size={16} />}
                 onClick={() => setConfirmOpen(true)}
               >
@@ -566,8 +583,17 @@ function CustomerPaymentsFormInner({ initial, record, isNew, id, navigate, query
 
 const OPTION_LIMIT = 200;
 
-function RelationSelect({ table, labelKey, label, required, value, error, onChange, defaultFlag, fillDefault, only = '', info }) {
+function RelationSelect({ table, labelKey, label, required, value, error, onChange, defaultFlag, fillDefault, only = '', info, addable }) {
   const t = useT();
+  const phone = useMediaQuery('(max-width: 48em)');
+  const queryClient = useQueryClient();
+  // relation add: a name the list does not have becomes a new row of the
+  // target, picked at once - a new customer without leaving the form.
+  async function addRow(text) {
+    const row = await apiPost(`/${table}`, { [labelKey]: text });
+    await queryClient.invalidateQueries({ queryKey: [table] });
+    onChange(row.id, row);
+  }
   const { user } = useAuth();
   // `only` narrows the picker to the rows a relation's only: selects -
   // the delivery workers among the employees - through the target's own
@@ -582,8 +608,9 @@ function RelationSelect({ table, labelKey, label, required, value, error, onChan
   const picked = info && value != null ? rows.find((r) => String(r.id) === String(value)) : null;
   const infoLine = picked
     ? info
+        .filter((c) => picked[c.key] !== null && picked[c.key] !== undefined && picked[c.key] !== '')
         .map((c) => `${t(c.labelKey, c.label)}: ${formatValue(picked[c.key], c.kind)}`)
-        .join(' · ')
+        .join(' · ') || null
     : null;
   const withInfo = (node) =>
     infoLine ? (
@@ -618,6 +645,23 @@ function RelationSelect({ table, labelKey, label, required, value, error, onChan
   // exist yet is the commonest reason a form gets abandoned.
   const manageable = canManage(table, user?.permissions);
 
+  if (phone) {
+    return withInfo(
+      <SheetPicker
+        label={label}
+        required={required}
+        options={options}
+        value={value != null ? String(value) : null}
+        onChange={(v) => onChange(v ? Number(v) : null)}
+        error={error}
+        loading={isLoading}
+        placeholder={t('ui.select_placeholder', 'Select…')}
+        clearable={!required}
+        onCreate={addable && manageable ? addRow : undefined}
+        createLabel={t('ui.add_new', '+ Add «{text}»')}
+      />
+    );
+  }
   return withInfo(
     <Group gap={4} align="flex-end" wrap="nowrap" style={{ alignSelf: 'start' }}>
       <LookupSelect
@@ -631,6 +675,8 @@ function RelationSelect({ table, labelKey, label, required, value, error, onChan
         clearable={!required}
         nothingFoundMessage={t('ui.no_matches_short', 'No matches')}
         style={{ flex: 1, minWidth: 0 }}
+        onCreate={addable && manageable ? addRow : undefined}
+        createLabel={t('ui.add_new', '+ Add «{text}»')}
       />
       {manageable && <ManageButton table={table} onPicked={(row) => onChange(row.id)} />}
     </Group>

@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
+  ActionIcon,
   Anchor,
   Badge,
   Box,
@@ -33,6 +34,7 @@ import { formatInteger, formatValue } from '../../format.js';
 import { styleTokens } from '../../theme.js';
 import PageHeader from '../../components/PageHeader.jsx';
 import EmptyState from '../../components/EmptyState.jsx';
+import RecordCard from '../../components/RecordCard.jsx';
 import { useMediaQuery } from '@mantine/hooks';
 import { useT } from '../../i18n.jsx';
 import ListSummary from '../../components/ListSummary.jsx';
@@ -158,6 +160,20 @@ const COLUMNS = [
   },
 ];
 
+// ui.card: a phone draws each row as a card (components/RecordCard.jsx).
+const CARD = {
+  title: { key: "memo", labelKey: "supplier_ledger.memo", label: "Memo", kind: "string" },
+  subtitle: { key: "doc_no", labelKey: "supplier_ledger.doc_no", label: "Doc No", kind: "string" },
+  amount: { key: "net_amount", labelKey: "supplier_ledger.net_amount", label: "Net Amount", kind: "decimal" },
+  badge: { key: "doc_type", labelKey: "supplier_ledger.doc_type", label: "Doc Type", kind: "enum", enumValues: ["purchase", "purchase_unposted", "purchase_return", "purchase_return_unposted", "payment", "payment_reversal", "adjustment"] },
+  meta: [{ key: "entry_date", labelKey: "supplier_ledger.entry_date", label: "Entry Date", kind: "date" }, { key: "supplier_label", labelKey: "supplier_ledger.supplier", label: "Supplier", kind: "string" }],
+};
+
+function SkeletonCards() {
+  return [0, 1, 2, 3].map((i) => <Skeleton key={i} height={68} radius="md" />);
+}
+
+
 // Compiled from this table's ui.filters. The FilterBar renders these; the
 // API independently rejects any filter key not declared here.
 const FILTERS = [
@@ -196,6 +212,7 @@ const FILTERS = [
 const BADGE_COLORS = ['blue', 'teal', 'orange', 'grape', 'cyan', 'pink', 'lime', 'indigo'];
 
 function badgeColor(column, value) {
+  if (column.colors?.[value]) return column.colors[value];
   const i = column.enumValues?.indexOf(value) ?? -1;
   return i < 0 ? 'gray' : BADGE_COLORS[i % BADGE_COLORS.length];
 }
@@ -241,10 +258,12 @@ export default function SupplierLedgerList({ embedded = false, onOpen, onNew } =
   const page = Number(searchParams.get('page') ?? 1);
   const perPage = Number(searchParams.get('per_page') ?? DEFAULT_PAGE_SIZE);
   const sortKey = searchParams.get('sort') ?? "entry_date";
-  const sortDir = searchParams.get('dir') ?? 'asc';
+  const sortDir = searchParams.get('dir') ?? "asc";
   const urlQuery = searchParams.get('q') ?? '';
   const filterState = readFilters(searchParams);
   const activeFilters = activeFilterCount(filterState);
+  // The tab on screen is not counted as a filter somebody added.
+  const extraFilters = activeFilters;
   const [filtersOpen, setFiltersOpen] = useState(activeFilters > 0);
   // Phones get the stacked table - a card per row - and no minimum width
   // to scroll sideways across.
@@ -308,6 +327,8 @@ export default function SupplierLedgerList({ embedded = false, onOpen, onNew } =
   // Local state so typing stays responsive; only the debounced value is
   // pushed into the URL.
   const [search, setSearch] = useState(urlQuery);
+  // A phone keeps the search behind an icon: filters come first there.
+  const [searchOpen, setSearchOpen] = useState(false);
   const [debouncedSearch] = useDebouncedValue(search, 250);
 
   useEffect(() => {
@@ -428,16 +449,21 @@ export default function SupplierLedgerList({ embedded = false, onOpen, onNew } =
         color={"indigo"}
         count={isLoading ? null : total}
         icon={<IconFileInvoice size={22} stroke={1.7} />}
-        subtitle={isFiltered ? t('ui.filtered_view', 'Filtered view') : undefined}
+        subtitle={undefined}
         actions={
           <>
+            {phone && (
+              <ActionIcon variant={searchOpen || search ? 'light' : 'default'} size="lg" onClick={() => setSearchOpen((o) => !o)} aria-label={t('ui.search', 'Search')}>
+                <IconSearch size={18} />
+              </ActionIcon>
+            )}
             <Button
-              variant={activeFilters > 0 ? 'light' : 'default'}
+              variant={extraFilters > 0 ? 'light' : 'default'}
               leftSection={<IconFilter size={16} />}
               onClick={() => setFiltersOpen((o) => !o)}
             >
               {t('ui.filters', 'Filters')}
-              {activeFilters > 0 ? ` (${activeFilters})` : ''}
+              {extraFilters > 0 ? ` (${extraFilters})` : ''}
             </Button>
             {!pickerOrTab && (
               <Menu position="bottom-end">
@@ -514,7 +540,9 @@ export default function SupplierLedgerList({ embedded = false, onOpen, onNew } =
         }
       />
 
+      {(!phone || searchOpen || search) && (
       <TextInput
+        autoFocus={phone && searchOpen && !search}
         placeholder={`${t('ui.search', 'Search')} ${title.toLowerCase()}…`}
         value={search}
         onChange={(event) => setSearch(event.currentTarget.value)}
@@ -529,15 +557,35 @@ export default function SupplierLedgerList({ embedded = false, onOpen, onNew } =
           ) : null
         }
       />
+      )}
 
       <FilterBar
         filters={FILTERS}
         opened={filtersOpen}
+        onClose={() => setFiltersOpen(false)}
         state={filterState}
         onChange={(next) => update((params) => writeFilters(params, next))}
         onClear={() => update((params) => writeFilters(params, {}))}
       />
 
+      {phone && (
+        <Stack gap={8} className="record-cards">
+          {isLoading ? (
+            <SkeletonCards />
+          ) : rows.length === 0 ? (
+            <Paper {...styleTokens.surface} p={0}>
+              <EmptyState
+                title={t('ui.nothing_yet', 'Nothing here yet')}
+                message={t('ui.nothing_yet_hint', 'No {records} have been added yet.', { records: title.toLowerCase() })}
+                icon={<IconFileInvoice size={28} stroke={1.5} />}
+              />
+            </Paper>
+          ) : (
+            rows.map((row) => <RecordCard key={row.id} row={row} spec={CARD} to={`/supplier_ledger/${row.id}`} onOpen={onOpen} />)
+          )}
+        </Stack>
+      )}
+      {!(phone) && (
       <Paper {...styleTokens.surface} p={0} style={{ overflow: 'hidden' }}>
         <Table.ScrollContainer minWidth={phone ? 0 : 640} className="thin-scroll">
           <Table {...styleTokens.table} className="data-table stack-table" data-head={styleTokens.table.head} stickyHeader>
@@ -625,7 +673,9 @@ export default function SupplierLedgerList({ embedded = false, onOpen, onNew } =
           </Table>
         </Table.ScrollContainer>
       </Paper>
+      )}
 
+      {!(phone && pageCount <= 1) && (
       <Group justify="space-between" wrap="wrap" gap="sm">
         <Group gap="xs" wrap="nowrap">
           <Text size="sm" c="dimmed">
@@ -653,6 +703,7 @@ export default function SupplierLedgerList({ embedded = false, onOpen, onNew } =
           />
         )}
       </Group>
+      )}
       {total > 0 && <ListSummary spec={SUMMARY} data={summary} />}
 
       {/* @custom:start(page) */}

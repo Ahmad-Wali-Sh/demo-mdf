@@ -41,7 +41,9 @@ export default function ListSummary({ spec, data, print = false }) {
   // A breakdown table wider than a phone would scroll sideways; there each
   // group is a small card instead - its name and count, then its figures.
   const phone = useMediaQuery('(max-width: 48em)') && !print;
-  if (!data) return null;
+  // Offline the totals are not worked out on the device: no block, rather
+  // than a block of zeros.
+  if (!data || data.offline) return null;
   const totals = data.totals ?? {};
   const count = totals.count ?? 0;
 

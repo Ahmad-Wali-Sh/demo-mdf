@@ -42,6 +42,8 @@ const META_1 = [
   { key: "payment_no", labelKey: "supplier_payments.payment_no", label: "Payment No", kind: "sequence" },
   { key: "payment_date", labelKey: "supplier_payments.payment_date", label: "Payment Date", kind: "date" },
   { key: "supplier_label", labelKey: "supplier_payments.supplier", label: "Supplier", kind: "string" },
+  { key: "purchase_label", labelKey: "supplier_payments.purchase", label: "Purchase", kind: "string" },
+  { key: "bill_no", labelKey: "supplier_payments.bill_no", label: "Bill No", kind: "string" },
   { key: "cash_account_label", labelKey: "supplier_payments.cash_account", label: "Cash Account", kind: "string" },
   { key: "method", labelKey: "supplier_payments.method", label: "Method", kind: "enum" },
   { key: "currency", labelKey: "supplier_payments.currency", label: "Currency", kind: "enum" },

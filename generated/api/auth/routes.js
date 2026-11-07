@@ -8,8 +8,13 @@ const { requireAuth, COOKIE_NAME, CURRENT_USER_SQL, userPermissions } = require(
 
 const router = express.Router();
 
-const TOKEN_TTL = '7d';
-const COOKIE_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
+// auth.session: how long a sign-in lasts without being used. One in use
+// renews itself (GET /auth/me, below), so it only ends for a device
+// nobody has opened in that long.
+const SESSION_DAYS = 7;
+const TOKEN_TTL = `${SESSION_DAYS}d`;
+const COOKIE_MAX_AGE_MS = SESSION_DAYS * 24 * 60 * 60 * 1000;
+const RENEW_AFTER_S = 24 * 60 * 60;
 
 function cookieOptions() {
   return {
@@ -55,6 +60,12 @@ router.post('/logout', async (req, res) => {
 });
 
 router.get('/me', requireAuth, async (req, res) => {
+  // The app asks this every time it opens, which makes it the place a
+  // session in use is renewed: a fresh one, at most once a day.
+  if (req.sessionIssuedAt && Date.now() / 1000 - req.sessionIssuedAt > RENEW_AFTER_S) {
+    const token = jwt.sign({ sub: req.user.id }, process.env.JWT_SECRET, { expiresIn: TOKEN_TTL });
+    res.cookie(COOKIE_NAME, token, cookieOptions());
+  }
   res.json(await currentUserResponse(req.user.id));
 });
 

@@ -65,6 +65,8 @@ const EMPTY_HEADER = {
   note: '',
 };
 
+const headerPick = (key, value) => ({ [key]: value });
+
 // How many editable cells a row has. The LAST one is the only cell that
 // starts a new line - see handleLineKeyDown.
 const LINE_FIELD_COUNT = 7;
@@ -169,8 +171,17 @@ function emptyLine() {
 // fills the price from its sale price. Each entry is [line field, field of
 // the picked row]. Only ever into an EMPTY field: a value already typed is
 // the deliberate one, and re-picking the product must not discard it.
+//
+// A third entry of true is document.follow: the field always takes the
+// picked row's value - a tax rate is its code's rate, whichever code that
+// is now. And a fill that sets another relation (the product's tax code)
+// goes on to make that relation's own fills, from the row its picker has
+// already loaded.
 const AUTO_FILL = {
   employee_id: [["days", "usual_days"], ["rate", "day_rate"], ["commission", "commission_due"]],
+};
+const AUTO_FILL_TABLE = {
+  employee_id: "employees",
 };
 
 
@@ -682,6 +693,7 @@ function PayrollsDocumentInner({ record, isNew, id, navigate, queryClient, heade
             <TransitionBar
               table={"payrolls"}
               recordId={id}
+              record={record}
               onMoved={(to) => runPrintAfter(id, to)}
               transitions={TRANSITIONS}
               current={String(header.status)}
@@ -865,9 +877,9 @@ function PayrollsDocumentInner({ record, isNew, id, navigate, queryClient, heade
           expression the server's SQL is compiled from; a figure marked
           "as saved" reaches something this page does not hold, and says
           so rather than pretending. */}
-      <Card {...styleTokens.surface}>
-        <Group gap="xl" wrap="wrap">
-          <Stack gap={2}>
+      <Card {...styleTokens.surface} className="doc-totals" data-layout={styleTokens.docTotals}>
+        <Group gap="xl" wrap="wrap" className="doc-totals-list">
+          <Stack gap={2} className="doc-total">
             <Text size="xs" c="dimmed" tt="uppercase" fw={600}>
               {t("payrolls.gross_total", "Gross Total")}
             </Text>
@@ -875,7 +887,7 @@ function PayrollsDocumentInner({ record, isNew, id, navigate, queryClient, heade
               {formatValue(liveTotals.gross_total, "decimal")}
             </Text>
           </Stack>
-          <Stack gap={2}>
+          <Stack gap={2} className="doc-total">
             <Text size="xs" c="dimmed" tt="uppercase" fw={600}>
               {t("payrolls.commission_total", "Commission Total")}
             </Text>
@@ -883,7 +895,7 @@ function PayrollsDocumentInner({ record, isNew, id, navigate, queryClient, heade
               {formatValue(liveTotals.commission_total, "decimal")}
             </Text>
           </Stack>
-          <Stack gap={2}>
+          <Stack gap={2} className="doc-total">
             <Text size="xs" c="dimmed" tt="uppercase" fw={600}>
               {t("payrolls.bonus_total", "Bonus Total")}
             </Text>
@@ -891,7 +903,7 @@ function PayrollsDocumentInner({ record, isNew, id, navigate, queryClient, heade
               {formatValue(liveTotals.bonus_total, "decimal")}
             </Text>
           </Stack>
-          <Stack gap={2}>
+          <Stack gap={2} className="doc-total">
             <Text size="xs" c="dimmed" tt="uppercase" fw={600}>
               {t("payrolls.deduction_total", "Deduction Total")}
             </Text>
@@ -899,7 +911,7 @@ function PayrollsDocumentInner({ record, isNew, id, navigate, queryClient, heade
               {formatValue(liveTotals.deduction_total, "decimal")}
             </Text>
           </Stack>
-          <Stack gap={2}>
+          <Stack gap={2} className="doc-total">
             <Text size="xs" c="dimmed" tt="uppercase" fw={600}>
               {t("payrolls.advance_total", "Advance Total")}
             </Text>
@@ -907,7 +919,7 @@ function PayrollsDocumentInner({ record, isNew, id, navigate, queryClient, heade
               {formatValue(liveTotals.advance_total, "decimal")}
             </Text>
           </Stack>
-          <Stack gap={2}>
+          <Stack gap={2} className="doc-total">
             <Text size="xs" c="dimmed" tt="uppercase" fw={600}>
               {t("payrolls.net_total", "Net Total")}
             </Text>
@@ -915,7 +927,7 @@ function PayrollsDocumentInner({ record, isNew, id, navigate, queryClient, heade
               {formatValue(liveTotals.net_total, "decimal")}
             </Text>
           </Stack>
-          <Stack gap={2}>
+          <Stack gap={2} className="doc-total">
             <Text size="xs" c="dimmed" tt="uppercase" fw={600}>
               {t("payrolls.paid_total", "Paid Total")}
             </Text>
@@ -923,7 +935,7 @@ function PayrollsDocumentInner({ record, isNew, id, navigate, queryClient, heade
               {formatValue(liveTotals.paid_total, "decimal")}
             </Text>
           </Stack>
-          <Stack gap={2}>
+          <Stack gap={2} className="doc-total">
             <Text size="xs" c="dimmed" tt="uppercase" fw={600}>
               {t("payrolls.owed_total", "Owed Total")}
             </Text>
@@ -931,7 +943,7 @@ function PayrollsDocumentInner({ record, isNew, id, navigate, queryClient, heade
               {formatValue(liveTotals.owed_total, "decimal")}
             </Text>
           </Stack>
-          <Stack gap={2}>
+          <Stack gap={2} className="doc-total">
             <Text size="xs" c="dimmed" tt="uppercase" fw={600}>
               {t("payrolls.employee_count", "Employee Count")}
             </Text>
@@ -1069,6 +1081,9 @@ function PayrollsDocumentInner({ record, isNew, id, navigate, queryClient, heade
 // every callback it takes is a stable useCallback and every line carries
 // a stable _key.
 const LineRow = memo(function LineRow({ line, index, setLine, removeLine, onKeyDown, registerRow, bad }) {
+  // The pickers' own loaded lists, which a fill that sets one relation
+  // from another reads the second row out of.
+  const queryClient = useQueryClient();
   const t = useT();
   // The refused required cell, while it is still empty.
   const need = (i) => bad === i && isBlankValue(line[LINE_KEYS[i]]);
@@ -1080,7 +1095,7 @@ const LineRow = memo(function LineRow({ line, index, setLine, removeLine, onKeyD
           table="employees"
           labelKey="name"
           value={line.employee_id}
-          onChange={(v, row) => setLine(index, applyAutoFill(line, "employee_id", v, row))}
+          onChange={(v, row) => setLine(index, applyAutoFill(line, "employee_id", v, row, queryClient))}
           onKeyDown={(e) => onKeyDown(e, index, 0)}
           compact
         />
@@ -1267,26 +1282,49 @@ function cleanLine(line) {
 
 // applyAutoFill returns the patch for picking a related row: the relation
 // itself, plus any shared field that is still empty.
-function applyAutoFill(line, relationKey, value, row) {
+function applyAutoFill(line, relationKey, value, row, queryClient) {
   const patch = { [relationKey]: value };
-  const fields = AUTO_FILL[relationKey];
-  if (!row || !fields) return patch;
+  if (!AUTO_FILL[relationKey]) return patch;
 
   // A new line's cell still holding the default it was made with is as
   // untouched as an empty one: a commission column that starts at 0 is
   // not a figure anybody typed.
   const blank = line.id == null ? emptyLine() : null;
-  for (const [field, from] of fields) {
-    const current = line[field];
-    const isEmpty =
-      current === '' ||
-      current === null ||
-      current === undefined ||
-      (blank !== null && blank[field] !== '' && blank[field] != null && String(current) === String(blank[field]));
-    if (isEmpty && row[from] !== undefined && row[from] !== null) {
-      patch[field] = row[from];
+  const fillFrom = (key, picked, depth) => {
+    for (const [field, from, always] of AUTO_FILL[key] ?? []) {
+      const current = field in patch ? patch[field] : line[field];
+      const isEmpty =
+        current === '' ||
+        current === null ||
+        current === undefined ||
+        (blank !== null && blank[field] !== '' && blank[field] != null && String(current) === String(blank[field]));
+      const settled = false;
+      const carried = picked?.[from];
+      if (always) {
+        // A followed field has no value of its own: nothing picked,
+        // nothing held.
+        patch[field] = picked ? picked[from] ?? null : null;
+      } else if (picked && (isEmpty || settled) && carried !== undefined && carried !== null) {
+        patch[field] = carried;
+      } else {
+        continue;
+      }
+      // The field just set is itself a picker with fills of its own: read
+      // its row out of the list its picker loaded. One step further and
+      // no more - a chain of three is a schema to look at again.
+      if (depth === 0 && AUTO_FILL[field] && queryClient) {
+        const id = patch[field];
+        const cached = queryClient.getQueriesData({ queryKey: [AUTO_FILL_TABLE[field], 'options'] });
+        let next = null;
+        for (const [, data] of cached) {
+          next = (data?.data ?? []).find((r) => String(r.id) === String(id)) ?? null;
+          if (next) break;
+        }
+        if (next || id == null) fillFrom(field, next, 1);
+      }
     }
-  }
+  };
+  fillFrom(relationKey, row ?? null, 0);
   return patch;
 }
 

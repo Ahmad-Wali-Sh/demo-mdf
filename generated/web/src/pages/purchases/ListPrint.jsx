@@ -23,6 +23,8 @@ const PRINT_LIMIT = 2000;
 const SUMMARY = {
   totals: [
     { key: "net_total_base", labelKey: "purchases.net_total_base", label: "Net Total Base", kind: "decimal" },
+    { key: "paid_base", labelKey: "purchases.paid_base", label: "Paid Base", kind: "decimal" },
+    { key: "remaining_base", labelKey: "purchases.remaining_base", label: "Remaining Base", kind: "decimal" },
   ],
   by: [
   ],
@@ -36,12 +38,17 @@ const COLUMNS = [
   { key: "supplier_label", labelKey: "purchases.supplier", label: "Supplier", kind: "string", numeric: false },
   { key: "bill_no", labelKey: "purchases.bill_no", label: "Bill No", kind: "string", numeric: false },
   { key: "net_total_base", labelKey: "purchases.net_total_base", label: "Net Total Base", kind: "decimal", numeric: true },
+  { key: "paid_base", labelKey: "purchases.paid_base", label: "Paid Base", kind: "decimal", numeric: true },
+  { key: "remaining_base", labelKey: "purchases.remaining_base", label: "Remaining Base", kind: "decimal", numeric: true },
+  { key: "pay_status", labelKey: "purchases.pay_status", label: "Pay Status", kind: "enum", numeric: false },
   { key: "status", labelKey: "purchases.status", label: "Status", kind: "enum", numeric: false },
 ];
 
 const FILTERS = [
   { field: "supplier", labelKey: "purchases.supplier", label: "Supplier", type: "select" },
   { field: "status", labelKey: "purchases.status", label: "Status", type: "select" },
+  { field: "pay_status", labelKey: "purchases.pay_status", label: "Pay Status", type: "select" },
+  { field: "owing", labelKey: "purchases.owing", label: "Owing", type: "boolean" },
   { field: "purchase_date", labelKey: "purchases.purchase_date", label: "Purchase Date", type: "date_range" },
   { field: "currency", labelKey: "purchases.currency", label: "Currency", type: "select" },
   { field: "bill_no", labelKey: "purchases.bill_no", label: "Bill No", type: "contains" },

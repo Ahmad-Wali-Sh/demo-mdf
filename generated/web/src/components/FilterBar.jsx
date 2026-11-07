@@ -7,12 +7,16 @@
 // particular table.
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
+import { useMediaQuery } from '@mantine/hooks';
 import LookupSelect from './LookupSelect.jsx';
 import {
   Button,
   Chip,
   Collapse,
+  Drawer,
   Group,
+  Stack,
+  Text,
   MultiSelect,
   NumberInput,
   Paper,
@@ -30,15 +34,19 @@ import DateField from './DateField.jsx';
 const OPTION_LIMIT = 200;
 
 function useRelationOptions(filter) {
+  const t = useT();
   const { data } = useQuery({
     queryKey: [filter.optionsTable, 'filter-options'],
     queryFn: () => apiGet(`/${filter.optionsTable}?per_page=${OPTION_LIMIT}`),
     enabled: Boolean(filter.optionsTable),
   });
-  return (data?.data ?? []).map((row) => ({
+  const rows = (data?.data ?? []).map((row) => ({
     value: String(row.id),
     label: String(row[filter.optionsLabelKey] ?? row.id),
   }));
+  // A filter at the user table offers the reader first: "me" travels in
+  // the URL as the word, so a saved or shared view means each reader's own.
+  return filter.me ? [{ value: 'me', label: t('ui.me', 'Me') }, ...rows] : rows;
 }
 
 // One active filter as a removable chip. It says what the filter says in
@@ -53,10 +61,28 @@ function FilterChip({ filter, value, onRemove }) {
     return opt ? t(opt.labelKey, humanizeValue(opt.label)) : v;
   };
   return (
-    <Button size="compact-xs" variant="light" onClick={onRemove}>
-      {describeFilter(filter, value, optionLabel, t)} ✕
+    <Button size="compact-sm" radius="xl" variant="light" onClick={onRemove} rightSection="✕">
+      {chipText(filter, value, optionLabel, t)}
     </Button>
   );
+}
+
+// An active filter as a chip says the value - "House", "Shahr-e Naw" - not
+// "Type: house"; a yes/no says the flag itself. Ranges and dates keep
+// their field's name: "≥ 50,000" alone would say nothing.
+function chipText(filter, value, optionLabel, t) {
+  const label = t(filter.labelKey, filter.label);
+  const name = (v) => (filter.me && v === 'me' ? t('ui.me', 'Me') : optionLabel ? optionLabel(v) : v);
+  switch (filter.type) {
+    case 'select':
+      return name(value);
+    case 'multiselect':
+      return String(value?.in ?? '').split(',').filter(Boolean).map(name).join('، ');
+    case 'boolean':
+      return String(value) === 'true' ? label : `${label}: ${t('ui.no', 'No')}`;
+    default:
+      return describeFilter(filter, value, optionLabel, t);
+  }
 }
 
 // "dine_in" reads as "Dine in" when the schema gave the value no label.
@@ -97,8 +123,52 @@ function RelationSelectFilter({ filter, value, onChange, multiple }) {
   );
 }
 
-function FilterInput({ filter, value, onChange }) {
+// On a phone a short choice is a row of big chips, one tap each, rather
+// than a dropdown to open: an enum's values, or Yes / No.
+function ChipChoice({ label, options, value, onChange }) {
+  return (
+    <div>
+      <Text size="sm" fw={600} mb={6}>
+        {label}
+      </Text>
+      <Chip.Group value={value ? String(value) : ''} onChange={(v) => onChange(v === String(value ?? '') ? '' : v)}>
+        <Group gap="xs">
+          {options.map((opt) => (
+            <Chip key={opt.value} value={opt.value} onClick={() => String(value ?? '') === opt.value && onChange('')}>
+              {opt.label}
+            </Chip>
+          ))}
+        </Group>
+      </Chip.Group>
+    </div>
+  );
+}
+
+function FilterInput({ filter, value, onChange, phone }) {
   const t = useT();
+  if (phone && filter.type === 'select' && !filter.optionsTable && (filter.options ?? []).length <= 8) {
+    return (
+      <ChipChoice
+        label={t(filter.labelKey, filter.label)}
+        options={(filter.options ?? []).map((opt) => ({ value: opt.value, label: t(opt.labelKey, humanizeValue(opt.label)) }))}
+        value={value}
+        onChange={onChange}
+      />
+    );
+  }
+  if (phone && filter.type === 'boolean') {
+    return (
+      <ChipChoice
+        label={t(filter.labelKey, filter.label)}
+        options={[
+          { value: 'true', label: t('ui.yes', 'Yes') },
+          { value: 'false', label: t('ui.no', 'No') },
+        ]}
+        value={value}
+        onChange={onChange}
+      />
+    );
+  }
   switch (filter.type) {
     case 'select':
       if (filter.optionsTable) {
@@ -137,6 +207,9 @@ function FilterInput({ filter, value, onChange }) {
       const selected = String(value?.in ?? '').split(',').filter(Boolean);
       return (
         <div>
+          <Text size="sm" fw={600} mb={4}>
+            {t(filter.labelKey, filter.label)}
+          </Text>
           <Chip.Group
             multiple
             value={selected}
@@ -225,21 +298,52 @@ function DateRangeFilter({ filter, value, onChange }) {
   );
 }
 
-export default function FilterBar({ filters, opened, state, onChange, onClear }) {
+export default function FilterBar({ filters, opened, state, viewState, onChange, onClear, onClose }) {
   const t = useT();
+  const phone = useMediaQuery('(max-width: 48em)');
   if (!filters || filters.length === 0) return null;
 
   function setField(field, value) {
     onChange({ ...state, [field]: value });
   }
 
+  // What the tab on screen already says ("Active" is archived = no) is
+  // not repeated as a chip.
+  const norm = (v) => (v && typeof v === 'object' ? JSON.stringify(v) : String(v ?? ''));
+  const fromView = (f) => viewState && viewState[f.field] !== undefined && norm(viewState[f.field]) === norm(state[f.field]);
   const chips = filters
     .map((f) => ({ filter: f, text: describeFilter(f, state[f.field], undefined, t) }))
-    .filter((c) => c.text);
+    .filter((c) => c.text && !fromView(c.filter));
 
+  // A phone opens the filters as a sheet from the bottom; each choice
+  // applies at once, and the button closes the sheet on the results.
+  const sheet = phone && onClose;
   return (
     <>
-      <Collapse in={opened}>
+      {sheet && (
+        <Drawer
+          opened={opened}
+          onClose={onClose}
+          position="bottom"
+          size="auto"
+          radius="lg"
+          title={t('ui.filters', 'Filters')}
+          classNames={{ content: 'filter-sheet' }}
+        >
+          <Stack gap="md" pb="sm">
+            {filters.map((f) => (
+              <FilterInput key={f.field} filter={f} value={state[f.field]} onChange={(v) => setField(f.field, v)} phone />
+            ))}
+            <Group grow className="filter-sheet-actions">
+              <Button variant="default" onClick={onClear}>
+                {t('ui.clear_all', 'Clear all')}
+              </Button>
+              <Button onClick={onClose}>{t('ui.show_results', 'Show results')}</Button>
+            </Group>
+          </Stack>
+        </Drawer>
+      )}
+      <Collapse in={opened && !sheet}>
         <Paper withBorder p="md" mb="sm" radius="md">
           <SimpleGrid cols={{ base: 1, sm: 2, lg: 3 }} spacing="sm">
             {filters.map((f) => (
@@ -259,7 +363,7 @@ export default function FilterBar({ filters, opened, state, onChange, onClear })
           {chips.map(({ filter }) => (
             <FilterChip key={filter.field} filter={filter} value={state[filter.field]} onRemove={() => setField(filter.field, '')} />
           ))}
-          <Button size="compact-xs" variant="subtle" color="gray" onClick={onClear}>
+          <Button size="compact-sm" variant="subtle" color="gray" onClick={onClear}>
             {t('ui.clear_all', 'Clear all')}
           </Button>
         </Group>

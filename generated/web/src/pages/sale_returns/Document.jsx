@@ -67,6 +67,8 @@ const EMPTY_HEADER = {
   note: '',
 };
 
+const headerPick = (key, value) => ({ [key]: value });
+
 // How many editable cells a row has. The LAST one is the only cell that
 // starts a new line - see handleLineKeyDown.
 const LINE_FIELD_COUNT = 3;
@@ -194,15 +196,6 @@ function emptyLine() {
     ...lineDefaults,
   };
 }
-
-// Picking a related row fills in line fields from it - the ones it shares
-// by name and type, and the ones document.carry names: choosing a product
-// fills the price from its sale price. Each entry is [line field, field of
-// the picked row]. Only ever into an EMPTY field: a value already typed is
-// the deliberate one, and re-picking the product must not discard it.
-const AUTO_FILL = {
-  stock_item_id: [["quantity", "quantity"]],
-};
 
 // Worked out on the page as a line is typed, the way the server works it
 // out on every save: units from cartons (packs_to) and base-currency prices
@@ -947,6 +940,7 @@ function SaleReturnsDocumentInner({ record, isNew, id, navigate, queryClient, pr
             <TransitionBar
               table={"sale_returns"}
               recordId={id}
+              record={record}
               onMoved={(to) => runPrintAfter(id, to)}
               transitions={TRANSITIONS}
               current={String(header.status)}
@@ -979,7 +973,7 @@ function SaleReturnsDocumentInner({ record, isNew, id, navigate, queryClient, pr
             label={t("sale_returns.customer", "Customer")}
             required={ false }
             value={header.customer_id}
-            onChange={(v) => setHeader((h) => ({ ...h, customer_id: v }))}
+            onChange={(v, row) => setHeader((h) => ({ ...h, ...headerPick("customer_id", v, row, queryClient) }))}
             defaultFlag="is_default"
             fillDefault={isNew}
           />
@@ -989,7 +983,7 @@ function SaleReturnsDocumentInner({ record, isNew, id, navigate, queryClient, pr
             label={t("sale_returns.sale", "Sale")}
             required={ false }
             value={header.sale_id}
-            onChange={(v) => setHeader((h) => ({ ...h, sale_id: v }))}
+            onChange={(v, row) => setHeader((h) => ({ ...h, ...headerPick("sale_id", v, row, queryClient) }))}
           />
           <DateField
             label={t("sale_returns.return_date", "Return Date")}
@@ -1007,7 +1001,7 @@ function SaleReturnsDocumentInner({ record, isNew, id, navigate, queryClient, pr
             label={t("sale_returns.warehouse", "Warehouse")}
             required={ false }
             value={header.warehouse_id}
-            onChange={(v) => setHeader((h) => ({ ...h, warehouse_id: v }))}
+            onChange={(v, row) => setHeader((h) => ({ ...h, ...headerPick("warehouse_id", v, row, queryClient) }))}
             defaultFlag="is_default"
             fillDefault={isNew}
           />
@@ -1152,9 +1146,9 @@ function SaleReturnsDocumentInner({ record, isNew, id, navigate, queryClient, pr
           expression the server's SQL is compiled from; a figure marked
           "as saved" reaches something this page does not hold, and says
           so rather than pretending. */}
-      <Card {...styleTokens.surface}>
-        <Group gap="xl" wrap="wrap">
-          <Stack gap={2}>
+      <Card {...styleTokens.surface} className="doc-totals" data-layout={styleTokens.docTotals}>
+        <Group gap="xl" wrap="wrap" className="doc-totals-list">
+          <Stack gap={2} className="doc-total">
             <Text size="xs" c="dimmed" tt="uppercase" fw={600}>
               {t("sale_returns.total", "Total")}
             </Text>
@@ -1162,7 +1156,7 @@ function SaleReturnsDocumentInner({ record, isNew, id, navigate, queryClient, pr
               {formatValue(liveTotals.total, "decimal")}
             </Text>
           </Stack>
-          <Stack gap={2}>
+          <Stack gap={2} className="doc-total">
             <Text size="xs" c="dimmed" tt="uppercase" fw={600}>
               {t("sale_returns.total_base", "Total Base")}
             </Text>
@@ -1170,7 +1164,7 @@ function SaleReturnsDocumentInner({ record, isNew, id, navigate, queryClient, pr
               {formatValue(liveTotals.total_base, "decimal")}
             </Text>
           </Stack>
-          <Stack gap={2}>
+          <Stack gap={2} className="doc-total">
             <Text size="xs" c="dimmed" tt="uppercase" fw={600}>
               {t("sale_returns.item_count", "Item Count")}
             </Text>
@@ -1466,31 +1460,9 @@ function cleanLine(line) {
 }
 
 
-// applyAutoFill returns the patch for picking a related row: the relation
-// itself, plus any shared field that is still empty.
 function applyAutoFill(line, relationKey, value, row) {
-  const patch = { [relationKey]: value };
   const factors = captureFactors(line, relationKey, row);
-  if (factors) patch._factor = factors;
-  const fields = AUTO_FILL[relationKey];
-  if (!row || !fields) return patch;
-
-  // A new line's cell still holding the default it was made with is as
-  // untouched as an empty one: a commission column that starts at 0 is
-  // not a figure anybody typed.
-  const blank = line.id == null ? emptyLine() : null;
-  for (const [field, from] of fields) {
-    const current = line[field];
-    const isEmpty =
-      current === '' ||
-      current === null ||
-      current === undefined ||
-      (blank !== null && blank[field] !== '' && blank[field] != null && String(current) === String(blank[field]));
-    if (isEmpty && row[from] !== undefined && row[from] !== null) {
-      patch[field] = row[from];
-    }
-  }
-  return patch;
+  return factors ? { [relationKey]: value, _factor: factors } : { [relationKey]: value };
 }
 
 function RelationSelect({ table, labelKey, label, required, value, onChange, onKeyDown, compact, defaultFlag, fillDefault, only = '', info }) {
