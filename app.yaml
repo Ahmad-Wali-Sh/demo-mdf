@@ -186,6 +186,8 @@ i18n:
     "stock_items.commission_percent": { en: "Commission %", fa: "فیصدی ٪", ps: "فیصدي ٪" }
     "view.stock_items.Goods": { fa: "اجناس", ps: "توکي" }
     "view.stock_items.Services": { fa: "خدمات", ps: "خدمتونه" }
+    "view.stock_items.Below zero": { en: "Below zero", fa: "منفی", ps: "منفي" }
+    "stock_items.below_zero": { en: "Below zero", fa: "موجودی منفی", ps: "منفي موجودي" }
     "sale_lines.worker": { en: "Done by", fa: "انجام‌دهنده", ps: "ترسره کوونکی" }
     "sale_lines.is_service": { en: "Service", fa: "خدمت", ps: "خدمت" }
     "sale_lines.commission_percent": { en: "Commission %", fa: "فیصدی ٪", ps: "فیصدي ٪" }
@@ -720,6 +722,7 @@ i18n:
     "settings.invoice_terms": { en: "Factor Terms", fa: "شرایط فاکتور", ps: "د بل شرطونه" }
     "settings.legal_name": { fa: "نام رسمی", ps: "رسمي نوم" }
     "settings.logo": { fa: "لوگو", ps: "لوګو" }
+    "settings.money_decimals": { en: "Decimals in amounts", fa: "اعشار مبالغ", ps: "د مبلغونو اعشار" }
     "settings.phone": { fa: "تلفن", ps: "تلیفون" }
     "settings.phone_2": { en: "Phone 2", fa: "تلفن دوم", ps: "دویم تلیفون" }
     "sig.approved_by": { en: "Approved by", fa: "تایید کننده", ps: "تاییدوونکی" }
@@ -1118,6 +1121,8 @@ settings:
     phone:         { type: string }
     phone_2:       { type: string }
     invoice_terms: { type: text, default: "Goods once delivered are not returned without approval." }
+    # How many decimals every amount of money is written with (0, 1 or 2).
+    money_decimals: { type: int, default: 2, min: 0, max: 2 }
 
 auth:
   table: users
@@ -1997,7 +2002,9 @@ tables:
     unique:
       - [product, warehouse]
     columns:
-      quantity:   { type: decimal, default: 0, min: 0 }
+      # Below zero when a sale took goods the purchases have not brought in
+      # yet: the next purchase fills it back.
+      quantity:   { type: decimal, default: 0 }
       cost_price: { type: decimal, default: 0, min: 0 }
       # Set by the app: 1 on a sheet's card, 2 on a half's, 3 on a third's.
       pieces:     { type: int, default: 1, min: 1, max: 3 }
@@ -2023,7 +2030,11 @@ tables:
       # Sheets on the shelf that this piece can still be cut from.
       sheet_stock: { expr: "pieces > 1 ? coalesce(sheet_item.quantity, 0) : 0", type: decimal }
       # What a sale can take: the loose pieces, and every sheet cut up.
-      available:   { expr: "quantity + (pieces > 1 ? coalesce(sheet_item.quantity, 0) * pieces : 0)", type: decimal }
+      # Empty on a service, which has no stock to speak of (the sale
+      # line's picker then shows nothing beside it).
+      available:   { expr: "product.is_service ? null : quantity + (pieces > 1 ? coalesce(sheet_item.quantity, 0) * pieces : 0)", type: decimal }
+      # Sold before it was bought in: the purchase is still to be entered.
+      below_zero:  { expr: "quantity < 0", type: boolean }
       half_qty:    { expr: "pieces == 2 ? quantity : 0", type: decimal }
       third_qty:   { expr: "pieces == 3 ? quantity : 0", type: decimal }
       sheet_equiv: { expr: "round(quantity / pieces, 4)", type: decimal }
@@ -2076,8 +2087,10 @@ tables:
         - { field: pieces,        type: range }
         - { field: quantity,      type: range }
         - { field: is_service,    type: boolean }
+        - { field: below_zero,    type: boolean }
       views:
         - { label: Goods, filter: { is_service: false }, default: true }
+        - { label: Below zero, filter: { below_zero: true }, color: red }
         - { label: Services, filter: { is_service: true } }
 
   stock_moves:
@@ -3642,7 +3655,8 @@ tables:
       commission_percent: { type: decimal, default: 0, min: 0, max: 100 }
     relations:
       sale:       { type: belongs_to, table: sales }
-      stock_item: { type: belongs_to, table: stock_items }
+      # The picker shows each card's "Can sell" (red below zero).
+      stock_item: { type: belongs_to, table: stock_items, info: [available] }
       # Who did the work on a service line - the CNC operator, the edge
       # bander. Goods lines have none.
       worker:     { type: belongs_to, table: employees, only: { active: true } }
@@ -3666,8 +3680,6 @@ tables:
           error: "Halves and thirds are sold as whole pieces."
         - guard: "stock_item.is_service || stock_item.warehouse_id == sale.warehouse_id"
           error: "That stock card is in another warehouse than the sale's."
-        - guard: "!sale.goods_taken || stock_item.is_service || new.quantity <= stock_item.available"
-          error: "That warehouse does not hold enough of this product."
         - guard: "!stock_item.is_service || new.worker_id != null"
           error: "Who did this work? Choose the worker in Done by on the service line."
         - guard: "stock_item.is_service || new.worker_id == null"
@@ -3740,8 +3752,6 @@ tables:
           error: "To sell a different product, remove this line and add a new one."
         - guard: "stock_item.pieces == 1 || new.quantity == round(new.quantity, 0)"
           error: "Halves and thirds are sold as whole pieces."
-        - guard: "!sale.goods_taken || stock_item.is_service || new.quantity - old.quantity <= stock_item.available"
-          error: "That warehouse does not hold enough of this product."
         - guard: "!stock_item.is_service || new.worker_id != null"
           error: "Who did this work? Choose the worker in Done by on the service line."
         - guard: "stock_item.is_service || new.worker_id == null"
@@ -4141,7 +4151,7 @@ tables:
       sheets_cut: { type: decimal, default: 0, min: 0 }
     relations:
       sale_delivery: { type: belongs_to, table: sale_deliveries }
-      stock_item:    { type: belongs_to, table: stock_items, only: { is_service: false } }
+      stock_item:    { type: belongs_to, table: stock_items, only: { is_service: false }, info: [available] }
       # Written by the server from the delivery, so a sale can add up what
       # has left the warehouse for it.
       sale:          { type: belongs_to, table: sales }
@@ -4153,8 +4163,6 @@ tables:
           error: "A delivery line has to carry a quantity."
         - guard: "stock_item.pieces == 1 || new.quantity == round(new.quantity, 0)"
           error: "Halves and thirds are sold as whole pieces."
-        - guard: "new.quantity <= stock_item.available"
-          error: "That warehouse does not hold enough of this product."
         - do: update
           table: sale_delivery_lines
           where: "id == new.id"
@@ -4218,8 +4226,6 @@ tables:
           error: "To deliver a different product, remove this line and add a new one."
         - guard: "stock_item.pieces == 1 || new.quantity == round(new.quantity, 0)"
           error: "Halves and thirds are sold as whole pieces."
-        - guard: "new.quantity - old.quantity <= stock_item.available"
-          error: "That warehouse does not hold enough of this product."
         - when: "stock_item.pieces > 1 && new.quantity - old.quantity > stock_item.quantity"
           do: update
           table: sale_delivery_lines
@@ -6334,6 +6340,9 @@ guide:
             - fa: "بدون تحویل‌دهنده، باقی مبلغ بدهی مشتری است و بعداً با **دریافت پول** گرفته می‌شود. بیلانس مشتری زیر نام او دیده می‌شود."
               ps: "بې له سپارونکي، پاتې اندازه د پیرودونکي پور دی او وروسته د **د پیسو ترلاسه کول** سره اخیستل کېږي. د پیرودونکي بیلانس د هغه له نوم لاندې ښکاري."
               en: "With no worker, the rest is the customer's balance, collected later with **Receive payment**. The customer's balance shows under their name."
+            - fa: "هنگام انتخاب کارت موجودی، **قابل فروش** هر کارت کنار نامش دیده می‌شود. می‌توانید بیشتر از موجودی بفروشید: موجودی منفی (سرخ) می‌شود و خرید بعدی آن را پُر می‌کند."
+              ps: "د موجودۍ کارت د ټاکلو پر وخت، د هر کارت **د پلور وړ** د نوم تر څنګ ښکاري. له موجودۍ زیات پلورلی شئ: موجودي منفي (سره) کېږي او راتلونکی پیرود یې ډکوي."
+              en: "While you pick the stock card, each card's **Can sell** shows beside its name. You can sell more than is in stock: the stock goes below zero (red) and the next purchase fills it back."
 
         - id: half_boards
           title: { fa: فروش نیم ورق و یک‌سوم ورق, ps: د نیمې او دریمې تختې پلور, en: Sell half and third boards }
@@ -6559,6 +6568,12 @@ guide:
             - fa: "هر ورود و خروج در **دفاتر حساب** › حرکات موجودی دیده می‌شود."
               ps: "هره راتګ او وتنه په **لیجرونه** › د موجودۍ حرکتونو کې ښکاري."
               en: "Every movement in and out is in **Ledgers** › stock moves."
+            - fa: "تب **منفی** در کارت‌های موجودی، جنس‌هایی را نشان می‌دهد که پیش از ثبت خرید فروخته شده‌اند: خرید آن‌ها را ثبت کنید."
+              ps: "د موجودۍ کارتونو کې **منفي** ټب هغه توکي ښيي چې د پیرود له ثبت مخکې پلورل شوي: د هغوی پیرود ثبت کړئ."
+              en: "The **Below zero** tab of Stock Cards lists what was sold before its purchase was entered: enter those purchases."
+            - fa: "مدیر در **تنظیمات** › عمومی، **اعشار مبالغ** را انتخاب می‌کند (۰، ۱ یا ۲): همه مبالغ پول همان‌طور نوشته می‌شوند؛ مقدارها اعشار خود را دارند."
+              ps: "مدیر په **تنظیمات** › عمومي کې **د مبلغونو اعشار** ټاکي (۰، ۱ یا ۲): د پیسو ټول مبلغونه همداسې لیکل کېږي؛ مقدارونه خپل اعشار لري."
+              en: "The admin chooses **Decimals in amounts** in **Settings** › General (0, 1 or 2): every amount of money is written that way; quantities keep their own decimals."
 
         - id: stock_transfer
           title: { fa: انتقال جنس بین گدام‌ها, ps: د ګدامونو ترمنځ د توکو لېږد, en: Move stock between warehouses }
