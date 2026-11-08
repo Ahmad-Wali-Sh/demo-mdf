@@ -128,7 +128,7 @@ export default function StockEntriesListPrint() {
             <Table.Tr key={row.id}>
               {columns.map((col) => (
                 <Table.Td key={col.key} className={col.numeric ? 'numeric-cell' : undefined}>
-                  {printValue(row[col.key], col.kind, t)}
+                  {printValue(row[col.key], col.kind, t, col.key)}
                 </Table.Td>
               ))}
             </Table.Tr>
@@ -142,8 +142,8 @@ export default function StockEntriesListPrint() {
 
 // Paper has no badges and no icons: a boolean is a word, an enum is its
 // value, everything else formats as it does on screen.
-function printValue(value, kind, t) {
+function printValue(value, kind, t, key) {
   if (value === null || value === undefined) return '';
   if (kind === 'boolean') return value ? t('ui.yes', 'Yes') : t('ui.no', 'No');
-  return formatValue(value, kind);
+  return formatValue(value, kind, key);
 }

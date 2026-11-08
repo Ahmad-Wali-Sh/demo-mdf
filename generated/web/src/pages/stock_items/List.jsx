@@ -208,6 +208,12 @@ const FILTERS = [
     label: "Is Service",
     type: "boolean",
   },
+  {
+    field: "below_zero",
+    labelKey: "stock_items.below_zero",
+    label: "Below Zero",
+    type: "boolean",
+  },
 ];
 
 // Enum values get a stable color by position rather than a semantic one -
@@ -231,7 +237,8 @@ function humanizeValue(value) {
 // same state the Filters panel keeps in the URL.
 const VIEWS = [
   { key: 'v0', labelKey: "view.stock_items.Goods", label: "Goods", state: { "is_service": "false" }, isDefault: true },
-  { key: 'v1', labelKey: "view.stock_items.Services", label: "Services", state: { "is_service": "true" }, isDefault: false },
+  { key: 'v1', labelKey: "view.stock_items.Below zero", label: "Below zero", state: { "below_zero": "true" }, isDefault: false, color: "red" },
+  { key: 'v2', labelKey: "view.stock_items.Services", label: "Services", state: { "is_service": "true" }, isDefault: false },
 ];
 
 // Which view the filters currently are, if any: every field the view sets
@@ -800,7 +807,7 @@ function Cell({ row, col, onOpen }) {
     );
   }
 
-  const text = formatValue(value, col.kind);
+  const text = formatValue(value, col.kind, col.key);
   if (col.isLink) {
     if (onOpen) {
       return (

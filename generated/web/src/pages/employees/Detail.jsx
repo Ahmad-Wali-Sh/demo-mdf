@@ -248,10 +248,10 @@ export default function EmployeesDetail() {
         </span>
         <Stack gap={2} style={{ minWidth: 0 }}>
           <Title order={3} lh={1.2}>
-            {formatValue(record?.name, "string") || '—'}
+            {formatValue(record?.name, "string", "name") || '—'}
           </Title>
-          <Text c="dimmed">{formatValue(record?.position, "string")}</Text>
-          <Text c="dimmed">{formatValue(record?.salary_owed, "decimal")}</Text>
+          <Text c="dimmed">{formatValue(record?.position, "string", "position")}</Text>
+          <Text c="dimmed">{formatValue(record?.salary_owed, "decimal", "salary_owed")}</Text>
         </Stack>
       </Box>
 
@@ -277,7 +277,7 @@ export default function EmployeesDetail() {
               {t("employees.pay_rate", "Pay Rate")}
             </Text>
             <Text mt={2} className={"decimal" === 'int' || "decimal" === 'decimal' ? 'numeric-cell' : undefined}>
-              {formatValue(record?.pay_rate, "decimal") || '—'}
+              {formatValue(record?.pay_rate, "decimal", "pay_rate") || '—'}
             </Text>
           </Box>
           <Box>
@@ -285,7 +285,7 @@ export default function EmployeesDetail() {
               {t("employees.day_rate", "Day Rate")}
             </Text>
             <Text mt={2} className={"decimal" === 'int' || "decimal" === 'decimal' ? 'numeric-cell' : undefined}>
-              {formatValue(record?.day_rate, "decimal") || '—'}
+              {formatValue(record?.day_rate, "decimal", "day_rate") || '—'}
             </Text>
           </Box>
           <Box>
@@ -305,7 +305,7 @@ export default function EmployeesDetail() {
               {t("employees.hire_date", "Hire Date")}
             </Text>
             <Text mt={2} className={"date" === 'int' || "date" === 'decimal' ? 'numeric-cell' : undefined}>
-              {formatValue(record?.hire_date, "date") || '—'}
+              {formatValue(record?.hire_date, "date", "hire_date") || '—'}
             </Text>
           </Box>
         </Box>
@@ -320,7 +320,7 @@ export default function EmployeesDetail() {
               {t("employees.total_earned", "Total Earned")}
             </Text>
             <Text mt={2} className={"decimal" === 'int' || "decimal" === 'decimal' ? 'numeric-cell' : undefined}>
-              {formatValue(record?.total_earned, "decimal") || '—'}
+              {formatValue(record?.total_earned, "decimal", "total_earned") || '—'}
             </Text>
           </Box>
           <Box>
@@ -328,7 +328,7 @@ export default function EmployeesDetail() {
               {t("employees.total_paid", "Total Paid")}
             </Text>
             <Text mt={2} className={"decimal" === 'int' || "decimal" === 'decimal' ? 'numeric-cell' : undefined}>
-              {formatValue(record?.total_paid, "decimal") || '—'}
+              {formatValue(record?.total_paid, "decimal", "total_paid") || '—'}
             </Text>
           </Box>
           <Box>
@@ -336,7 +336,7 @@ export default function EmployeesDetail() {
               {t("employees.salary_owed", "Salary Owed")}
             </Text>
             <Text mt={2} className={"decimal" === 'int' || "decimal" === 'decimal' ? 'numeric-cell' : undefined}>
-              {formatValue(record?.salary_owed, "decimal") || '—'}
+              {formatValue(record?.salary_owed, "decimal", "salary_owed") || '—'}
             </Text>
           </Box>
           <Box>
@@ -344,7 +344,7 @@ export default function EmployeesDetail() {
               {t("employees.unpaid_sheets", "Unpaid Sheets")}
             </Text>
             <Text mt={2} className={"decimal" === 'int' || "decimal" === 'decimal' ? 'numeric-cell' : undefined}>
-              {formatValue(record?.unpaid_sheets, "decimal") || '—'}
+              {formatValue(record?.unpaid_sheets, "decimal", "unpaid_sheets") || '—'}
             </Text>
           </Box>
           <Box>
@@ -352,7 +352,7 @@ export default function EmployeesDetail() {
               {t("employees.advances_given", "Advances Given")}
             </Text>
             <Text mt={2} className={"decimal" === 'int' || "decimal" === 'decimal' ? 'numeric-cell' : undefined}>
-              {formatValue(record?.advances_given, "decimal") || '—'}
+              {formatValue(record?.advances_given, "decimal", "advances_given") || '—'}
             </Text>
           </Box>
           <Box>
@@ -360,7 +360,7 @@ export default function EmployeesDetail() {
               {t("employees.advance_balance", "Advance Balance")}
             </Text>
             <Text mt={2} className={"decimal" === 'int' || "decimal" === 'decimal' ? 'numeric-cell' : undefined}>
-              {formatValue(record?.advance_balance, "decimal") || '—'}
+              {formatValue(record?.advance_balance, "decimal", "advance_balance") || '—'}
             </Text>
           </Box>
           <Box>
@@ -368,7 +368,7 @@ export default function EmployeesDetail() {
               {t("employees.commission_earned", "Commission Earned")}
             </Text>
             <Text mt={2} className={"decimal" === 'int' || "decimal" === 'decimal' ? 'numeric-cell' : undefined}>
-              {formatValue(record?.commission_earned, "decimal") || '—'}
+              {formatValue(record?.commission_earned, "decimal", "commission_earned") || '—'}
             </Text>
           </Box>
           <Box>
@@ -376,7 +376,7 @@ export default function EmployeesDetail() {
               {t("employees.commission_due", "Commission Due")}
             </Text>
             <Text mt={2} className={"decimal" === 'int' || "decimal" === 'decimal' ? 'numeric-cell' : undefined}>
-              {formatValue(record?.commission_due, "decimal") || '—'}
+              {formatValue(record?.commission_due, "decimal", "commission_due") || '—'}
             </Text>
           </Box>
         </Box>
@@ -413,7 +413,7 @@ export default function EmployeesDetail() {
               {t("employees.code", "Code")}
             </Text>
             <Text mt={2} className={"sequence" === 'int' || "sequence" === 'decimal' ? 'numeric-cell' : undefined}>
-              {formatValue(record?.code, "sequence") || '—'}
+              {formatValue(record?.code, "sequence", "code") || '—'}
             </Text>
           </Box>
           <Box>
@@ -421,7 +421,7 @@ export default function EmployeesDetail() {
               {t("employees.father_name", "Father Name")}
             </Text>
             <Text mt={2} className={"string" === 'int' || "string" === 'decimal' ? 'numeric-cell' : undefined}>
-              {formatValue(record?.father_name, "string") || '—'}
+              {formatValue(record?.father_name, "string", "father_name") || '—'}
             </Text>
           </Box>
           <Box data-wide>
@@ -429,7 +429,7 @@ export default function EmployeesDetail() {
               {t("employees.note", "Note")}
             </Text>
             <Text mt={2} className={"text" === 'int' || "text" === 'decimal' ? 'numeric-cell' : undefined} style={{ whiteSpace: 'pre-wrap' }}>
-              {formatValue(record?.note, "text") || '—'}
+              {formatValue(record?.note, "text", "note") || '—'}
             </Text>
           </Box>
         </Box>
@@ -560,7 +560,7 @@ function RelatedTable({ parentId, related }) {
                 <Table.Td key={col.key} className={col.numeric ? 'numeric-cell' : undefined}>
                   {col.kind === 'enum' && row[col.key]
                     ? t(`${col.labelKey}.${row[col.key]}`, String(row[col.key]))
-                    : formatValue(row[col.key], col.kind)}
+                    : formatValue(row[col.key], col.kind, col.key)}
                 </Table.Td>
               ))}
             </Table.Tr>
@@ -571,7 +571,7 @@ function RelatedTable({ parentId, related }) {
             <Table.Tr className="related-totals">
               {related.columns.map((col, i) => (
                 <Table.Td key={col.key} fw={700} className={col.numeric ? 'numeric-cell' : undefined}>
-                  {i === 0 ? `${t('ui.total', 'Total')} (${rows.length})` : totals[col.key] !== undefined ? formatValue(totals[col.key], col.kind) : ''}
+                  {i === 0 ? `${t('ui.total', 'Total')} (${rows.length})` : totals[col.key] !== undefined ? formatValue(totals[col.key], col.kind, col.key) : ''}
                 </Table.Td>
               ))}
             </Table.Tr>

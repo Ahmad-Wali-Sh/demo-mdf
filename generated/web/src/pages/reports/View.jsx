@@ -19,7 +19,7 @@ import { useState } from 'react';
 import { Alert, Button, Card, Group, Loader, Menu, Stack, Table, Text } from '@mantine/core';
 import { IconAlertCircle, IconAlertTriangle, IconArrowLeft, IconArrowRight, IconArrowsExchange, IconBookmark, IconBuildingFactory2, IconBuildingWarehouse, IconCalendarStats, IconCash, IconCashBanknote, IconCashRegister, IconChartBar, IconChartLine, IconCoins, IconFileExport, IconFileSpreadsheet, IconFileTypeCsv, IconFilter, IconLayoutColumns, IconPrinter, IconReceipt, IconReceipt2, IconReportMoney, IconScale, IconSearch, IconStack2, IconTable, IconTools, IconTruck, IconTruckDelivery, IconTruckLoading, IconUsers, IconWallet, IconX } from '@tabler/icons-react';
 import { apiDownload, apiGet } from '../../api/client.js';
-import { formatDecimal, formatInteger } from '../../format.js';
+import { formatDecimal, formatFigure, formatInteger, isFigureKey } from '../../format.js';
 import { bucketLabel } from '../../charts.js';
 import { styleTokens } from '../../theme.js';
 import PageHeader from '../../components/PageHeader.jsx';
@@ -1388,7 +1388,7 @@ export default function ReportView() {
                     {hasSplit && <Table.Td>{row.split}</Table.Td>}
                     {definition.metrics.map((m) => (
                       <Table.Td key={m.key} className="numeric-cell">
-                        {m.kind === 'int' ? formatInteger(row[m.key]) : formatDecimal(row[m.key])}
+                        {m.kind === 'int' ? formatInteger(row[m.key]) : isFigureKey(m.key) ? formatFigure(row[m.key]) : formatDecimal(row[m.key])}
                       </Table.Td>
                     ))}
                   </Table.Tr>
@@ -1405,7 +1405,7 @@ export default function ReportView() {
                           the first two get a footer figure. */}
                       {m.kind === 'int'
                         ? formatInteger(rows.reduce((n, r) => n + Number(r[m.key] ?? 0), 0))
-                        : formatDecimal(rows.reduce((n, r) => n + Number(r[m.key] ?? 0), 0))}
+                        : (isFigureKey(m.key) ? formatFigure : formatDecimal)(rows.reduce((n, r) => n + Number(r[m.key] ?? 0), 0))}
                     </Table.Th>
                   ))}
                 </Table.Tr>

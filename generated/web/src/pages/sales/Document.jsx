@@ -116,6 +116,11 @@ const PRINT_SHEETS = [
 const LINE_KEYS = ["stock_item_id", "quantity", "price", "worker_id"];
 const LINE_REQUIRED = [true, true, true, false];
 const isBlankValue = (v) => v === null || v === undefined || v === '';
+// What a line's picker shows beside each row and under the cell (info:),
+// held here so the grid's memoized cells keep one array each.
+const LINE_INFO = {
+  stock_item_id: [{ key: "available", labelKey: "stock_items.available", label: "Available", kind: "decimal" }],
+};
 
 // Two lines are the same line when all of these agree - the item, and
 // whatever else tells two of it apart (a batch, in or out). The same
@@ -895,6 +900,8 @@ function SalesDocumentInner({ record, isNew, id, navigate, queryClient, prefillH
         ? await apiPost('/sales', payload)
         : await apiPut(`/sales/${id}`, payload);
       queryClient.invalidateQueries({ queryKey: ["sales"] });
+      // The lines' pickers show what this save changed (a card's stock).
+      queryClient.invalidateQueries({ queryKey: ["stock_items", 'options'] });
       if (isNew) runPrintAfter(saved?.id, 'create');
       notifications.show({
         color: 'teal',
@@ -943,6 +950,7 @@ function SalesDocumentInner({ record, isNew, id, navigate, queryClient, prefillH
     try {
       await apiDelete(`/sales/${id}`);
       queryClient.invalidateQueries({ queryKey: ["sales"] });
+      queryClient.invalidateQueries({ queryKey: ["stock_items", 'options'] });
       notifications.show({ color: 'teal', message: 'Sale deleted' });
       navigate('/sales');
     } catch (err) {
@@ -1344,7 +1352,7 @@ function SalesDocumentInner({ record, isNew, id, navigate, queryClient, prefillH
               {t("sales.gross_total", "Gross Total")}
             </Text>
             <Text fw={600} fz="lg">
-              {formatValue(liveTotals.gross_total, "decimal")}
+              {formatValue(liveTotals.gross_total, "decimal", "gross_total")}
             </Text>
           </Stack>
           <Stack gap={2} className="doc-total">
@@ -1352,7 +1360,7 @@ function SalesDocumentInner({ record, isNew, id, navigate, queryClient, prefillH
               {t("sales.discount_total", "Discount Total")}
             </Text>
             <Text fw={600} fz="lg">
-              {formatValue(liveTotals.discount_total, "decimal")}
+              {formatValue(liveTotals.discount_total, "decimal", "discount_total")}
             </Text>
           </Stack>
           <Stack gap={2} className="doc-total">
@@ -1360,7 +1368,7 @@ function SalesDocumentInner({ record, isNew, id, navigate, queryClient, prefillH
               {t("sales.net_total", "Net Total")}
             </Text>
             <Text fw={600} fz="lg">
-              {formatValue(liveTotals.net_total, "decimal")}
+              {formatValue(liveTotals.net_total, "decimal", "net_total")}
             </Text>
           </Stack>
           <Stack gap={2} className="doc-total">
@@ -1368,7 +1376,7 @@ function SalesDocumentInner({ record, isNew, id, navigate, queryClient, prefillH
               {t("sales.net_total_base", "Net Total Base")}
             </Text>
             <Text fw={600} fz="lg">
-              {formatValue(liveTotals.net_total_base, "decimal")}
+              {formatValue(liveTotals.net_total_base, "decimal", "net_total_base")}
             </Text>
           </Stack>
           <Stack gap={2} className="doc-total">
@@ -1376,7 +1384,7 @@ function SalesDocumentInner({ record, isNew, id, navigate, queryClient, prefillH
               {t("sales.worker_amount", "Worker Amount")}
             </Text>
             <Text fw={600} fz="lg">
-              {formatValue(liveTotals.worker_amount, "decimal")}
+              {formatValue(liveTotals.worker_amount, "decimal", "worker_amount")}
             </Text>
           </Stack>
           <Stack gap={2} className="doc-total">
@@ -1388,7 +1396,7 @@ function SalesDocumentInner({ record, isNew, id, navigate, queryClient, prefillH
               </Text>
             </Text>
             <Text fw={600} fz="lg">
-              {isNew ? '—' : formatValue(record?.paid_base, "decimal")}
+              {isNew ? '—' : formatValue(record?.paid_base, "decimal", "paid_base")}
             </Text>
           </Stack>
           <Stack gap={2} className="doc-total">
@@ -1400,7 +1408,7 @@ function SalesDocumentInner({ record, isNew, id, navigate, queryClient, prefillH
               </Text>
             </Text>
             <Text fw={600} fz="lg">
-              {isNew ? '—' : formatValue(record?.worker_pending, "decimal")}
+              {isNew ? '—' : formatValue(record?.worker_pending, "decimal", "worker_pending")}
             </Text>
           </Stack>
           <Stack gap={2} className="doc-total">
@@ -1412,7 +1420,7 @@ function SalesDocumentInner({ record, isNew, id, navigate, queryClient, prefillH
               </Text>
             </Text>
             <Text fw={600} fz="lg">
-              {isNew ? '—' : formatValue(record?.balance_due, "decimal")}
+              {isNew ? '—' : formatValue(record?.balance_due, "decimal", "balance_due")}
             </Text>
           </Stack>
           <Stack gap={2} className="doc-total">
@@ -1420,7 +1428,7 @@ function SalesDocumentInner({ record, isNew, id, navigate, queryClient, prefillH
               {t("sales.commission_total", "Commission Total")}
             </Text>
             <Text fw={600} fz="lg">
-              {formatValue(liveTotals.commission_total, "decimal")}
+              {formatValue(liveTotals.commission_total, "decimal", "commission_total")}
             </Text>
           </Stack>
         </Group>
@@ -1586,6 +1594,7 @@ const LineRow = memo(function LineRow({ line, index, setLine, removeLine, onKeyD
           value={line.stock_item_id}
           onChange={(v, row) => setLine(index, applyAutoFill(line, "stock_item_id", v, row, queryClient))}
           onKeyDown={(e) => onKeyDown(e, index, 0)}
+          info={LINE_INFO.stock_item_id}
           compact
         />
         {need(0) && (
@@ -1791,6 +1800,32 @@ function applyAutoFill(line, relationKey, value, row, queryClient) {
   return patch;
 }
 
+// A picked row's info: fields as one line: "Can sell: 12 · Cost: 1,500.00".
+function infoText(t, info, row) {
+  return info.map((c) => `${t(c.labelKey, c.label)}: ${formatValue(row[c.key], c.kind, c.key)}`).join(' · ');
+}
+
+// Whether an info figure has gone below zero - stock sold before it was
+// bought in - which the picker draws in red.
+function infoBelowZero(info, row) {
+  return info.some((c) => (c.kind === 'int' || c.kind === 'decimal') && Number(row?.[c.key]) < 0);
+}
+
+function renderInfoOption({ option }) {
+  return (
+    <Group gap="xs" wrap="nowrap" justify="space-between" w="100%">
+      <Text size="sm" truncate>
+        {option.label}
+      </Text>
+      {option.hint && (
+        <Text size="xs" c={option.low ? 'red' : 'dimmed'} fw={option.low ? 600 : undefined} style={{ flexShrink: 0 }}>
+          {option.hint}
+        </Text>
+      )}
+    </Group>
+  );
+}
+
 function RelationSelect({ table, labelKey, label, required, value, onChange, onKeyDown, compact, defaultFlag, fillDefault, only = '', info }) {
   const t = useT();
   const { user } = useAuth();
@@ -1805,16 +1840,12 @@ function RelationSelect({ table, labelKey, label, required, value, onChange, onK
   // What the picked row says about itself under the picker: a customer's
   // balance, the moment the customer is chosen.
   const picked = info && value != null ? rows.find((r) => String(r.id) === String(value)) : null;
-  const infoLine = picked
-    ? info
-        .map((c) => `${t(c.labelKey, c.label)}: ${formatValue(picked[c.key], c.kind)}`)
-        .join(' · ')
-    : null;
+  const infoLine = picked ? infoText(t, info, picked) : null;
   const withInfo = (node) =>
     infoLine ? (
       <Stack gap={2} style={{ alignSelf: 'start' }}>
         {node}
-        <Text size="xs" c="dimmed" className="pick-info">
+        <Text size="xs" c={infoBelowZero(info, picked) ? 'red' : 'dimmed'} fw={infoBelowZero(info, picked) ? 600 : undefined} className="pick-info">
           {infoLine}
         </Text>
       </Stack>
@@ -1836,13 +1867,18 @@ function RelationSelect({ table, labelKey, label, required, value, onChange, onK
   // rebuilt it on each keystroke would allocate thousands of objects per
   // character typed - which is most of what made a long document feel
   // slow to enter.
+  //
+  // With info:, each option also carries what the row says about itself
+  // - a stock card's "Can sell: 12" - drawn beside its name, so the
+  // choice is made seeing it. The label alone is what a search matches.
   const options = useMemo(
     () =>
       rows.map((row) => ({
         value: String(row.id),
         label: String(row[labelKey] ?? row.id),
+        ...(info ? { hint: infoText(t, info, row), low: infoBelowZero(info, row) } : {}),
       })),
-    [rows, labelKey]
+    [rows, labelKey, info, t]
   );
 
   const picker = (
@@ -1859,6 +1895,7 @@ function RelationSelect({ table, labelKey, label, required, value, onChange, onK
       clearable={!required}
       size={compact ? 'xs' : undefined}
       nothingFoundMessage={t('ui.no_matches_short', 'No matches')}
+      renderOption={info ? renderInfoOption : undefined}
       style={{ flex: 1, minWidth: 0 }}
     />
   );

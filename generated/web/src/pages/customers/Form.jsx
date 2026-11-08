@@ -540,7 +540,7 @@ function RelationSelect({ table, labelKey, label, required, value, error, onChan
   const infoLine = picked
     ? info
         .filter((c) => picked[c.key] !== null && picked[c.key] !== undefined && picked[c.key] !== '')
-        .map((c) => `${t(c.labelKey, c.label)}: ${formatValue(picked[c.key], c.kind)}`)
+        .map((c) => `${t(c.labelKey, c.label)}: ${formatValue(picked[c.key], c.kind, c.key)}`)
         .join(' · ') || null
     : null;
   const withInfo = (node) =>
@@ -714,25 +714,25 @@ function LedgerEntriesSection({ parentId }) {
               (rows ?? []).map((row) => (
                 <Table.Tr key={row.id}>
                   <Table.Td className={ false ? 'numeric-cell' : undefined}>
-                    {formatValue(row["entry_date"], "date")}
+                    {formatValue(row["entry_date"], "date", "entry_date")}
                   </Table.Td>
                   <Table.Td className={ false ? 'numeric-cell' : undefined}>
-                    {formatValue(row["doc_type"], "enum")}
+                    {formatValue(row["doc_type"], "enum", "doc_type")}
                   </Table.Td>
                   <Table.Td className={ false ? 'numeric-cell' : undefined}>
-                    {formatValue(row["doc_no"], "string")}
+                    {formatValue(row["doc_no"], "string", "doc_no")}
                   </Table.Td>
                   <Table.Td className={ false ? 'numeric-cell' : undefined}>
-                    {formatValue(row["memo"], "string")}
+                    {formatValue(row["memo"], "string", "memo")}
                   </Table.Td>
                   <Table.Td className={ true ? 'numeric-cell' : undefined}>
-                    {formatValue(row["debit"], "decimal")}
+                    {formatValue(row["debit"], "decimal", "debit")}
                   </Table.Td>
                   <Table.Td className={ true ? 'numeric-cell' : undefined}>
-                    {formatValue(row["credit"], "decimal")}
+                    {formatValue(row["credit"], "decimal", "credit")}
                   </Table.Td>
                   <Table.Td className={ true ? 'numeric-cell' : undefined}>
-                    {formatValue(row["net_amount"], "decimal")}
+                    {formatValue(row["net_amount"], "decimal", "net_amount")}
                   </Table.Td>
                   <Table.Td>
                     <Button

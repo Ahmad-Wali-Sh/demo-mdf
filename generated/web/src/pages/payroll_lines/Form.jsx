@@ -585,7 +585,7 @@ function RelationSelect({ table, labelKey, label, required, value, error, onChan
   const infoLine = picked
     ? info
         .filter((c) => picked[c.key] !== null && picked[c.key] !== undefined && picked[c.key] !== '')
-        .map((c) => `${t(c.labelKey, c.label)}: ${formatValue(picked[c.key], c.kind)}`)
+        .map((c) => `${t(c.labelKey, c.label)}: ${formatValue(picked[c.key], c.kind, c.key)}`)
         .join(' · ') || null
     : null;
   const withInfo = (node) =>
@@ -764,28 +764,28 @@ function CommissionsSection({ parentId }) {
               (rows ?? []).map((row) => (
                 <Table.Tr key={row.id}>
                   <Table.Td className={ false ? 'numeric-cell' : undefined}>
-                    {formatValue(row["entry_date"], "date")}
+                    {formatValue(row["entry_date"], "date", "entry_date")}
                   </Table.Td>
                   <Table.Td className={ false ? 'numeric-cell' : undefined}>
-                    {formatValue(row["product_label"], "string")}
+                    {formatValue(row["product_label"], "string", "product_label")}
                   </Table.Td>
                   <Table.Td className={ true ? 'numeric-cell' : undefined}>
-                    {formatValue(row["quantity"], "decimal")}
+                    {formatValue(row["quantity"], "decimal", "quantity")}
                   </Table.Td>
                   <Table.Td className={ true ? 'numeric-cell' : undefined}>
-                    {formatValue(row["commission"], "decimal")}
+                    {formatValue(row["commission"], "decimal", "commission")}
                   </Table.Td>
                   <Table.Td className={ true ? 'numeric-cell' : undefined}>
-                    {formatValue(row["amount"], "decimal")}
+                    {formatValue(row["amount"], "decimal", "amount")}
                   </Table.Td>
                   <Table.Td className={ true ? 'numeric-cell' : undefined}>
-                    {formatValue(row["percent"], "decimal")}
+                    {formatValue(row["percent"], "decimal", "percent")}
                   </Table.Td>
                   <Table.Td className={ false ? 'numeric-cell' : undefined}>
-                    {formatValue(row["employee_label"], "string")}
+                    {formatValue(row["employee_label"], "string", "employee_label")}
                   </Table.Td>
                   <Table.Td className={ false ? 'numeric-cell' : undefined}>
-                    {formatValue(row["doc_no"], "string")}
+                    {formatValue(row["doc_no"], "string", "doc_no")}
                   </Table.Td>
                   <Table.Td>
                     <Button
@@ -984,19 +984,19 @@ function PaymentsSection({ parentId }) {
               (rows ?? []).map((row) => (
                 <Table.Tr key={row.id}>
                   <Table.Td className={ false ? 'numeric-cell' : undefined}>
-                    {formatValue(row["payment_no"], "sequence")}
+                    {formatValue(row["payment_no"], "sequence", "payment_no")}
                   </Table.Td>
                   <Table.Td className={ false ? 'numeric-cell' : undefined}>
-                    {formatValue(row["payment_date"], "date")}
+                    {formatValue(row["payment_date"], "date", "payment_date")}
                   </Table.Td>
                   <Table.Td className={ false ? 'numeric-cell' : undefined}>
-                    {formatValue(row["employee_label"], "string")}
+                    {formatValue(row["employee_label"], "string", "employee_label")}
                   </Table.Td>
                   <Table.Td className={ false ? 'numeric-cell' : undefined}>
-                    {formatValue(row["cash_account_label"], "string")}
+                    {formatValue(row["cash_account_label"], "string", "cash_account_label")}
                   </Table.Td>
                   <Table.Td className={ true ? 'numeric-cell' : undefined}>
-                    {formatValue(row["amount"], "decimal")}
+                    {formatValue(row["amount"], "decimal", "amount")}
                   </Table.Td>
                   <Table.Td>
                     <Button

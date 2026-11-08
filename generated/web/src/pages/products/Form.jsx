@@ -776,7 +776,7 @@ function RelationSelect({ table, labelKey, label, required, value, error, onChan
   const infoLine = picked
     ? info
         .filter((c) => picked[c.key] !== null && picked[c.key] !== undefined && picked[c.key] !== '')
-        .map((c) => `${t(c.labelKey, c.label)}: ${formatValue(picked[c.key], c.kind)}`)
+        .map((c) => `${t(c.labelKey, c.label)}: ${formatValue(picked[c.key], c.kind, c.key)}`)
         .join(' · ') || null
     : null;
   const withInfo = (node) =>
@@ -951,28 +951,28 @@ function BoardCardsSection({ parentId }) {
               (rows ?? []).map((row) => (
                 <Table.Tr key={row.id}>
                   <Table.Td className={ false ? 'numeric-cell' : undefined}>
-                    {formatValue(row["title"], "string")}
+                    {formatValue(row["title"], "string", "title")}
                   </Table.Td>
                   <Table.Td className={ false ? 'numeric-cell' : undefined}>
-                    {formatValue(row["product_label"], "string")}
+                    {formatValue(row["product_label"], "string", "product_label")}
                   </Table.Td>
                   <Table.Td className={ false ? 'numeric-cell' : undefined}>
-                    {formatValue(row["warehouse_label"], "string")}
+                    {formatValue(row["warehouse_label"], "string", "warehouse_label")}
                   </Table.Td>
                   <Table.Td className={ true ? 'numeric-cell' : undefined}>
-                    {formatValue(row["quantity"], "decimal")}
+                    {formatValue(row["quantity"], "decimal", "quantity")}
                   </Table.Td>
                   <Table.Td className={ true ? 'numeric-cell' : undefined}>
-                    {formatValue(row["sheet_stock"], "decimal")}
+                    {formatValue(row["sheet_stock"], "decimal", "sheet_stock")}
                   </Table.Td>
                   <Table.Td className={ true ? 'numeric-cell' : undefined}>
-                    {formatValue(row["available"], "decimal")}
+                    {formatValue(row["available"], "decimal", "available")}
                   </Table.Td>
                   <Table.Td className={ true ? 'numeric-cell' : undefined}>
-                    {formatValue(row["unit_cost"], "decimal")}
+                    {formatValue(row["unit_cost"], "decimal", "unit_cost")}
                   </Table.Td>
                   <Table.Td className={ true ? 'numeric-cell' : undefined}>
-                    {formatValue(row["stock_value"], "decimal")}
+                    {formatValue(row["stock_value"], "decimal", "stock_value")}
                   </Table.Td>
                   <Table.Td>
                     <Button
@@ -1024,7 +1024,6 @@ function BoardCardsSection({ parentId }) {
             required={ false }
             decimalScale={2}
             fixedDecimalScale
-            min={ 0 }
             w={130}
             {...addForm.getInputProps("quantity")}
           />
@@ -1153,25 +1152,25 @@ function StockItemsSection({ parentId }) {
               (rows ?? []).map((row) => (
                 <Table.Tr key={row.id}>
                   <Table.Td className={ false ? 'numeric-cell' : undefined}>
-                    {formatValue(row["title"], "string")}
+                    {formatValue(row["title"], "string", "title")}
                   </Table.Td>
                   <Table.Td className={ false ? 'numeric-cell' : undefined}>
-                    {formatValue(row["warehouse_label"], "string")}
+                    {formatValue(row["warehouse_label"], "string", "warehouse_label")}
                   </Table.Td>
                   <Table.Td className={ true ? 'numeric-cell' : undefined}>
-                    {formatValue(row["quantity"], "decimal")}
+                    {formatValue(row["quantity"], "decimal", "quantity")}
                   </Table.Td>
                   <Table.Td className={ true ? 'numeric-cell' : undefined}>
-                    {formatValue(row["sheet_stock"], "decimal")}
+                    {formatValue(row["sheet_stock"], "decimal", "sheet_stock")}
                   </Table.Td>
                   <Table.Td className={ true ? 'numeric-cell' : undefined}>
-                    {formatValue(row["available"], "decimal")}
+                    {formatValue(row["available"], "decimal", "available")}
                   </Table.Td>
                   <Table.Td className={ true ? 'numeric-cell' : undefined}>
-                    {formatValue(row["unit_cost"], "decimal")}
+                    {formatValue(row["unit_cost"], "decimal", "unit_cost")}
                   </Table.Td>
                   <Table.Td className={ true ? 'numeric-cell' : undefined}>
-                    {formatValue(row["stock_value"], "decimal")}
+                    {formatValue(row["stock_value"], "decimal", "stock_value")}
                   </Table.Td>
                   <Table.Td>
                     <Button
@@ -1215,7 +1214,6 @@ function StockItemsSection({ parentId }) {
             required={ false }
             decimalScale={2}
             fixedDecimalScale
-            min={ 0 }
             w={130}
             {...addForm.getInputProps("quantity")}
           />

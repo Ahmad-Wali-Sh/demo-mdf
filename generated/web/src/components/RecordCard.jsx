@@ -49,7 +49,7 @@ function Value({ row, col }) {
   // side are a puzzle. The short heading keeps it to a word.
   return (
     <Text span size="xs" c="dimmed">
-      {t(`${col.labelKey}.short`, t(col.labelKey, col.label))} {formatValue(value, col.kind)}
+      {t(`${col.labelKey}.short`, t(col.labelKey, col.label))} {formatValue(value, col.kind, col.key)}
     </Text>
   );
 }
@@ -87,8 +87,8 @@ function CardButton({ row, button }) {
 
 export default function RecordCard({ row, spec, to, onOpen }) {
   const t = useT();
-  const title = formatValue(row[spec.title.key], spec.title.kind) || `#${row.id}`;
-  const amount = spec.amount && !empty(row[spec.amount.key]) ? formatValue(row[spec.amount.key], spec.amount.kind) : '';
+  const title = formatValue(row[spec.title.key], spec.title.kind, spec.title.key) || `#${row.id}`;
+  const amount = spec.amount && !empty(row[spec.amount.key]) ? formatValue(row[spec.amount.key], spec.amount.kind, spec.amount.key) : '';
   const currency = spec.currency && !empty(row[spec.currency.key])
     ? spec.currency.kind === 'enum'
       ? t(`${spec.currency.labelKey}.${row[spec.currency.key]}`, String(row[spec.currency.key]))
@@ -127,14 +127,14 @@ export default function RecordCard({ row, spec, to, onOpen }) {
             <Text size="xs" c="dimmed" lineClamp={1} mt={2}>
               {spec.subtitle.kind === 'enum'
                 ? t(`${spec.subtitle.labelKey}.${row[spec.subtitle.key]}`, String(row[spec.subtitle.key]))
-                : formatValue(row[spec.subtitle.key], spec.subtitle.kind)}
+                : formatValue(row[spec.subtitle.key], spec.subtitle.kind, spec.subtitle.key)}
             </Text>
           )}
           {(badge || meta.length > 0) && (
             <Group gap={6} mt={6} wrap="wrap">
               {badge && (
                 <Badge variant="filled" size="sm" color={badgeColor(spec.badge, badge)}>
-                  {spec.badge.kind === 'enum' ? t(`${spec.badge.labelKey}.${badge}`, String(badge)) : formatValue(badge, spec.badge.kind)}
+                  {spec.badge.kind === 'enum' ? t(`${spec.badge.labelKey}.${badge}`, String(badge)) : formatValue(badge, spec.badge.kind, spec.badge.key)}
                 </Badge>
               )}
               {meta.map((c, i) => (

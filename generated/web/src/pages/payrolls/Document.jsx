@@ -884,7 +884,7 @@ function PayrollsDocumentInner({ record, isNew, id, navigate, queryClient, heade
               {t("payrolls.gross_total", "Gross Total")}
             </Text>
             <Text fw={600} fz="lg">
-              {formatValue(liveTotals.gross_total, "decimal")}
+              {formatValue(liveTotals.gross_total, "decimal", "gross_total")}
             </Text>
           </Stack>
           <Stack gap={2} className="doc-total">
@@ -892,7 +892,7 @@ function PayrollsDocumentInner({ record, isNew, id, navigate, queryClient, heade
               {t("payrolls.commission_total", "Commission Total")}
             </Text>
             <Text fw={600} fz="lg">
-              {formatValue(liveTotals.commission_total, "decimal")}
+              {formatValue(liveTotals.commission_total, "decimal", "commission_total")}
             </Text>
           </Stack>
           <Stack gap={2} className="doc-total">
@@ -900,7 +900,7 @@ function PayrollsDocumentInner({ record, isNew, id, navigate, queryClient, heade
               {t("payrolls.bonus_total", "Bonus Total")}
             </Text>
             <Text fw={600} fz="lg">
-              {formatValue(liveTotals.bonus_total, "decimal")}
+              {formatValue(liveTotals.bonus_total, "decimal", "bonus_total")}
             </Text>
           </Stack>
           <Stack gap={2} className="doc-total">
@@ -908,7 +908,7 @@ function PayrollsDocumentInner({ record, isNew, id, navigate, queryClient, heade
               {t("payrolls.deduction_total", "Deduction Total")}
             </Text>
             <Text fw={600} fz="lg">
-              {formatValue(liveTotals.deduction_total, "decimal")}
+              {formatValue(liveTotals.deduction_total, "decimal", "deduction_total")}
             </Text>
           </Stack>
           <Stack gap={2} className="doc-total">
@@ -916,7 +916,7 @@ function PayrollsDocumentInner({ record, isNew, id, navigate, queryClient, heade
               {t("payrolls.advance_total", "Advance Total")}
             </Text>
             <Text fw={600} fz="lg">
-              {formatValue(liveTotals.advance_total, "decimal")}
+              {formatValue(liveTotals.advance_total, "decimal", "advance_total")}
             </Text>
           </Stack>
           <Stack gap={2} className="doc-total">
@@ -924,7 +924,7 @@ function PayrollsDocumentInner({ record, isNew, id, navigate, queryClient, heade
               {t("payrolls.net_total", "Net Total")}
             </Text>
             <Text fw={600} fz="lg">
-              {formatValue(liveTotals.net_total, "decimal")}
+              {formatValue(liveTotals.net_total, "decimal", "net_total")}
             </Text>
           </Stack>
           <Stack gap={2} className="doc-total">
@@ -932,7 +932,7 @@ function PayrollsDocumentInner({ record, isNew, id, navigate, queryClient, heade
               {t("payrolls.paid_total", "Paid Total")}
             </Text>
             <Text fw={600} fz="lg">
-              {formatValue(liveTotals.paid_total, "decimal")}
+              {formatValue(liveTotals.paid_total, "decimal", "paid_total")}
             </Text>
           </Stack>
           <Stack gap={2} className="doc-total">
@@ -940,7 +940,7 @@ function PayrollsDocumentInner({ record, isNew, id, navigate, queryClient, heade
               {t("payrolls.owed_total", "Owed Total")}
             </Text>
             <Text fw={600} fz="lg">
-              {formatValue(liveTotals.owed_total, "decimal")}
+              {formatValue(liveTotals.owed_total, "decimal", "owed_total")}
             </Text>
           </Stack>
           <Stack gap={2} className="doc-total">
@@ -948,7 +948,7 @@ function PayrollsDocumentInner({ record, isNew, id, navigate, queryClient, heade
               {t("payrolls.employee_count", "Employee Count")}
             </Text>
             <Text fw={600} fz="lg">
-              {formatValue(liveTotals.employee_count, "int")}
+              {formatValue(liveTotals.employee_count, "int", "employee_count")}
             </Text>
           </Stack>
         </Group>
@@ -1328,6 +1328,32 @@ function applyAutoFill(line, relationKey, value, row, queryClient) {
   return patch;
 }
 
+// A picked row's info: fields as one line: "Can sell: 12 · Cost: 1,500.00".
+function infoText(t, info, row) {
+  return info.map((c) => `${t(c.labelKey, c.label)}: ${formatValue(row[c.key], c.kind, c.key)}`).join(' · ');
+}
+
+// Whether an info figure has gone below zero - stock sold before it was
+// bought in - which the picker draws in red.
+function infoBelowZero(info, row) {
+  return info.some((c) => (c.kind === 'int' || c.kind === 'decimal') && Number(row?.[c.key]) < 0);
+}
+
+function renderInfoOption({ option }) {
+  return (
+    <Group gap="xs" wrap="nowrap" justify="space-between" w="100%">
+      <Text size="sm" truncate>
+        {option.label}
+      </Text>
+      {option.hint && (
+        <Text size="xs" c={option.low ? 'red' : 'dimmed'} fw={option.low ? 600 : undefined} style={{ flexShrink: 0 }}>
+          {option.hint}
+        </Text>
+      )}
+    </Group>
+  );
+}
+
 function RelationSelect({ table, labelKey, label, required, value, onChange, onKeyDown, compact, defaultFlag, fillDefault, only = '', info }) {
   const t = useT();
   const { user } = useAuth();
@@ -1342,16 +1368,12 @@ function RelationSelect({ table, labelKey, label, required, value, onChange, onK
   // What the picked row says about itself under the picker: a customer's
   // balance, the moment the customer is chosen.
   const picked = info && value != null ? rows.find((r) => String(r.id) === String(value)) : null;
-  const infoLine = picked
-    ? info
-        .map((c) => `${t(c.labelKey, c.label)}: ${formatValue(picked[c.key], c.kind)}`)
-        .join(' · ')
-    : null;
+  const infoLine = picked ? infoText(t, info, picked) : null;
   const withInfo = (node) =>
     infoLine ? (
       <Stack gap={2} style={{ alignSelf: 'start' }}>
         {node}
-        <Text size="xs" c="dimmed" className="pick-info">
+        <Text size="xs" c={infoBelowZero(info, picked) ? 'red' : 'dimmed'} fw={infoBelowZero(info, picked) ? 600 : undefined} className="pick-info">
           {infoLine}
         </Text>
       </Stack>
@@ -1373,13 +1395,18 @@ function RelationSelect({ table, labelKey, label, required, value, onChange, onK
   // rebuilt it on each keystroke would allocate thousands of objects per
   // character typed - which is most of what made a long document feel
   // slow to enter.
+  //
+  // With info:, each option also carries what the row says about itself
+  // - a stock card's "Can sell: 12" - drawn beside its name, so the
+  // choice is made seeing it. The label alone is what a search matches.
   const options = useMemo(
     () =>
       rows.map((row) => ({
         value: String(row.id),
         label: String(row[labelKey] ?? row.id),
+        ...(info ? { hint: infoText(t, info, row), low: infoBelowZero(info, row) } : {}),
       })),
-    [rows, labelKey]
+    [rows, labelKey, info, t]
   );
 
   const picker = (
@@ -1396,6 +1423,7 @@ function RelationSelect({ table, labelKey, label, required, value, onChange, onK
       clearable={!required}
       size={compact ? 'xs' : undefined}
       nothingFoundMessage={t('ui.no_matches_short', 'No matches')}
+      renderOption={info ? renderInfoOption : undefined}
       style={{ flex: 1, minWidth: 0 }}
     />
   );

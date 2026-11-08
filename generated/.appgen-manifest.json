@@ -1,5 +1,5 @@
 {
-  "generator": "v2.27.1",
+  "generator": "v2.28.0",
   "files": [
     ".gitignore",
     "api/.env.example",
@@ -21,6 +21,7 @@
     "api/migrations/002_add_column_sales_payment_and_1_more.sql",
     "api/migrations/003_create_table_worker_commissions_and_13_more.sql",
     "api/migrations/004_add_column_accounts_subtype_and_8_more.sql",
+    "api/migrations/005_add_column_settings_money_decimals_and_2_more.sql",
     "api/migrations/schema.snapshot.json",
     "api/notifications.js",
     "api/package.json",

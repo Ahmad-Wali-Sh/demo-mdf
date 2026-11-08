@@ -250,10 +250,10 @@ export default function SuppliersDetail() {
         </span>
         <Stack gap={2} style={{ minWidth: 0 }}>
           <Title order={3} lh={1.2}>
-            {formatValue(record?.name, "string") || '—'}
+            {formatValue(record?.name, "string", "name") || '—'}
           </Title>
-          <Text c="dimmed">{formatValue(record?.code, "sequence")}</Text>
-          <Text c="dimmed">{formatValue(record?.balance, "decimal")}</Text>
+          <Text c="dimmed">{formatValue(record?.code, "sequence", "code")}</Text>
+          <Text c="dimmed">{formatValue(record?.balance, "decimal", "balance")}</Text>
         </Stack>
       </Box>
 
@@ -267,7 +267,7 @@ export default function SuppliersDetail() {
               {t("suppliers.contact_person", "Contact Person")}
             </Text>
             <Text mt={2} className={"string" === 'int' || "string" === 'decimal' ? 'numeric-cell' : undefined}>
-              {formatValue(record?.contact_person, "string") || '—'}
+              {formatValue(record?.contact_person, "string", "contact_person") || '—'}
             </Text>
           </Box>
           <Box>
@@ -297,7 +297,7 @@ export default function SuppliersDetail() {
               {t("suppliers.country", "Country")}
             </Text>
             <Text mt={2} className={"string" === 'int' || "string" === 'decimal' ? 'numeric-cell' : undefined}>
-              {formatValue(record?.country, "string") || '—'}
+              {formatValue(record?.country, "string", "country") || '—'}
             </Text>
           </Box>
           <Box data-wide>
@@ -305,7 +305,7 @@ export default function SuppliersDetail() {
               {t("suppliers.address", "Address")}
             </Text>
             <Text mt={2} className={"text" === 'int' || "text" === 'decimal' ? 'numeric-cell' : undefined} style={{ whiteSpace: 'pre-wrap' }}>
-              {formatValue(record?.address, "text") || '—'}
+              {formatValue(record?.address, "text", "address") || '—'}
             </Text>
           </Box>
         </Box>
@@ -320,7 +320,7 @@ export default function SuppliersDetail() {
               {t("suppliers.opening_balance", "Opening Balance")}
             </Text>
             <Text mt={2} className={"decimal" === 'int' || "decimal" === 'decimal' ? 'numeric-cell' : undefined}>
-              {formatValue(record?.opening_balance, "decimal") || '—'}
+              {formatValue(record?.opening_balance, "decimal", "opening_balance") || '—'}
             </Text>
           </Box>
           <Box>
@@ -341,7 +341,7 @@ export default function SuppliersDetail() {
               {t("suppliers.note", "Note")}
             </Text>
             <Text mt={2} className={"text" === 'int' || "text" === 'decimal' ? 'numeric-cell' : undefined} style={{ whiteSpace: 'pre-wrap' }}>
-              {formatValue(record?.note, "text") || '—'}
+              {formatValue(record?.note, "text", "note") || '—'}
             </Text>
           </Box>
         </Box>
@@ -472,7 +472,7 @@ function RelatedTable({ parentId, related }) {
                 <Table.Td key={col.key} className={col.numeric ? 'numeric-cell' : undefined}>
                   {col.kind === 'enum' && row[col.key]
                     ? t(`${col.labelKey}.${row[col.key]}`, String(row[col.key]))
-                    : formatValue(row[col.key], col.kind)}
+                    : formatValue(row[col.key], col.kind, col.key)}
                 </Table.Td>
               ))}
             </Table.Tr>
@@ -483,7 +483,7 @@ function RelatedTable({ parentId, related }) {
             <Table.Tr className="related-totals">
               {related.columns.map((col, i) => (
                 <Table.Td key={col.key} fw={700} className={col.numeric ? 'numeric-cell' : undefined}>
-                  {i === 0 ? `${t('ui.total', 'Total')} (${rows.length})` : totals[col.key] !== undefined ? formatValue(totals[col.key], col.kind) : ''}
+                  {i === 0 ? `${t('ui.total', 'Total')} (${rows.length})` : totals[col.key] !== undefined ? formatValue(totals[col.key], col.kind, col.key) : ''}
                 </Table.Td>
               ))}
             </Table.Tr>

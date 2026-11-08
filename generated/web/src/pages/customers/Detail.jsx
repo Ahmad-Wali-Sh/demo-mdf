@@ -250,10 +250,10 @@ export default function CustomersDetail() {
         </span>
         <Stack gap={2} style={{ minWidth: 0 }}>
           <Title order={3} lh={1.2}>
-            {formatValue(record?.name, "string") || '—'}
+            {formatValue(record?.name, "string", "name") || '—'}
           </Title>
-          <Text c="dimmed">{formatValue(record?.code, "sequence")}</Text>
-          <Text c="dimmed">{formatValue(record?.balance, "decimal")}</Text>
+          <Text c="dimmed">{formatValue(record?.code, "sequence", "code")}</Text>
+          <Text c="dimmed">{formatValue(record?.balance, "decimal", "balance")}</Text>
         </Stack>
       </Box>
 
@@ -267,7 +267,7 @@ export default function CustomersDetail() {
               {t("customers.shop_name", "Shop Name")}
             </Text>
             <Text mt={2} className={"string" === 'int' || "string" === 'decimal' ? 'numeric-cell' : undefined}>
-              {formatValue(record?.shop_name, "string") || '—'}
+              {formatValue(record?.shop_name, "string", "shop_name") || '—'}
             </Text>
           </Box>
           <Box>
@@ -319,7 +319,7 @@ export default function CustomersDetail() {
               {t("customers.city", "City")}
             </Text>
             <Text mt={2} className={"string" === 'int' || "string" === 'decimal' ? 'numeric-cell' : undefined}>
-              {formatValue(record?.city_label, "string") || '—'}
+              {formatValue(record?.city_label, "string", "city_label") || '—'}
             </Text>
           </Box>
           <Box data-wide>
@@ -327,7 +327,7 @@ export default function CustomersDetail() {
               {t("customers.address", "Address")}
             </Text>
             <Text mt={2} className={"text" === 'int' || "text" === 'decimal' ? 'numeric-cell' : undefined} style={{ whiteSpace: 'pre-wrap' }}>
-              {formatValue(record?.address, "text") || '—'}
+              {formatValue(record?.address, "text", "address") || '—'}
             </Text>
           </Box>
         </Box>
@@ -342,7 +342,7 @@ export default function CustomersDetail() {
               {t("customers.credit_limit", "Credit Limit")}
             </Text>
             <Text mt={2} className={"decimal" === 'int' || "decimal" === 'decimal' ? 'numeric-cell' : undefined}>
-              {formatValue(record?.credit_limit, "decimal") || '—'}
+              {formatValue(record?.credit_limit, "decimal", "credit_limit") || '—'}
             </Text>
           </Box>
           <Box>
@@ -350,7 +350,7 @@ export default function CustomersDetail() {
               {t("customers.opening_balance", "Opening Balance")}
             </Text>
             <Text mt={2} className={"decimal" === 'int' || "decimal" === 'decimal' ? 'numeric-cell' : undefined}>
-              {formatValue(record?.opening_balance, "decimal") || '—'}
+              {formatValue(record?.opening_balance, "decimal", "opening_balance") || '—'}
             </Text>
           </Box>
           <Box>
@@ -383,7 +383,7 @@ export default function CustomersDetail() {
               {t("customers.note", "Note")}
             </Text>
             <Text mt={2} className={"text" === 'int' || "text" === 'decimal' ? 'numeric-cell' : undefined} style={{ whiteSpace: 'pre-wrap' }}>
-              {formatValue(record?.note, "text") || '—'}
+              {formatValue(record?.note, "text", "note") || '—'}
             </Text>
           </Box>
         </Box>
@@ -514,7 +514,7 @@ function RelatedTable({ parentId, related }) {
                 <Table.Td key={col.key} className={col.numeric ? 'numeric-cell' : undefined}>
                   {col.kind === 'enum' && row[col.key]
                     ? t(`${col.labelKey}.${row[col.key]}`, String(row[col.key]))
-                    : formatValue(row[col.key], col.kind)}
+                    : formatValue(row[col.key], col.kind, col.key)}
                 </Table.Td>
               ))}
             </Table.Tr>
@@ -525,7 +525,7 @@ function RelatedTable({ parentId, related }) {
             <Table.Tr className="related-totals">
               {related.columns.map((col, i) => (
                 <Table.Td key={col.key} fw={700} className={col.numeric ? 'numeric-cell' : undefined}>
-                  {i === 0 ? `${t('ui.total', 'Total')} (${rows.length})` : totals[col.key] !== undefined ? formatValue(totals[col.key], col.kind) : ''}
+                  {i === 0 ? `${t('ui.total', 'Total')} (${rows.length})` : totals[col.key] !== undefined ? formatValue(totals[col.key], col.kind, col.key) : ''}
                 </Table.Td>
               ))}
             </Table.Tr>

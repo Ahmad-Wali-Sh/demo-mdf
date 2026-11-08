@@ -52,7 +52,7 @@ export default function ListSummary({ spec, data, print = false }) {
     stats.push({ key: 'opening', label: t('ui.brought_forward', 'Brought forward'), value: formatValue(data.opening ?? 0, 'decimal'), tone: (data.opening ?? 0) < 0 ? 'red' : undefined });
   }
   for (const col of spec.totals) {
-    stats.push({ key: col.key, label: t(col.labelKey, col.label), value: formatValue(totals[col.key] ?? 0, col.kind) });
+    stats.push({ key: col.key, label: t(col.labelKey, col.label), value: formatValue(totals[col.key] ?? 0, col.kind, col.key) });
   }
   if (spec.balance) {
     stats.push({ key: 'closing', label: t('ui.closing_balance', 'Closing balance'), value: formatValue(data.closing ?? 0, 'decimal'), tone: (data.closing ?? 0) < 0 ? 'red' : undefined });
@@ -90,7 +90,7 @@ export default function ListSummary({ spec, data, print = false }) {
                       {t(tc.labelKey, tc.label)}
                     </Text>
                     <Text size="sm" style={NUMERIC}>
-                      {formatValue(row[tc.key] ?? 0, tc.kind)}
+                      {formatValue(row[tc.key] ?? 0, tc.kind, tc.key)}
                     </Text>
                   </Box>
                 ))}
@@ -127,7 +127,7 @@ export default function ListSummary({ spec, data, print = false }) {
               </Table.Td>
               {spec.totals.map((tc) => (
                 <Table.Td key={tc.key} ta="end" style={NUMERIC}>
-                  {formatValue(row[tc.key] ?? 0, tc.kind)}
+                  {formatValue(row[tc.key] ?? 0, tc.kind, tc.key)}
                 </Table.Td>
               ))}
             </Table.Tr>

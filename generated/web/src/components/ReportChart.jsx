@@ -38,13 +38,14 @@ import {
   YAxis,
 } from 'recharts';
 import { apiGet } from '../api/client.js';
-import { formatDecimal, formatInteger } from '../format.js';
+import { formatDecimal, formatFigure, formatInteger, isFigureKey } from '../format.js';
 import { CHROME, bucketLabel, seriesColors } from '../charts.js';
 import { useT } from '../i18n.jsx';
 
-function formatMetric(value, kind) {
+function formatMetric(value, kind, key) {
   if (value === null || value === undefined) return '—';
-  return kind === 'int' ? formatInteger(value) : formatDecimal(value);
+  if (kind === 'int') return formatInteger(value);
+  return isFigureKey(key) ? formatFigure(value) : formatDecimal(value);
 }
 
 export default function ReportChart({ report, height = 260, compact = false }) {
@@ -190,7 +191,7 @@ function MetricTable({ rows, metrics, groupLabel, split }) {
               {split && <Table.Td>{row.split ?? '-'}</Table.Td>}
               {metrics.map((m) => (
                 <Table.Td key={m.key} className="numeric-cell">
-                  {formatMetric(row[m.key], m.kind)}
+                  {formatMetric(row[m.key], m.kind, m.key)}
                 </Table.Td>
               ))}
             </Table.Tr>

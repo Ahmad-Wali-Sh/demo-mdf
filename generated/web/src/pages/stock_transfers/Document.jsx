@@ -78,6 +78,11 @@ const PRINT_SHEETS = [
 const LINE_KEYS = ["from_item_id", "quantity"];
 const LINE_REQUIRED = [true, true];
 const isBlankValue = (v) => v === null || v === undefined || v === '';
+// What a line's picker shows beside each row and under the cell (info:),
+// held here so the grid's memoized cells keep one array each.
+const LINE_INFO = {
+  from_item_id: [{ key: "quantity", labelKey: "stock_items.quantity", label: "Quantity", kind: "decimal" }],
+};
 
 // Two lines are the same line when all of these agree - the item, and
 // whatever else tells two of it apart (a batch, in or out). The same
@@ -497,6 +502,8 @@ function StockTransfersDocumentInner({ record, isNew, id, navigate, queryClient,
         ? await apiPost('/stock_transfers', payload)
         : await apiPut(`/stock_transfers/${id}`, payload);
       queryClient.invalidateQueries({ queryKey: ["stock_transfers"] });
+      // The lines' pickers show what this save changed (a card's stock).
+      queryClient.invalidateQueries({ queryKey: ["stock_items", 'options'] });
       if (isNew) runPrintAfter(saved?.id, 'create');
       notifications.show({
         color: 'teal',
@@ -544,6 +551,7 @@ function StockTransfersDocumentInner({ record, isNew, id, navigate, queryClient,
     try {
       await apiDelete(`/stock_transfers/${id}`);
       queryClient.invalidateQueries({ queryKey: ["stock_transfers"] });
+      queryClient.invalidateQueries({ queryKey: ["stock_items", 'options'] });
       notifications.show({ color: 'teal', message: 'Stock Transfer deleted' });
       navigate('/stock_transfers');
     } catch (err) {
@@ -766,7 +774,7 @@ function StockTransfersDocumentInner({ record, isNew, id, navigate, queryClient,
               {t("stock_transfers.item_count", "Item Count")}
             </Text>
             <Text fw={600} fz="lg">
-              {formatValue(liveTotals.item_count, "int")}
+              {formatValue(liveTotals.item_count, "int", "item_count")}
             </Text>
           </Stack>
           <Stack gap={2} className="doc-total">
@@ -774,7 +782,7 @@ function StockTransfersDocumentInner({ record, isNew, id, navigate, queryClient,
               {t("stock_transfers.total_qty", "Total Qty")}
             </Text>
             <Text fw={600} fz="lg">
-              {formatValue(liveTotals.total_qty, "decimal")}
+              {formatValue(liveTotals.total_qty, "decimal", "total_qty")}
             </Text>
           </Stack>
         </Group>
@@ -901,6 +909,7 @@ const LineRow = memo(function LineRow({ line, index, setLine, removeLine, onKeyD
           value={line.from_item_id}
           onChange={(v, row) => setLine(index, applyAutoFill(line, "from_item_id", v, row))}
           onKeyDown={(e) => onKeyDown(e, index, 0)}
+          info={LINE_INFO.from_item_id}
           compact
         />
         {need(0) && (
@@ -1028,6 +1037,32 @@ function applyAutoFill(line, relationKey, value) {
   return { [relationKey]: value };
 }
 
+// A picked row's info: fields as one line: "Can sell: 12 · Cost: 1,500.00".
+function infoText(t, info, row) {
+  return info.map((c) => `${t(c.labelKey, c.label)}: ${formatValue(row[c.key], c.kind, c.key)}`).join(' · ');
+}
+
+// Whether an info figure has gone below zero - stock sold before it was
+// bought in - which the picker draws in red.
+function infoBelowZero(info, row) {
+  return info.some((c) => (c.kind === 'int' || c.kind === 'decimal') && Number(row?.[c.key]) < 0);
+}
+
+function renderInfoOption({ option }) {
+  return (
+    <Group gap="xs" wrap="nowrap" justify="space-between" w="100%">
+      <Text size="sm" truncate>
+        {option.label}
+      </Text>
+      {option.hint && (
+        <Text size="xs" c={option.low ? 'red' : 'dimmed'} fw={option.low ? 600 : undefined} style={{ flexShrink: 0 }}>
+          {option.hint}
+        </Text>
+      )}
+    </Group>
+  );
+}
+
 function RelationSelect({ table, labelKey, label, required, value, onChange, onKeyDown, compact, defaultFlag, fillDefault, only = '', info }) {
   const t = useT();
   const { user } = useAuth();
@@ -1042,16 +1077,12 @@ function RelationSelect({ table, labelKey, label, required, value, onChange, onK
   // What the picked row says about itself under the picker: a customer's
   // balance, the moment the customer is chosen.
   const picked = info && value != null ? rows.find((r) => String(r.id) === String(value)) : null;
-  const infoLine = picked
-    ? info
-        .map((c) => `${t(c.labelKey, c.label)}: ${formatValue(picked[c.key], c.kind)}`)
-        .join(' · ')
-    : null;
+  const infoLine = picked ? infoText(t, info, picked) : null;
   const withInfo = (node) =>
     infoLine ? (
       <Stack gap={2} style={{ alignSelf: 'start' }}>
         {node}
-        <Text size="xs" c="dimmed" className="pick-info">
+        <Text size="xs" c={infoBelowZero(info, picked) ? 'red' : 'dimmed'} fw={infoBelowZero(info, picked) ? 600 : undefined} className="pick-info">
           {infoLine}
         </Text>
       </Stack>
@@ -1073,13 +1104,18 @@ function RelationSelect({ table, labelKey, label, required, value, onChange, onK
   // rebuilt it on each keystroke would allocate thousands of objects per
   // character typed - which is most of what made a long document feel
   // slow to enter.
+  //
+  // With info:, each option also carries what the row says about itself
+  // - a stock card's "Can sell: 12" - drawn beside its name, so the
+  // choice is made seeing it. The label alone is what a search matches.
   const options = useMemo(
     () =>
       rows.map((row) => ({
         value: String(row.id),
         label: String(row[labelKey] ?? row.id),
+        ...(info ? { hint: infoText(t, info, row), low: infoBelowZero(info, row) } : {}),
       })),
-    [rows, labelKey]
+    [rows, labelKey, info, t]
   );
 
   const picker = (
@@ -1096,6 +1132,7 @@ function RelationSelect({ table, labelKey, label, required, value, onChange, onK
       clearable={!required}
       size={compact ? 'xs' : undefined}
       nothingFoundMessage={t('ui.no_matches_short', 'No matches')}
+      renderOption={info ? renderInfoOption : undefined}
       style={{ flex: 1, minWidth: 0 }}
     />
   );

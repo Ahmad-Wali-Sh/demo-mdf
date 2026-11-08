@@ -105,7 +105,7 @@ function printValue(t, value, col) {
     const text = String(value).replace(/[_-]+/g, ' ');
     return t(`${col.labelKey}.${value}`, text.charAt(0).toUpperCase() + text.slice(1));
   }
-  return formatValue(value, col.kind);
+  return formatValue(value, col.kind, col.key);
 }
 
 export default function FactorPaymentsPrintReceipt({ embedded = false, onReady } = {}) {

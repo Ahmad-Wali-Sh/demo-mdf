@@ -63,8 +63,6 @@ function validate(values, t) {
     const n = Number(values.quantity);
     if (!Number.isFinite(n)) {
       errors.quantity = t('ui.must_be_number', '{field} must be a number', { field: t("stock_items.quantity", "Quantity") });
-    } else if (n < 0) {
-      errors.quantity = t('ui.must_be_at_least', '{field} must be at least {min}', { field: t("stock_items.quantity", "Quantity"), min: 0 });
     }
   }
   if (values.cost_price !== '' && values.cost_price !== null && values.cost_price !== undefined) {
@@ -344,7 +342,6 @@ function StockItemsFormInner({ initial, record, isNew, id, navigate, queryClient
               required={ false }
               decimalScale={2}
               fixedDecimalScale
-              min={ 0 }
               {...form.getInputProps("quantity")}
             />
             <NumberInput
@@ -497,7 +494,7 @@ function RelationSelect({ table, labelKey, label, required, value, error, onChan
   const infoLine = picked
     ? info
         .filter((c) => picked[c.key] !== null && picked[c.key] !== undefined && picked[c.key] !== '')
-        .map((c) => `${t(c.labelKey, c.label)}: ${formatValue(picked[c.key], c.kind)}`)
+        .map((c) => `${t(c.labelKey, c.label)}: ${formatValue(picked[c.key], c.kind, c.key)}`)
         .join(' · ') || null
     : null;
   const withInfo = (node) =>

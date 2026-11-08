@@ -1301,7 +1301,7 @@ const TABLES = [
       { key: "stock_value", label: "Stock Value", kind: "decimal" },
     ],
     exportable: ["title", "product_label", "warehouse_label", "quantity", "sheet_stock", "available", "unit_cost", "stock_value"],
-    sortKeys: ["id", "cost_price", "pieces", "quantity", "company_id", "product_id", "sheet_item_id", "sheet_product_id", "warehouse_id", "created_at", "updated_at", "available", "commission_percent", "half_qty", "is_service", "sale_price", "sheet_equiv", "sheet_stock", "stock_value", "third_qty", "title", "unit_cost", "product_label", "sheet_item_label", "sheet_product_label", "warehouse_label"],
+    sortKeys: ["id", "cost_price", "pieces", "quantity", "company_id", "product_id", "sheet_item_id", "sheet_product_id", "warehouse_id", "created_at", "updated_at", "available", "below_zero", "commission_percent", "half_qty", "is_service", "sale_price", "sheet_equiv", "sheet_stock", "stock_value", "third_qty", "title", "unit_cost", "product_label", "sheet_item_label", "sheet_product_label", "warehouse_label"],
     searchable: true,
     filters: [
       {
@@ -1338,6 +1338,11 @@ const TABLES = [
       {
         field: "is_service",
         label: "Is Service",
+        type: "boolean",
+      },
+      {
+        field: "below_zero",
+        label: "Below Zero",
         type: "boolean",
       },
     ],
@@ -2107,7 +2112,7 @@ export default function ReportBuilder() {
                   <Table.Tr key={row.id}>
                     {shown.map((c) => (
                       <Table.Td key={c.key} className={isNumericKind(c.kind) ? 'numeric-cell' : undefined}>
-                        {formatValue(row[c.key], c.kind)}
+                        {formatValue(row[c.key], c.kind, c.key)}
                       </Table.Td>
                     ))}
                   </Table.Tr>

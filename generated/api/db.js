@@ -633,8 +633,8 @@ async function seed() {
   await seedIfEmpty("companies", ["name", "code"], async () => [
     ['Pamir Board House', 'PBH'],
   ]);
-  await seedIfEmpty("settings", ["id", "app_name", "legal_name", "address", "phone", "phone_2", "invoice_terms"], async () => [
-    [1, "MDF Trading", null, null, null, null, "Goods once delivered are not returned without approval."],
+  await seedIfEmpty("settings", ["id", "app_name", "legal_name", "address", "phone", "phone_2", "invoice_terms", "money_decimals"], async () => [
+    [1, "MDF Trading", null, null, null, null, "Goods once delivered are not returned without approval.", 2],
   ]);
   await seedIfEmpty("cash_accounts", ["account_code", "account_no", "active", "bank_name", "currency", "holder", "is_default", "kind", "name", "opening_balance", "opening_rate", "phone", "company_id"], async () => [
     ["1000", null, true, null, "AFN", null, true, "cash", "Main Cash (AFN)", 0, 1, null, 1],

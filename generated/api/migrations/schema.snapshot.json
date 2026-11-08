@@ -230,6 +230,7 @@
         "phone TEXT",
         "phone_2 TEXT",
         "invoice_terms TEXT DEFAULT 'Goods once delivered are not returned without approval.'",
+        "money_decimals INTEGER CHECK(money_decimals BETWEEN 0 AND 2) DEFAULT 2",
         "created_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime'))",
         "updated_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime'))"
       ],
@@ -841,7 +842,7 @@
         "id INTEGER PRIMARY KEY AUTOINCREMENT",
         "cost_price REAL CHECK(cost_price \u003e= 0) DEFAULT 0",
         "pieces INTEGER CHECK(pieces BETWEEN 1 AND 3) DEFAULT 1",
-        "quantity REAL CHECK(quantity \u003e= 0) DEFAULT 0",
+        "quantity REAL DEFAULT 0",
         "product_id INTEGER REFERENCES products(id) ON DELETE RESTRICT",
         "sheet_item_id INTEGER REFERENCES stock_items(id) ON DELETE RESTRICT",
         "sheet_product_id INTEGER REFERENCES products(id) ON DELETE RESTRICT",

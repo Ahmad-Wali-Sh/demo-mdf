@@ -658,7 +658,7 @@ function Cell({ row, col, onOpen }) {
     );
   }
 
-  const text = formatValue(value, col.kind);
+  const text = formatValue(value, col.kind, col.key);
   if (col.isLink) {
     if (onOpen) {
       return (

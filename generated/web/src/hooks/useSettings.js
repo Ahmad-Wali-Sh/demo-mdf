@@ -8,6 +8,17 @@
 // render - refetching that on a window focus would be pure noise.
 import { useQuery } from '@tanstack/react-query';
 import { apiGet, fileUrl } from '../api/client.js';
+import { setMoneyDecimals } from '../format.js';
+
+// The office's money decimals, remembered on the device so the next
+// start draws amounts the office's way before the settings arrive.
+const MONEY_KEY = 'money_decimals';
+try {
+  const kept = localStorage.getItem(MONEY_KEY);
+  if (kept !== null) setMoneyDecimals(kept);
+} catch {
+  // Private window: two decimals until the settings arrive.
+}
 
 export const SETTINGS_KEY = ['settings'];
 export const PUBLIC_SETTINGS_KEY = ['settings', 'public'];
@@ -19,6 +30,15 @@ export function useSettings() {
     staleTime: 5 * 60 * 1000,
     refetchOnWindowFocus: false,
   });
+  // Set while the shell renders, before the pages under it draw a figure.
+  if (data && data.money_decimals !== undefined && data.money_decimals !== null) {
+    setMoneyDecimals(data.money_decimals);
+    try {
+      localStorage.setItem(MONEY_KEY, String(data.money_decimals));
+    } catch {
+      // Not remembered: read again on the next start.
+    }
+  }
   return data ?? {};
 }
 

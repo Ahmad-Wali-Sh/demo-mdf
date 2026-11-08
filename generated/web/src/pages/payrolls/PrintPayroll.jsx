@@ -87,7 +87,7 @@ function printValue(t, value, col) {
     const text = String(value).replace(/[_-]+/g, ' ');
     return t(`${col.labelKey}.${value}`, text.charAt(0).toUpperCase() + text.slice(1));
   }
-  return formatValue(value, col.kind);
+  return formatValue(value, col.kind, col.key);
 }
 
 export default function PayrollsPrintPayroll({ embedded = false, onReady } = {}) {
@@ -248,7 +248,7 @@ export default function PayrollsPrintPayroll({ embedded = false, onReady } = {})
             <Group key={total.key} justify="space-between" py={4}>
               <Text size="sm" c="dimmed">{t(total.labelKey, total.label)}</Text>
               <Text size="sm" fw={700} className="numeric-cell">
-                {formatValue(data?.[total.key], total.kind)}
+                {formatValue(data?.[total.key], total.kind, total.key)}
               </Text>
             </Group>
           ))}

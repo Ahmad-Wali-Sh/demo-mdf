@@ -333,6 +333,7 @@ function SaleDeliveryLinesFormInner({ initial, record, isNew, id, navigate, quer
               error={form.errors.stock_item_id}
               onChange={(v) => form.setFieldValue("stock_item_id", v)}
               only="&f[is_service]=false"
+              info={[{ key: "available", labelKey: "stock_items.available", label: "Available", kind: "decimal" }]}
             />
             <RelationSelect
               table="sales"
@@ -468,7 +469,7 @@ function RelationSelect({ table, labelKey, label, required, value, error, onChan
   const infoLine = picked
     ? info
         .filter((c) => picked[c.key] !== null && picked[c.key] !== undefined && picked[c.key] !== '')
-        .map((c) => `${t(c.labelKey, c.label)}: ${formatValue(picked[c.key], c.kind)}`)
+        .map((c) => `${t(c.labelKey, c.label)}: ${formatValue(picked[c.key], c.kind, c.key)}`)
         .join(' · ') || null
     : null;
   const withInfo = (node) =>

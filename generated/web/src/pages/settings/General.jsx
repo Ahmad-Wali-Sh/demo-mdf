@@ -28,6 +28,7 @@ import { IconDeviceFloppy } from '@tabler/icons-react';
 import { apiGet, apiPut } from '../../api/client.js';
 import FileField from '../../components/FileField.jsx';
 import { SETTINGS_KEY } from '../../hooks/useSettings.js';
+import { formatDecimal } from '../../format.js';
 import { styleTokens } from '../../theme.js';
 import SectionHeading from './SectionHeading.jsx';
 import { useT } from '../../i18n.jsx';
@@ -41,6 +42,7 @@ const DEFAULTS = {
   phone: '',
   phone_2: '',
   invoice_terms: "Goods once delivered are not returned without approval.",
+  money_decimals: 2,
 };
 
 export default function GeneralSettings() {
@@ -182,6 +184,16 @@ export default function GeneralSettings() {
             onChange={(e) => set("invoice_terms", e.currentTarget.value)}
             disabled={!canEdit}
             style={{ gridColumn: '1 / -1' }}
+          />
+          {/* How every amount of money is written, for everyone in the office. */}
+          <Select
+            label={t("settings.money_decimals", "Money Decimals")}
+            description={t('ui.money_decimals_hint', 'How amounts of money are written everywhere. Quantities keep their own decimals.')}
+            data={[{ value: '0', label: formatDecimal(1500, 0) }, { value: '1', label: formatDecimal(1500, 1) }, { value: '2', label: formatDecimal(1500, 2) }]}
+            value={values.money_decimals === null || values.money_decimals === undefined ? null : String(values.money_decimals)}
+            onChange={(v) => set("money_decimals", v === null ? null : Number(v))}
+            allowDeselect={false}
+            disabled={!canEdit}
           />
         </SimpleGrid>
       </Card>

@@ -512,7 +512,7 @@ function RelationSelect({ table, labelKey, label, required, value, error, onChan
   const infoLine = picked
     ? info
         .filter((c) => picked[c.key] !== null && picked[c.key] !== undefined && picked[c.key] !== '')
-        .map((c) => `${t(c.labelKey, c.label)}: ${formatValue(picked[c.key], c.kind)}`)
+        .map((c) => `${t(c.labelKey, c.label)}: ${formatValue(picked[c.key], c.kind, c.key)}`)
         .join(' · ') || null
     : null;
   const withInfo = (node) =>
@@ -681,16 +681,16 @@ function AdvancesSection({ parentId }) {
               (rows ?? []).map((row) => (
                 <Table.Tr key={row.id}>
                   <Table.Td className={ false ? 'numeric-cell' : undefined}>
-                    {formatValue(row["advance_no"], "sequence")}
+                    {formatValue(row["advance_no"], "sequence", "advance_no")}
                   </Table.Td>
                   <Table.Td className={ false ? 'numeric-cell' : undefined}>
-                    {formatValue(row["advance_date"], "date")}
+                    {formatValue(row["advance_date"], "date", "advance_date")}
                   </Table.Td>
                   <Table.Td className={ false ? 'numeric-cell' : undefined}>
-                    {formatValue(row["cash_account_label"], "string")}
+                    {formatValue(row["cash_account_label"], "string", "cash_account_label")}
                   </Table.Td>
                   <Table.Td className={ true ? 'numeric-cell' : undefined}>
-                    {formatValue(row["amount"], "decimal")}
+                    {formatValue(row["amount"], "decimal", "amount")}
                   </Table.Td>
                   <Table.Td>
                     <Button
@@ -861,31 +861,31 @@ function DeliveredSalesSection({ parentId }) {
               (rows ?? []).map((row) => (
                 <Table.Tr key={row.id}>
                   <Table.Td className={ false ? 'numeric-cell' : undefined}>
-                    {formatValue(row["sale_no"], "sequence")}
+                    {formatValue(row["sale_no"], "sequence", "sale_no")}
                   </Table.Td>
                   <Table.Td className={ false ? 'numeric-cell' : undefined}>
-                    {formatValue(row["sale_date"], "date")}
+                    {formatValue(row["sale_date"], "date", "sale_date")}
                   </Table.Td>
                   <Table.Td className={ false ? 'numeric-cell' : undefined}>
-                    {formatValue(row["customer_label"], "string")}
+                    {formatValue(row["customer_label"], "string", "customer_label")}
                   </Table.Td>
                   <Table.Td className={ false ? 'numeric-cell' : undefined}>
-                    {formatValue(row["customer_name"], "string")}
+                    {formatValue(row["customer_name"], "string", "customer_name")}
                   </Table.Td>
                   <Table.Td className={ true ? 'numeric-cell' : undefined}>
-                    {formatValue(row["net_total_base"], "decimal")}
+                    {formatValue(row["net_total_base"], "decimal", "net_total_base")}
                   </Table.Td>
                   <Table.Td className={ false ? 'numeric-cell' : undefined}>
-                    {formatValue(row["payment"], "enum")}
+                    {formatValue(row["payment"], "enum", "payment")}
                   </Table.Td>
                   <Table.Td className={ true ? 'numeric-cell' : undefined}>
-                    {formatValue(row["balance_due"], "decimal")}
+                    {formatValue(row["balance_due"], "decimal", "balance_due")}
                   </Table.Td>
                   <Table.Td className={ true ? 'numeric-cell' : undefined}>
-                    {formatValue(row["worker_pending"], "decimal")}
+                    {formatValue(row["worker_pending"], "decimal", "worker_pending")}
                   </Table.Td>
                   <Table.Td className={ false ? 'numeric-cell' : undefined}>
-                    {formatValue(row["status"], "enum")}
+                    {formatValue(row["status"], "enum", "status")}
                   </Table.Td>
                   <Table.Td>
                     <Button
@@ -1145,22 +1145,22 @@ function PayLinesSection({ parentId }) {
               (rows ?? []).map((row) => (
                 <Table.Tr key={row.id}>
                   <Table.Td className={ false ? 'numeric-cell' : undefined}>
-                    {formatValue(row["payroll_label"], "string")}
+                    {formatValue(row["payroll_label"], "string", "payroll_label")}
                   </Table.Td>
                   <Table.Td className={ true ? 'numeric-cell' : undefined}>
-                    {formatValue(row["commission"], "decimal")}
+                    {formatValue(row["commission"], "decimal", "commission")}
                   </Table.Td>
                   <Table.Td className={ true ? 'numeric-cell' : undefined}>
-                    {formatValue(row["net_pay"], "decimal")}
+                    {formatValue(row["net_pay"], "decimal", "net_pay")}
                   </Table.Td>
                   <Table.Td className={ true ? 'numeric-cell' : undefined}>
-                    {formatValue(row["paid_amount"], "decimal")}
+                    {formatValue(row["paid_amount"], "decimal", "paid_amount")}
                   </Table.Td>
                   <Table.Td className={ true ? 'numeric-cell' : undefined}>
-                    {formatValue(row["owed"], "decimal")}
+                    {formatValue(row["owed"], "decimal", "owed")}
                   </Table.Td>
                   <Table.Td className={ false ? 'numeric-cell' : undefined}>
-                    {formatValue(row["pay_status"], "enum")}
+                    {formatValue(row["pay_status"], "enum", "pay_status")}
                   </Table.Td>
                   <Table.Td>
                     <Button
@@ -1372,19 +1372,19 @@ function PaymentsSection({ parentId }) {
               (rows ?? []).map((row) => (
                 <Table.Tr key={row.id}>
                   <Table.Td className={ false ? 'numeric-cell' : undefined}>
-                    {formatValue(row["payment_no"], "sequence")}
+                    {formatValue(row["payment_no"], "sequence", "payment_no")}
                   </Table.Td>
                   <Table.Td className={ false ? 'numeric-cell' : undefined}>
-                    {formatValue(row["payment_date"], "date")}
+                    {formatValue(row["payment_date"], "date", "payment_date")}
                   </Table.Td>
                   <Table.Td className={ false ? 'numeric-cell' : undefined}>
-                    {formatValue(row["payroll_line_label"], "string")}
+                    {formatValue(row["payroll_line_label"], "string", "payroll_line_label")}
                   </Table.Td>
                   <Table.Td className={ false ? 'numeric-cell' : undefined}>
-                    {formatValue(row["cash_account_label"], "string")}
+                    {formatValue(row["cash_account_label"], "string", "cash_account_label")}
                   </Table.Td>
                   <Table.Td className={ true ? 'numeric-cell' : undefined}>
-                    {formatValue(row["amount"], "decimal")}
+                    {formatValue(row["amount"], "decimal", "amount")}
                   </Table.Td>
                   <Table.Td>
                     <Button
@@ -1552,28 +1552,28 @@ function WorkDoneSection({ parentId }) {
               (rows ?? []).map((row) => (
                 <Table.Tr key={row.id}>
                   <Table.Td className={ false ? 'numeric-cell' : undefined}>
-                    {formatValue(row["entry_date"], "date")}
+                    {formatValue(row["entry_date"], "date", "entry_date")}
                   </Table.Td>
                   <Table.Td className={ false ? 'numeric-cell' : undefined}>
-                    {formatValue(row["product_label"], "string")}
+                    {formatValue(row["product_label"], "string", "product_label")}
                   </Table.Td>
                   <Table.Td className={ true ? 'numeric-cell' : undefined}>
-                    {formatValue(row["quantity"], "decimal")}
+                    {formatValue(row["quantity"], "decimal", "quantity")}
                   </Table.Td>
                   <Table.Td className={ true ? 'numeric-cell' : undefined}>
-                    {formatValue(row["commission"], "decimal")}
+                    {formatValue(row["commission"], "decimal", "commission")}
                   </Table.Td>
                   <Table.Td className={ true ? 'numeric-cell' : undefined}>
-                    {formatValue(row["amount"], "decimal")}
+                    {formatValue(row["amount"], "decimal", "amount")}
                   </Table.Td>
                   <Table.Td className={ true ? 'numeric-cell' : undefined}>
-                    {formatValue(row["percent"], "decimal")}
+                    {formatValue(row["percent"], "decimal", "percent")}
                   </Table.Td>
                   <Table.Td className={ false ? 'numeric-cell' : undefined}>
-                    {formatValue(row["doc_no"], "string")}
+                    {formatValue(row["doc_no"], "string", "doc_no")}
                   </Table.Td>
                   <Table.Td className={ false ? 'numeric-cell' : undefined}>
-                    {formatValue(row["payroll_line_label"], "string")}
+                    {formatValue(row["payroll_line_label"], "string", "payroll_line_label")}
                   </Table.Td>
                   <Table.Td>
                     <Button
