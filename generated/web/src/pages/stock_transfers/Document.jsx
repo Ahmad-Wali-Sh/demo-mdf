@@ -1078,13 +1078,18 @@ function RelationSelect({ table, labelKey, label, required, value, onChange, onK
   // balance, the moment the customer is chosen.
   const picked = info && value != null ? rows.find((r) => String(r.id) === String(value)) : null;
   const infoLine = picked ? infoText(t, info, picked) : null;
+  // The same wrapper before and after a pick: a picker whose tree changed
+  // shape on picking would be mounted afresh, losing the focus the grid
+  // moves on from (Tab to the quantity) and its full width.
   const withInfo = (node) =>
-    infoLine ? (
-      <Stack gap={2} style={{ alignSelf: 'start' }}>
+    info ? (
+      <Stack gap={2} style={{ alignSelf: 'start', width: '100%', minWidth: 0 }}>
         {node}
-        <Text size="xs" c={infoBelowZero(info, picked) ? 'red' : 'dimmed'} fw={infoBelowZero(info, picked) ? 600 : undefined} className="pick-info">
-          {infoLine}
-        </Text>
+        {infoLine && (
+          <Text size="xs" c={infoBelowZero(info, picked) ? 'red' : 'dimmed'} fw={infoBelowZero(info, picked) ? 600 : undefined} className="pick-info">
+            {infoLine}
+          </Text>
+        )}
       </Stack>
     ) : (
       node
@@ -1152,7 +1157,7 @@ function RelationSelect({ table, labelKey, label, required, value, onChange, onK
   // path is unchanged; the mouse gained a way out of a dead end.
   if (!canManage(table, user?.permissions)) return withInfo(picker);
   return withInfo(
-    <Group gap={4} align={compact ? 'center' : 'flex-end'} wrap="nowrap" style={{ alignSelf: 'start' }}>
+    <Group gap={4} align={compact ? 'center' : 'flex-end'} wrap="nowrap" style={{ alignSelf: info ? 'stretch' : 'start' }}>
       {picker}
       <ManageButton
         table={table}

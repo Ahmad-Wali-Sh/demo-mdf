@@ -464,13 +464,17 @@ function RelationSelect({ table, labelKey, label, required, value, error, onChan
         .map((c) => `${t(c.labelKey, c.label)}: ${formatValue(picked[c.key], c.kind, c.key)}`)
         .join(' · ') || null
     : null;
+  // The same wrapper before and after a pick, so picking does not mount
+  // the field afresh (and lose the focus the next field takes).
   const withInfo = (node) =>
-    infoLine ? (
-      <Stack gap={2} style={{ alignSelf: 'start' }}>
+    info ? (
+      <Stack gap={2} style={{ alignSelf: 'start', width: '100%', minWidth: 0 }}>
         {node}
-        <Text size="xs" c="dimmed" className="pick-info">
-          {infoLine}
-        </Text>
+        {infoLine && (
+          <Text size="xs" c="dimmed" className="pick-info">
+            {infoLine}
+          </Text>
+        )}
       </Stack>
     ) : (
       node
@@ -515,7 +519,7 @@ function RelationSelect({ table, labelKey, label, required, value, error, onChan
     );
   }
   return withInfo(
-    <Group gap={4} align="flex-end" wrap="nowrap" style={{ alignSelf: 'start' }}>
+    <Group gap={4} align="flex-end" wrap="nowrap" style={{ alignSelf: info ? 'stretch' : 'start' }}>
       <LookupSelect
         label={label}
         required={required}
