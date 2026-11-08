@@ -2797,3 +2797,10 @@ html[data-nav-tone='dark'] .mantine-AppShell-navbar .mantine-Burger-burger::afte
 [dir='rtl'] .flip-rtl {
   transform: scaleX(-1);
 }
+
+/* A grid picker's info beside a row: on the highlighted row it takes the
+   row's own colour - red or grey on the brand fill does not read. */
+[data-combobox-selected] .pick-hint {
+  color: inherit !important;
+  opacity: 0.9;
+}

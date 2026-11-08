@@ -1,5 +1,5 @@
 {
-  "generator": "v2.28.0",
+  "generator": "v2.28.1",
   "files": [
     ".gitignore",
     "api/.env.example",

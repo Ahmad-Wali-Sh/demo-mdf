@@ -1527,14 +1527,14 @@ function infoBelowZero(info, row) {
   return info.some((c) => (c.kind === 'int' || c.kind === 'decimal') && Number(row?.[c.key]) < 0);
 }
 
+// Beside the name where the list is wide enough, on a line of its own
+// under it where it is not (a phone's grid cell is as narrow as its list).
 function renderInfoOption({ option }) {
   return (
-    <Group gap="xs" wrap="nowrap" justify="space-between" w="100%">
-      <Text size="sm" truncate>
-        {option.label}
-      </Text>
+    <Group gap={4} columnGap="md" wrap="wrap" justify="space-between" w="100%">
+      <Text size="sm">{option.label}</Text>
       {option.hint && (
-        <Text size="xs" c={option.low ? 'red' : 'dimmed'} fw={option.low ? 600 : undefined} style={{ flexShrink: 0 }}>
+        <Text size="xs" c={option.low ? 'red' : 'dimmed'} fw={option.low ? 600 : undefined} className="pick-hint">
           {option.hint}
         </Text>
       )}
