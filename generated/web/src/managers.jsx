@@ -52,6 +52,8 @@ import ProductCategoriesList from './pages/product_categories/List.jsx';
 import ProductCategoriesForm from './pages/product_categories/Form.jsx';
 import ProductsList from './pages/products/List.jsx';
 import ProductsForm from './pages/products/Form.jsx';
+import SalaryAdvancesList from './pages/salary_advances/List.jsx';
+import SalaryAdvancesForm from './pages/salary_advances/Form.jsx';
 import StockMovesList from './pages/stock_moves/List.jsx';
 import StockMovesForm from './pages/stock_moves/Form.jsx';
 import SupplierLedgerList from './pages/supplier_ledger/List.jsx';
@@ -145,6 +147,12 @@ export const MANAGERS = {
     titleKey: "products",
     List: ProductsList,
     Form: ProductsForm,
+  },
+  salary_advances: {
+    title: "Salary Advances",
+    titleKey: "salary_advances",
+    List: SalaryAdvancesList,
+    Form: SalaryAdvancesForm,
   },
   stock_moves: {
     title: "Stock Moves",

@@ -368,10 +368,12 @@ const TABLES = [
       { key: "position", label: "Position", kind: "string" },
       { key: "pay_basis", label: "Pay Basis", kind: "enum" },
       { key: "pay_rate", label: "Pay Rate", kind: "decimal" },
+      { key: "salary_owed", label: "Salary Owed", kind: "decimal" },
+      { key: "advance_balance", label: "Advance Balance", kind: "decimal" },
       { key: "is_delivery_worker", label: "Is Delivery Worker", kind: "boolean" },
       { key: "active", label: "Active", kind: "boolean" },
     ],
-    exportable: ["name", "position", "pay_basis", "pay_rate", "is_delivery_worker", "active"],
+    exportable: ["name", "position", "pay_basis", "pay_rate", "salary_owed", "advance_balance", "is_delivery_worker", "active"],
     sortKeys: ["id", "active", "code", "father_name", "hire_date", "is_delivery_worker", "name", "note", "pay_basis", "pay_rate", "phone", "position", "company_id", "created_at", "updated_at", "advance_balance", "advances_given", "commission_due", "commission_earned", "day_rate", "owes_salary", "salary_owed", "total_earned", "total_paid", "unpaid_sheets", "usual_days"],
     searchable: true,
     filters: [
@@ -553,7 +555,7 @@ const TABLES = [
       { key: "note", label: "Note", kind: "text" },
     ],
     exportable: ["id", "amount", "applied", "event_date", "event_key", "kind", "note"],
-    sortKeys: ["id", "amount", "applied", "event_date", "event_key", "kind", "note", "company_id", "cash_account_id", "employee_id", "created_at", "updated_at", "cash_account_label", "employee_label"],
+    sortKeys: ["id", "amount", "applied", "event_date", "event_key", "kind", "note", "company_id", "cash_account_id", "employee_id", "created_at", "updated_at", "advance_delta", "cash_account_label", "employee_label"],
     searchable: false,
     filters: [
     ],
@@ -571,7 +573,7 @@ const TABLES = [
       { key: "pay_status", label: "Pay Status", kind: "enum" },
     ],
     exportable: ["employee_label", "payroll_label", "commission", "net_pay", "paid_amount", "owed", "pay_status"],
-    sortKeys: ["id", "advance_recovered", "bonus", "commission", "days", "deduction", "paid_advance", "paid_amount", "pay_status", "rate", "company_id", "employee_id", "payroll_id", "created_at", "updated_at", "earned", "gross_pay", "net_pay", "owed", "salary_cost", "title", "unpaid_flag", "employee_label", "payroll_label"],
+    sortKeys: ["id", "advance_recovered", "bonus", "commission", "days", "deduction", "eligible_days", "paid_advance", "paid_amount", "pay_status", "period_days", "rate", "company_id", "employee_id", "payroll_id", "created_at", "updated_at", "earned", "gross_pay", "net_pay", "owed", "salary_cost", "title", "unpaid_flag", "employee_label", "payroll_label"],
     searchable: true,
     filters: [
       {
@@ -640,7 +642,7 @@ const TABLES = [
         field: "pay_basis",
         label: "Pay Basis",
         type: "select",
-        options: [{ value: "monthly", label: "monthly" }, { value: "weekly", label: "weekly" }],
+        options: [{ value: "monthly", label: "monthly" }, { value: "weekly", label: "weekly" }, { value: "daily", label: "daily" }],
       },
       {
         field: "sheet_date",
@@ -945,7 +947,7 @@ const TABLES = [
       { key: "amount", label: "Amount", kind: "decimal" },
     ],
     exportable: ["payment_no", "payment_date", "employee_label", "payroll_line_label", "cash_account_label", "amount"],
-    sortKeys: ["id", "amount", "note", "payment_date", "payment_no", "company_id", "cash_account_id", "employee_id", "payroll_line_id", "created_at", "updated_at", "cash_account_label", "employee_label", "payroll_line_label"],
+    sortKeys: ["id", "amount", "note", "payment_date", "payment_no", "request_key", "company_id", "cash_account_id", "employee_id", "payroll_line_id", "created_at", "updated_at", "cash_account_label", "employee_label", "payroll_line_label"],
     searchable: true,
     filters: [
       {

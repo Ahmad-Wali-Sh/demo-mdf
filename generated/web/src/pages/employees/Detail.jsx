@@ -230,6 +230,29 @@ export default function EmployeesDetail() {
       </Paper>
       <Paper {...styleTokens.surface}>
         <Text fw={700} mb="sm">
+          {t("detail.Balance", "Balance")}
+        </Text>
+        <Box className="detail-fields">
+          <Box>
+            <Text component="div" className="detail-field-label">
+              {t("employees.salary_owed", "Salary Owed")}
+            </Text>
+            <Text mt={2} className={"decimal" === 'int' || "decimal" === 'decimal' ? 'numeric-cell' : undefined}>
+              {formatValue(record?.salary_owed, "decimal", "salary_owed") || '—'}
+            </Text>
+          </Box>
+          <Box>
+            <Text component="div" className="detail-field-label">
+              {t("employees.advance_balance", "Advance Balance")}
+            </Text>
+            <Text mt={2} className={"decimal" === 'int' || "decimal" === 'decimal' ? 'numeric-cell' : undefined}>
+              {formatValue(record?.advance_balance, "decimal", "advance_balance") || '—'}
+            </Text>
+          </Box>
+        </Box>
+      </Paper>
+      <Paper {...styleTokens.surface}>
+        <Text fw={700} mb="sm">
           {t("detail.Contact", "Contact")}
         </Text>
         <Box className="detail-fields">

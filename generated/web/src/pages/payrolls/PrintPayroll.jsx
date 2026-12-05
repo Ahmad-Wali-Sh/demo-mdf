@@ -233,7 +233,7 @@ export default function PayrollsPrintPayroll({ embedded = false, onReady } = {})
               {/* Compiled from the document's line_total, so the printed
                   amount is the same arithmetic the grid showed and the
                   server stored. */}
-              <Table.Td className="numeric-cell">{ formatDecimal(Number((((((line.days * line.rate) + line.commission) + line.bonus) - line.deduction) - line.advance_recovered) ?? 0)) }</Table.Td>
+              <Table.Td className="numeric-cell">{ formatDecimal(Number(((((((line.period_days != null) ? (Math.round(((line.days * line.rate) / line.period_days) * 10 ** 2) / 10 ** 2) : (line.days * line.rate)) + line.commission) + line.bonus) - line.deduction) - line.advance_recovered) ?? 0)) }</Table.Td>
             </Table.Tr>
           ))}
         </Table.Tbody>

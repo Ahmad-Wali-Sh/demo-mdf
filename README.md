@@ -1,6 +1,6 @@
 # MDF Trading demo
 
-The public app is [mdf.sharifylabs.com](https://mdf.sharifylabs.com). Edit `app.yaml` and regenerate with the AppGen version pinned in `.appgen-version`. The AppGen source for this release is in the `mdf-release` branch at `/opt/appgen/mdf-release`. Its licensed MDF example keeps its own installation header.
+The public app is [mdf.sharifylabs.com](https://mdf.sharifylabs.com). Edit `app.yaml` and regenerate with the AppGen version pinned in `.appgen-version`. The AppGen source for this release is in the `mdf-payroll-sheets` branch at `/opt/appgen/mdf-release`. Its licensed MDF example keeps its own installation header.
 
 ```bash
 appgen="/opt/appgen/bin/appgen-$(cat .appgen-version)"
@@ -13,6 +13,8 @@ Migration 006 assigns uncategorized legacy products to an **Uncategorized** cate
 
 The `demo/persistent` marker excludes MDF from the shared hourly reset. Normal deployments keep the active database. The activity generator is a historical fixture and is skipped for this demo.
 
-Payroll accrues for each completed day. Weekly rates use a Saturday start. Monthly rates use Afghan Solar Hijri months. The payroll page records AFN payments and carries balances forward. Existing approved sheets, salary payments and advances feed the carried balances. Existing hourly rates remain in the employee records until the employee moves to a daily, weekly or monthly rate.
+Payroll has separate Employees, Payroll Sheets and Salary Advances pages. A new sheet starts with the current daily, weekly or Afghan Solar Hijri monthly period. It pulls in active employees on that cycle and their posted service work for the selected dates. Adjust paid days, bonuses, deductions and advance recovery before approving the sheet. Use **Pay** on an approved sheet to record the employee's payment.
+
+Migration 007 keeps previous sheets and payments. The upgrade creates a payable opening sheet when the earlier payroll screen already posted an outstanding balance. Days and commissions already accounted for are excluded from new salary charges.
 
 The combined sales report uses posted sale lines and can be filtered by the sale date. An MDF factor receipt reduces the worker balance when the receipt selects that sale or uses its exact posted factor number. An external factor number continues to post as a sales department collection.

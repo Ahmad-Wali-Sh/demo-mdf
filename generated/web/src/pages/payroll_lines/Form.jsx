@@ -31,7 +31,7 @@ import SheetPicker from '../../components/SheetPicker.jsx';
 import { useMediaQuery } from '@mantine/hooks';
 import ChoiceField from '../../components/ChoiceField.jsx';
 import { notifications } from '@mantine/notifications';
-import { IconAlertTriangle, IconArrowBackUp, IconCash, IconDeviceFloppy, IconPlus, IconTrash, IconUserCheck, IconX } from '@tabler/icons-react';
+import { IconAlertTriangle, IconArrowBackUp, IconDeviceFloppy, IconPlus, IconTrash, IconUserCheck, IconX } from '@tabler/icons-react';
 import { apiDelete, apiGet, apiPost, apiPut } from '../../api/client.js';
 import { formatValue } from '../../format.js';
 import { styleTokens } from '../../theme.js';
@@ -47,6 +47,8 @@ import { useAuth } from '../../auth/AuthContext.jsx';
 const DEFAULT_VALUES = {
   days: '',
   rate: '',
+  period_days: '',
+  eligible_days: '',
   bonus: 0,
   deduction: 0,
   advance_recovered: 0,
@@ -83,6 +85,26 @@ function validate(values, t) {
       errors.rate = t('ui.must_be_number', '{field} must be a number', { field: t("payroll_lines.rate", "Rate") });
     } else if (n < 0) {
       errors.rate = t('ui.must_be_at_least', '{field} must be at least {min}', { field: t("payroll_lines.rate", "Rate"), min: 0 });
+    }
+  }
+  if (values.period_days !== '' && values.period_days !== null && values.period_days !== undefined) {
+    const n = Number(values.period_days);
+    if (!Number.isFinite(n)) {
+      errors.period_days = t('ui.must_be_number', '{field} must be a number', { field: t("payroll_lines.period_days", "Period Days") });
+    } else if (!Number.isInteger(n)) {
+      errors.period_days = t('ui.must_be_whole', '{field} must be a whole number', { field: t("payroll_lines.period_days", "Period Days") });
+    } else if (n < 1) {
+      errors.period_days = t('ui.must_be_at_least', '{field} must be at least {min}', { field: t("payroll_lines.period_days", "Period Days"), min: 1 });
+    }
+  }
+  if (values.eligible_days !== '' && values.eligible_days !== null && values.eligible_days !== undefined) {
+    const n = Number(values.eligible_days);
+    if (!Number.isFinite(n)) {
+      errors.eligible_days = t('ui.must_be_number', '{field} must be a number', { field: t("payroll_lines.eligible_days", "Eligible Days") });
+    } else if (!Number.isInteger(n)) {
+      errors.eligible_days = t('ui.must_be_whole', '{field} must be a whole number', { field: t("payroll_lines.eligible_days", "Eligible Days") });
+    } else if (n < 0) {
+      errors.eligible_days = t('ui.must_be_at_least', '{field} must be at least {min}', { field: t("payroll_lines.eligible_days", "Eligible Days"), min: 0 });
     }
   }
   if (values.bonus !== '' && values.bonus !== null && values.bonus !== undefined) {
@@ -326,20 +348,6 @@ function PayrollLinesFormInner({ initial, record, isNew, id, navigate, queryClie
         color={"grape"}
         icon={<IconUserCheck size={22} stroke={1.7} />}
         subtitle={isNew ? undefined : t('ui.editing', 'Editing this record')}
-        actions={
-          !isNew &&
-          !embedded && (
-            <>
-              <Button
-                variant="default"
-                leftSection={<IconCash size={16} />}
-                onClick={() => navigate(`/salary_payments/new?from=payroll_lines:${id}`)}
-              >
-                {t("convert.Pay", "Pay")}
-              </Button>
-            </>
-          )
-        }
       />
 
       {formError && (
@@ -374,6 +382,20 @@ function PayrollLinesFormInner({ initial, record, isNew, id, navigate, queryClie
               fixedDecimalScale
               min={ 0 }
               {...form.getInputProps("rate")}
+            />
+            <NumberInput
+              label={t("payroll_lines.period_days", "Period Days")}
+              required={ false }
+              allowDecimal={false}
+              min={ 1 }
+              {...form.getInputProps("period_days")}
+            />
+            <NumberInput
+              label={t("payroll_lines.eligible_days", "Eligible Days")}
+              required={ false }
+              allowDecimal={false}
+              min={ 0 }
+              {...form.getInputProps("eligible_days")}
             />
             <NumberInput
               label={t("payroll_lines.bonus", "Bonus")}

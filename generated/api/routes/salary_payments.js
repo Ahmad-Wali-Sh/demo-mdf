@@ -37,13 +37,13 @@ function need(row, table, relation) {
 
 const router = express.Router();
 
-const SELECT_COLUMNS = ["id", "amount", "note", "payment_date", "payment_no", "company_id", "cash_account_id", "employee_id", "payroll_line_id", "created_at", "updated_at", "(SELECT cash_accounts.name FROM cash_accounts WHERE cash_accounts.id = salary_payments.cash_account_id) AS cash_account_label", "(SELECT employees.name FROM employees WHERE employees.id = salary_payments.employee_id) AS employee_label", "(SELECT ((COALESCE(CAST((SELECT employees.name FROM employees WHERE employees.id = payroll_lines.employee_id) AS TEXT), '') || COALESCE(CAST(' - ' AS TEXT), '') || COALESCE(CAST((SELECT payrolls.period FROM payrolls WHERE payrolls.id = payroll_lines.payroll_id) AS TEXT), ''))) FROM payroll_lines WHERE payroll_lines.id = salary_payments.payroll_line_id) AS payroll_line_label"];
-const WRITABLE_COLUMNS = ["amount", "note", "payment_date", "cash_account_id", "employee_id", "payroll_line_id"];
+const SELECT_COLUMNS = ["id", "amount", "note", "payment_date", "payment_no", "request_key", "company_id", "cash_account_id", "employee_id", "payroll_line_id", "created_at", "updated_at", "(SELECT cash_accounts.name FROM cash_accounts WHERE cash_accounts.id = salary_payments.cash_account_id) AS cash_account_label", "(SELECT employees.name FROM employees WHERE employees.id = salary_payments.employee_id) AS employee_label", "(SELECT ((COALESCE(CAST((SELECT employees.name FROM employees WHERE employees.id = payroll_lines.employee_id) AS TEXT), '') || COALESCE(CAST(' - ' AS TEXT), '') || COALESCE(CAST((SELECT payrolls.period FROM payrolls WHERE payrolls.id = payroll_lines.payroll_id) AS TEXT), ''))) FROM payroll_lines WHERE payroll_lines.id = salary_payments.payroll_line_id) AS payroll_line_label"];
+const WRITABLE_COLUMNS = ["amount", "note", "payment_date", "request_key", "cash_account_id", "employee_id", "payroll_line_id"];
 
 // Optional text an untouched input sent as "" is stored as NULL: "" is a
 // value, and two records without a phone would otherwise collide on a
 // unique phone column.
-const BLANK_IS_NULL = ["note"];
+const BLANK_IS_NULL = ["note", "request_key"];
 function blanksToNull(body) {
   for (const c of BLANK_IS_NULL) {
     if (typeof body[c] === 'string' && body[c].trim() === '') body[c] = null;
@@ -74,7 +74,7 @@ const SEQUENCE_COLUMNS = ["payment_no"];
 // Every name a row in the list response can be keyed by: real columns,
 // computed aliases, and joined <relation>_label columns alike. This is
 // the only set ?sort= is allowed to name.
-const SORTABLE_KEYS = new Set(["id", "amount", "note", "payment_date", "payment_no", "company_id", "cash_account_id", "employee_id", "payroll_line_id", "created_at", "updated_at", "cash_account_label", "employee_label", "payroll_line_label"]);
+const SORTABLE_KEYS = new Set(["id", "amount", "note", "payment_date", "payment_no", "request_key", "company_id", "cash_account_id", "employee_id", "payroll_line_id", "created_at", "updated_at", "cash_account_label", "employee_label", "payroll_line_label"]);
 const SEARCH_COLUMNS = ["payment_no", "employee_label", "note"];
 const DEFAULT_SORT = "payment_date";
 const DEFAULT_DIR = "desc";
@@ -97,6 +97,7 @@ function companyWhere(req, where, params, prefix) {
   where.push(`${prefix ?? ''}company_id = ?`);
   params.push(req.company.id);
 }
+const payrollSheets = require('../payroll-sheets.js');
 const SELECT_SQL = `SELECT ${SELECT_COLUMNS.join(', ')} FROM salary_payments`;
 
 // What this row points at has to be in the same company as this row.
@@ -409,7 +410,7 @@ router.post('/', async (req, res) => {
     // to be written, not a re-fetched copy.
     const newRow = body;
     const cash_account = newRow?.cash_account_id == null ? null : await db.get('SELECT * FROM cash_accounts WHERE id = ?', [newRow.cash_account_id]);
-    const payroll_line = newRow?.payroll_line_id == null ? null : await db.get("SELECT id, advance_recovered, bonus, commission, days, deduction, paid_advance, paid_amount, pay_status, rate, company_id, employee_id, payroll_id, created_at, updated_at, (CASE WHEN (((CASE (payroll_lines.pay_status <> 'draft') WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) THEN (((((payroll_lines.days * payroll_lines.rate) + payroll_lines.commission) + payroll_lines.bonus) - payroll_lines.deduction) - payroll_lines.advance_recovered) ELSE 0 END) AS earned, (payroll_lines.days * payroll_lines.rate) AS gross_pay, (((((payroll_lines.days * payroll_lines.rate) + payroll_lines.commission) + payroll_lines.bonus) - payroll_lines.deduction) - payroll_lines.advance_recovered) AS net_pay, (CASE WHEN (((CASE ((((CASE (payroll_lines.pay_status = 'unpaid') WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) OR (((CASE (payroll_lines.pay_status = 'partly_paid') WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0)) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) THEN ((((((payroll_lines.days * payroll_lines.rate) + payroll_lines.commission) + payroll_lines.bonus) - payroll_lines.deduction) - payroll_lines.advance_recovered) - payroll_lines.paid_amount) ELSE 0 END) AS owed, (((payroll_lines.days * payroll_lines.rate) + payroll_lines.bonus) - payroll_lines.deduction) AS salary_cost, (COALESCE(CAST((SELECT employees.name FROM employees WHERE employees.id = payroll_lines.employee_id) AS TEXT), '') || COALESCE(CAST(' - ' AS TEXT), '') || COALESCE(CAST((SELECT payrolls.period FROM payrolls WHERE payrolls.id = payroll_lines.payroll_id) AS TEXT), '')) AS title, (CASE WHEN (((CASE ((((CASE (payroll_lines.pay_status = 'unpaid') WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) OR (((CASE (payroll_lines.pay_status = 'partly_paid') WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0)) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) THEN 1 ELSE 0 END) AS unpaid_flag, (SELECT employees.name FROM employees WHERE employees.id = payroll_lines.employee_id) AS employee_label, (SELECT payrolls.period FROM payrolls WHERE payrolls.id = payroll_lines.payroll_id) AS payroll_label FROM payroll_lines WHERE id = ?", [newRow.payroll_line_id]);
+    const payroll_line = newRow?.payroll_line_id == null ? null : await db.get("SELECT id, advance_recovered, bonus, commission, days, deduction, eligible_days, paid_advance, paid_amount, pay_status, period_days, rate, company_id, employee_id, payroll_id, created_at, updated_at, (CASE WHEN (((CASE (payroll_lines.pay_status <> 'draft') WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) THEN (((((CASE WHEN (((CASE (payroll_lines.period_days IS NOT NULL) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) THEN ROUND(CAST((CAST((payroll_lines.days * payroll_lines.rate) AS DOUBLE PRECISION) / payroll_lines.period_days) AS NUMERIC), 2) ELSE (payroll_lines.days * payroll_lines.rate) END) + payroll_lines.commission) + payroll_lines.bonus) - payroll_lines.deduction) - payroll_lines.advance_recovered) ELSE 0 END) AS earned, (CASE WHEN (((CASE (payroll_lines.period_days IS NOT NULL) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) THEN ROUND(CAST((CAST((payroll_lines.days * payroll_lines.rate) AS DOUBLE PRECISION) / payroll_lines.period_days) AS NUMERIC), 2) ELSE (payroll_lines.days * payroll_lines.rate) END) AS gross_pay, (((((CASE WHEN (((CASE (payroll_lines.period_days IS NOT NULL) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) THEN ROUND(CAST((CAST((payroll_lines.days * payroll_lines.rate) AS DOUBLE PRECISION) / payroll_lines.period_days) AS NUMERIC), 2) ELSE (payroll_lines.days * payroll_lines.rate) END) + payroll_lines.commission) + payroll_lines.bonus) - payroll_lines.deduction) - payroll_lines.advance_recovered) AS net_pay, (CASE WHEN (((CASE ((((CASE (payroll_lines.pay_status = 'unpaid') WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) OR (((CASE (payroll_lines.pay_status = 'partly_paid') WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0)) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) THEN ((((((CASE WHEN (((CASE (payroll_lines.period_days IS NOT NULL) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) THEN ROUND(CAST((CAST((payroll_lines.days * payroll_lines.rate) AS DOUBLE PRECISION) / payroll_lines.period_days) AS NUMERIC), 2) ELSE (payroll_lines.days * payroll_lines.rate) END) + payroll_lines.commission) + payroll_lines.bonus) - payroll_lines.deduction) - payroll_lines.advance_recovered) - payroll_lines.paid_amount) ELSE 0 END) AS owed, (((CASE WHEN (((CASE (payroll_lines.period_days IS NOT NULL) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) THEN ROUND(CAST((CAST((payroll_lines.days * payroll_lines.rate) AS DOUBLE PRECISION) / payroll_lines.period_days) AS NUMERIC), 2) ELSE (payroll_lines.days * payroll_lines.rate) END) + payroll_lines.bonus) - payroll_lines.deduction) AS salary_cost, (COALESCE(CAST((SELECT employees.name FROM employees WHERE employees.id = payroll_lines.employee_id) AS TEXT), '') || COALESCE(CAST(' - ' AS TEXT), '') || COALESCE(CAST((SELECT payrolls.period FROM payrolls WHERE payrolls.id = payroll_lines.payroll_id) AS TEXT), '')) AS title, (CASE WHEN (((CASE ((((CASE (payroll_lines.pay_status = 'unpaid') WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) OR (((CASE (payroll_lines.pay_status = 'partly_paid') WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0)) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) THEN 1 ELSE 0 END) AS unpaid_flag, (SELECT employees.name FROM employees WHERE employees.id = payroll_lines.employee_id) AS employee_label, (SELECT payrolls.period FROM payrolls WHERE payrolls.id = payroll_lines.payroll_id) AS payroll_label FROM payroll_lines WHERE id = ?", [newRow.payroll_line_id]);
     if (!((newRow.amount > 0))) {
       throw new Error("A payment has to carry an amount.");
     }
@@ -424,6 +425,7 @@ router.post('/', async (req, res) => {
     }
     const txn = async () => {
     return db.tx(async () => {
+      await payrollSheets.validatePayment(req.company.id, body);
       // Allocated here, inside the transaction, so a failure anywhere
       // below rolls the counter back with the row. A number is never
       // burned by a record that was not created.
@@ -446,9 +448,10 @@ router.post('/', async (req, res) => {
       // no row at all.
       newRow.id = info.lastInsertRowid;
       await db.run("UPDATE salary_payments SET employee_id = CAST(? AS INTEGER) WHERE (((CASE (id = CAST(? AS INTEGER)) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0)", [need(payroll_line, "salary_payments", "payroll_line").employee_id, newRow.id]);
-      await db.run("UPDATE payroll_lines SET paid_amount = (paid_amount + CAST(? AS DOUBLE PRECISION)), pay_status = (CASE WHEN (((CASE ((paid_amount + CAST(? AS DOUBLE PRECISION)) >= ((((((days * rate) + commission) + bonus) - deduction) - advance_recovered) - 0.005)) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) THEN 'paid' ELSE 'partly_paid' END) WHERE (((CASE (id = CAST(? AS INTEGER)) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0)", [newRow.amount, newRow.amount, newRow.payroll_line_id]);
+      await db.run("UPDATE payroll_lines SET paid_amount = (paid_amount + CAST(? AS DOUBLE PRECISION)), pay_status = (CASE WHEN (((CASE ((paid_amount + CAST(? AS DOUBLE PRECISION)) >= ((((((CASE WHEN (((CASE (period_days IS NOT NULL) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) THEN ROUND(CAST((CAST((days * rate) AS DOUBLE PRECISION) / period_days) AS NUMERIC), 2) ELSE (days * rate) END) + commission) + bonus) - deduction) - advance_recovered) - 0.005)) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) THEN 'paid' ELSE 'partly_paid' END) WHERE (((CASE (id = CAST(? AS INTEGER)) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0)", [newRow.amount, newRow.amount, newRow.payroll_line_id]);
       await db.run("INSERT INTO cash_book (amount_out, base_out, cash_account_id, description, doc_no, doc_type, entry_date, company_id) VALUES (CAST(? AS DOUBLE PRECISION), CAST(? AS DOUBLE PRECISION), CAST(? AS INTEGER), (COALESCE(CAST('Salary - ' AS TEXT), '') || COALESCE(CAST(CAST(? AS TEXT) AS TEXT), '')), CAST(? AS TEXT), 'salary', CAST(? AS TEXT), ?)", [newRow.amount, newRow.amount, newRow.cash_account_id, need(payroll_line, "salary_payments", "payroll_line").title, newRow.payment_no, newRow.payment_date, newRow.company_id]);
       await postEntry({
+        date: newRow.payment_date,
         memo: ["Salary paid ", newRow.payment_no, " - ", need(payroll_line, "salary_payments", "payroll_line").title].join(''),
         sourceTable: "salary_payments",
         sourceId: info.lastInsertRowid,
@@ -524,7 +527,7 @@ router.put('/:id', async (req, res) => {
     const oldRow = await db.get(fetchSql, fetchParams);
     if (!oldRow) return res.status(404).json({ error: 'salary_payments not found' });
     let newRow = { ...oldRow, ...body };
-    if (!((((newRow.amount === oldRow.amount) && (newRow.payroll_line_id === oldRow.payroll_line_id)) && (newRow.cash_account_id === oldRow.cash_account_id)))) {
+    if (!(((((newRow.amount === oldRow.amount) && (newRow.payroll_line_id === oldRow.payroll_line_id)) && (newRow.cash_account_id === oldRow.cash_account_id)) && (newRow.payment_date === oldRow.payment_date)))) {
       throw new Error("To change a payment, delete it and enter it again.");
     }
     const txn = async () => {

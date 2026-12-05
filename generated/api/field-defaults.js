@@ -28,7 +28,7 @@ const FIELDS = {
   expenses: ["expense_date", "description", "currency", "exchange_rate", "ref_no"],
   factor_payments: ["sale_id", "factor_no", "amount", "cash_account_id", "payment_date", "currency", "exchange_rate", "factor_date", "customer_name", "customer_phone", "method", "ref_no"],
   payroll_events: ["event_key", "event_date", "kind", "amount", "applied", "employee_id", "cash_account_id"],
-  payroll_lines: ["days", "rate", "bonus", "deduction", "advance_recovered", "commission", "paid_advance", "paid_amount", "pay_status", "payroll_id", "employee_id"],
+  payroll_lines: ["days", "rate", "period_days", "eligible_days", "bonus", "deduction", "advance_recovered", "commission", "paid_advance", "paid_amount", "pay_status", "payroll_id", "employee_id"],
   payroll_terms: ["effective_date", "pay_basis", "rate", "employee_id"],
   payrolls: ["pay_basis", "period", "from_date", "to_date", "sheet_date", "posted_net", "posted_advance", "posted_expense", "posted_commission"],
   product_categories: ["name"],

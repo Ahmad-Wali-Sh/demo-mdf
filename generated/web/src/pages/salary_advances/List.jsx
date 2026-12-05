@@ -27,6 +27,7 @@ import {
 import { useDebouncedValue } from '@mantine/hooks';
 import { IconAlertTriangle, IconArrowsSort, IconCashBanknote, IconChevronDown, IconChevronUp, IconFileExport, IconFileSpreadsheet, IconFileTypeCsv, IconFilter, IconPlus, IconPrinter, IconRefresh, IconSearch, IconX } from '@tabler/icons-react';
 import { apiGet, apiPost, apiPut, apiDownload } from '../../api/client.js';
+import ImportButton from '../../components/ImportButton.jsx';
 import { notifications } from '@mantine/notifications';
 import { useListDefaults } from '../../hooks/useFieldDefaults.js';
 import FilterBar from '../../components/FilterBar.jsx';
@@ -173,6 +174,16 @@ function humanizeValue(value) {
 // inside the "manage this list" modal: following a route from in there
 // would take the operator out of the form they were in the middle of, so
 // the link column and the New button become callbacks instead.
+// What an imported row may fill, and how each cell is read: the same
+// fields the form offers.
+const IMPORT_FIELDS = [
+  { key: "employee_id", label: "Employee", labelKey: "salary_advances.employee", kind: "relation", required: false, table: "employees", targetLabel: "name" },
+  { key: "amount", label: "Amount", labelKey: "salary_advances.amount", kind: "decimal", required: true },
+  { key: "cash_account_id", label: "Cash Account", labelKey: "salary_advances.cash_account", kind: "relation", required: false, table: "cash_accounts", targetLabel: "name" },
+  { key: "advance_date", label: "Advance Date", labelKey: "salary_advances.advance_date", kind: "date", required: true },
+  { key: "note", label: "Note", labelKey: "salary_advances.note", kind: "text", required: false },
+];
+
 export default function SalaryAdvancesList({ embedded = false, onOpen, onNew } = {}) {
   const t = useT();
   const navigate = useNavigate();
@@ -192,6 +203,7 @@ export default function SalaryAdvancesList({ embedded = false, onOpen, onNew } =
   // Selection exists only where this list does something to several rows
   // at once. A checkbox column with no use is a column asking to be given
   // one.
+  const [importOpen, setImportOpen] = useState(false);
   const queryClient = useQueryClient();
   const [bulkAction,setBulkAction] = useState(null);
   const [bulkBusy,setBulkBusy] = useState(false);
@@ -434,6 +446,7 @@ export default function SalaryAdvancesList({ embedded = false, onOpen, onNew } =
                 <Menu.Item onClick={() => setSelected([])}>{t('ui.clear_selection', 'Clear selection')}</Menu.Item>
                 <Menu.Divider />
               </>}
+              {canCreate && !embedded && <Menu.Item leftSection={<ImportActionIcon size={16} />} onClick={() => setImportOpen(true)}>{t('ui.import', 'Import')}</Menu.Item>}
               <Menu.Item leftSection={<IconPrinter size={16} />} component={Link} to={`/salary_advances/print?${printParams(searchParams)}`} target="_blank" disabled={total === 0}>{t('ui.print', 'Print')}</Menu.Item>
               <Menu.Divider />
               <Menu.Label>{t('ui.export', 'Export')}{exporting ? '…' : ''}</Menu.Label>
@@ -459,6 +472,7 @@ export default function SalaryAdvancesList({ embedded = false, onOpen, onNew } =
           </>
         }
       />
+      <ImportButton table="salary_advances" fields={IMPORT_FIELDS} opened={importOpen} onClose={() => setImportOpen(false)} hideTrigger />
 
       {(!phone || searchOpen || search) && (
       <TextInput

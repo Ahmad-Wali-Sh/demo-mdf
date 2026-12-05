@@ -21,7 +21,7 @@ const { levelFor } = require('../permissions.js');
 
 const router = express.Router();
 
-const SELECT_COLUMNS = ["id", "amount", "applied", "event_date", "event_key", "kind", "note", "company_id", "cash_account_id", "employee_id", "created_at", "updated_at", "(SELECT cash_accounts.name FROM cash_accounts WHERE cash_accounts.id = payroll_events.cash_account_id) AS cash_account_label", "(SELECT employees.name FROM employees WHERE employees.id = payroll_events.employee_id) AS employee_label"];
+const SELECT_COLUMNS = ["id", "amount", "applied", "event_date", "event_key", "kind", "note", "company_id", "cash_account_id", "employee_id", "created_at", "updated_at", "(CASE WHEN (((CASE (payroll_events.kind = 'payment') WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) THEN (payroll_events.amount - payroll_events.applied) ELSE (0 - payroll_events.applied) END) AS advance_delta", "(SELECT cash_accounts.name FROM cash_accounts WHERE cash_accounts.id = payroll_events.cash_account_id) AS cash_account_label", "(SELECT employees.name FROM employees WHERE employees.id = payroll_events.employee_id) AS employee_label"];
 const WRITABLE_COLUMNS = ["amount", "applied", "event_date", "event_key", "kind", "note", "cash_account_id", "employee_id"];
 
 // Optional text an untouched input sent as "" is stored as NULL: "" is a
@@ -52,7 +52,7 @@ const COMPANY_COLUMNS = ["company_id"];
 // Every name a row in the list response can be keyed by: real columns,
 // computed aliases, and joined <relation>_label columns alike. This is
 // the only set ?sort= is allowed to name.
-const SORTABLE_KEYS = new Set(["id", "amount", "applied", "event_date", "event_key", "kind", "note", "company_id", "cash_account_id", "employee_id", "created_at", "updated_at", "cash_account_label", "employee_label"]);
+const SORTABLE_KEYS = new Set(["id", "amount", "applied", "event_date", "event_key", "kind", "note", "company_id", "cash_account_id", "employee_id", "created_at", "updated_at", "advance_delta", "cash_account_label", "employee_label"]);
 const SEARCH_COLUMNS = [];
 const DEFAULT_SORT = "id";
 const DEFAULT_DIR = "asc";

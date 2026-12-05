@@ -40,9 +40,22 @@ import EmptyState from '../../components/EmptyState.jsx';
 import RecordCard from '../../components/RecordCard.jsx';
 import { useMediaQuery } from '@mantine/hooks';
 import { useT } from '../../i18n.jsx';
+import ListSummary from '../../components/ListSummary.jsx';
 import { useAuth } from '../../auth/AuthContext.jsx';
 
 const PAGE_SIZES = ['25', '50', '100', '200'];
+
+// ui.summary: what the rows the filters select add up to.
+const SUMMARY = {
+  totals: [
+    { key: "salary_owed", labelKey: "employees.salary_owed", label: "Salary Owed", kind: "decimal" },
+    { key: "advance_balance", labelKey: "employees.advance_balance", label: "Advance Balance", kind: "decimal" },
+  ],
+  by: [
+  ],
+  balance: false,
+  opening: false,
+};
 const DEFAULT_PAGE_SIZE = 50;
 
 const COLUMNS = [
@@ -86,6 +99,28 @@ const COLUMNS = [
     // text the schema produced, used when there is no translation.
     labelKey: "employees.pay_rate",
     label: "Pay Rate",
+    kind: "decimal",
+    numeric: true,
+    isLink: false,
+    fit: "nowrap",
+  },
+  {
+    key: "salary_owed",
+    // labelKey is what a translation overrides; label is the English
+    // text the schema produced, used when there is no translation.
+    labelKey: "employees.salary_owed",
+    label: "Salary Owed",
+    kind: "decimal",
+    numeric: true,
+    isLink: false,
+    fit: "nowrap",
+  },
+  {
+    key: "advance_balance",
+    // labelKey is what a translation overrides; label is the English
+    // text the schema produced, used when there is no translation.
+    labelKey: "employees.advance_balance",
+    label: "Advance Balance",
     kind: "decimal",
     numeric: true,
     isLink: false,
@@ -365,6 +400,17 @@ export default function EmployeesList({ embedded = false, onOpen, onNew } = {}) 
   const rows = data?.data ?? [];
   const total = data?.total ?? 0;
   const pageCount = Math.max(1, Math.ceil(total / perPage));
+
+  // The summary sums the filtered rows, so it takes the filters and none
+  // of the paging or sort - and keeps its own cache key, so turning a page
+  // does not refetch it.
+  const summaryParams = new URLSearchParams(searchParams);
+  for (const k of ['page', 'per_page', 'sort', 'dir']) summaryParams.delete(k);
+  const { data: summary } = useQuery({
+    queryKey: ["employees", 'summary', summaryParams.toString()],
+    queryFn: () => apiGet(`/employees/summary?${summaryParams.toString()}`),
+    placeholderData: keepPreviousData,
+  });
 
   const [exporting, setExporting] = useState(null);
 
@@ -666,6 +712,7 @@ export default function EmployeesList({ embedded = false, onOpen, onNew } = {}) 
         )}
       </Group>
       )}
+      {total > 0 && <ListSummary spec={SUMMARY} data={summary} />}
 
       {/* @custom:start(page) */}
       {/* Extra content for this page goes here; preserved on regeneration. */}

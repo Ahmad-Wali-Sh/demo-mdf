@@ -217,6 +217,8 @@ const TABLES = [
     fields: [
       { key: "days", labelKey: "payroll_lines.days", label: "Days", kind: "decimal" },
       { key: "rate", labelKey: "payroll_lines.rate", label: "Rate", kind: "decimal" },
+      { key: "period_days", labelKey: "payroll_lines.period_days", label: "Period Days", kind: "int" },
+      { key: "eligible_days", labelKey: "payroll_lines.eligible_days", label: "Eligible Days", kind: "int" },
       { key: "bonus", labelKey: "payroll_lines.bonus", label: "Bonus", kind: "decimal" },
       { key: "deduction", labelKey: "payroll_lines.deduction", label: "Deduction", kind: "decimal" },
       { key: "advance_recovered", labelKey: "payroll_lines.advance_recovered", label: "Advance Recovered", kind: "decimal" },
@@ -244,7 +246,7 @@ const TABLES = [
     labelKey: "payrolls",
     label: "Payrolls",
     fields: [
-      { key: "pay_basis", labelKey: "payrolls.pay_basis", label: "Pay Basis", kind: "enum", values: ["monthly", "weekly"] },
+      { key: "pay_basis", labelKey: "payrolls.pay_basis", label: "Pay Basis", kind: "enum", values: ["monthly", "weekly", "daily"] },
       { key: "period", labelKey: "payrolls.period", label: "Period", kind: "string" },
       { key: "from_date", labelKey: "payrolls.from_date", label: "From Date", kind: "date" },
       { key: "to_date", labelKey: "payrolls.to_date", label: "To Date", kind: "date" },

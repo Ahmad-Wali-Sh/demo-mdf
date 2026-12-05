@@ -155,9 +155,9 @@ api.use(demo.guard);
 // route that ran without it would be a route with no partition at all.
 api.use(withCompany);
 api.use('/companies', companyRoutes);
-const payroll = require('./simple-payroll.js');
-api.use('/payroll', payroll.router);
-api.use(payroll.protectRecords);
+const payrollSheets = require('./payroll-sheets.js');
+api.use('/payroll-sheets', payrollSheets.router);
+api.use(payrollSheets.protectRecords);
 
 // Uploaded files are served from this app's own origin, and only to
 // signed-in users - the mount sits after requireAuth for exactly that
@@ -202,7 +202,7 @@ api.use('/backup', backupRoutes);
 api.use('/print-layouts', printLayoutRoutes);
 api.use('/field-defaults', fieldDefaultRoutes);
 // Spreadsheet rows, each handed to its table's own router below.
-api.use('/import', importRoutes({ account_transfers: accountTransfersRouter, brands: brandsRouter, cash_accounts: cashAccountsRouter, cities: citiesRouter, customer_ledger: customerLedgerRouter, customer_payments: customerPaymentsRouter, customers: customersRouter, employees: employeesRouter, expense_heads: expenseHeadsRouter, factor_payments: factorPaymentsRouter, product_categories: productCategoriesRouter, products: productsRouter, stock_moves: stockMovesRouter, supplier_ledger: supplierLedgerRouter, supplier_payments: supplierPaymentsRouter, suppliers: suppliersRouter, units: unitsRouter, warehouses: warehousesRouter, }));
+api.use('/import', importRoutes({ account_transfers: accountTransfersRouter, brands: brandsRouter, cash_accounts: cashAccountsRouter, cities: citiesRouter, customer_ledger: customerLedgerRouter, customer_payments: customerPaymentsRouter, customers: customersRouter, employees: employeesRouter, expense_heads: expenseHeadsRouter, factor_payments: factorPaymentsRouter, product_categories: productCategoriesRouter, products: productsRouter, salary_advances: salaryAdvancesRouter, stock_moves: stockMovesRouter, supplier_ledger: supplierLedgerRouter, supplier_payments: supplierPaymentsRouter, suppliers: suppliersRouter, units: unitsRouter, warehouses: warehousesRouter, }));
 api.use('/notifications', notificationRoutes);
 
 api.use('/account_transfers', accountTransfersRouter);
@@ -292,11 +292,11 @@ const HOST = process.env.HOST || undefined;
 // that is still being created. A failure here is fatal and says why.
 (async () => {
   await require('./db.js').ready;
+  await payrollSheets.carryForward();
   await require('./permissions.js').ready;
 })().then(
   () => app.listen(PORT, HOST, () => {
   console.log(`listening on http://${HOST || 'localhost'}:${PORT}`);
-  payroll.start();
   // After listening rather than before: a watch that raises four hundred
   // notifications on a cold start should not delay the port opening.
   // Each period also runs once here, because a restart is exactly when

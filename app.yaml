@@ -40,9 +40,9 @@
 #     no worker the rest is the customer's balance, paid later through
 #     Customer Payments against the factor.
 #
-#   * PAYROLL. Salary accrues daily at the employee's cycle rate. A single
-#     payment records pay or an advance. Historical sheets and payments
-#     remain in the books and carry forward into the employee's balance.
+#   * PAYROLL. Salary sheets gather employees of the same cycle and the
+#     work they did in the period. Approving a sheet books pay as owed.
+#     Each employee can then be paid from the sheet. Advances are separate.
 #
 #   * SALE FACTORS FROM THE SALES DEPARTMENT stay in that department's own
 #     software. This application records the MONEY received against them,
@@ -63,7 +63,7 @@ features:
   actions: true
   audit: true
   accounting: true
-  simple_payroll: true
+  payroll_sheets: true
   notifications: true
   backup: true
   demo: true            # a public demo: the shared logins stay as they are
@@ -104,6 +104,21 @@ i18n:
   strings:
     # Phone home, cards and links (appgen v2.26)
     "record.sales": { en: "Sale factor", fa: "فاکتور فروش", ps: "د پلور بل" }
+    "payroll.sheet_create": { en: "New payroll sheet", fa: "ورق معاش جدید", ps: "د معاش نوې پاڼه" }
+    "payroll.work_done": { en: "Work done", fa: "کار انجام‌شده", ps: "ترسره شوی کار" }
+    "payroll.work_count": { en: "{count} jobs", fa: "{count} کار", ps: "{count} کارونه" }
+    "payroll.work_accounted": { en: "Already accounted for", fa: "قبلاً حساب شده", ps: "مخکې حساب شوی" }
+    "payroll.no_staff": { en: "No active employees on this salary cycle for the selected period.", fa: "در این دوره کارمند فعال با این نوع معاش موجود نیست.", ps: "په دې موده کې د دې دورې فعال کارکوونکی نشته." }
+    "payroll.adjustments": { en: "Adjustments", fa: "تعدیلات", ps: "سمونونه" }
+    "payroll.pay_employee": { en: "Pay", fa: "پرداخت", ps: "ورکول" }
+    "payroll.sheet_days": { en: "Paid days", fa: "روزهای معاش", ps: "د معاش ورځې" }
+    "payroll.advance_available": { en: "Advance available", fa: "پیش‌پرداخت باقی‌مانده", ps: "پاتې مخکې ورکړه" }
+    "payroll.previous_balances": { en: "Previous payroll balances", fa: "مانده‌های قبلی معاش", ps: "د معاش پخوانۍ پاتې پیسې" }
+    "payroll.approve_sheet": { en: "Approve sheet", fa: "تأیید ورق معاش", ps: "د معاش پاڼه تایید کړئ" }
+    "payroll.cancel_sheet": { en: "Cancel sheet", fa: "لغو ورق معاش", ps: "د معاش پاڼه لغوه کړئ" }
+    "payroll.reopen_sheet": { en: "Undo approval", fa: "لغو تأیید", ps: "تایید بېرته واخلئ" }
+    "payroll.cancel_confirm": { en: "Cancel this draft payroll sheet?", fa: "این پیش‌نویس ورق معاش لغو شود؟", ps: "د معاش دا مسوده لغوه شي؟" }
+    "payrolls.pay_basis.daily": { en: "Daily", fa: "روزانه", ps: "ورځنی" }
     "record.employees": { en: "Employee", fa: "کارمند", ps: "کارکوونکی" }
     "record.customer_payments": { en: "Customer payment", fa: "پرداخت مشتری", ps: "د پېرودونکي تادیه" }
     "customer_payments.direction": { en: "Direction", fa: "نوع پرداخت", ps: "د تادیې ډول" }
@@ -272,7 +287,7 @@ i18n:
     "payroll_lines.payments": { en: "Payments", fa: "پرداخت‌ها", ps: "ورکړې" }
     "payroll_lines.title": { en: "Salary", fa: "معاش", ps: "معاش" }
     "payroll_lines.unpaid_flag": { en: "Unpaid", fa: "پرداخت‌نشده", ps: "نه ورکړل شوی" }
-    "payrolls": { en: "Salary Sheets", fa: "لیست‌های معاش", ps: "د معاش لیستونه" }
+    "payrolls": { en: "Payroll Sheets", fa: "لیست‌های معاش", ps: "د معاش لیستونه" }
     "payrolls.payroll_no": { en: "Sheet No", fa: "شماره لیست", ps: "د لیست شمېره" }
     "payrolls.from_date": { en: "From", fa: "از تاریخ", ps: "له نېټې" }
     "payrolls.to_date": { en: "To", fa: "تا تاریخ", ps: "تر نېټې" }
@@ -897,7 +912,7 @@ i18n:
     "customer_ledger.doc_type.sale_return_unposted": { en: "Sale return unposted", fa: "لغو ثبت برگشت فروش", ps: "د پلور بېرته راګرځولو ثبت لغوه" }
     "customer_payments.sale": { en: "Factor", fa: "فاکتور", ps: "بل" }
     "customers.is_default": { en: "Default customer", fa: "مشتری پیش‌فرض", ps: "اصلي پیرودونکی" }
-    "employees": { en: "Payroll", fa: "معاشات", ps: "معاشونه" }
+    "employees": { en: "Employees", fa: "کارمندان", ps: "کارکوونکي" }
     "payroll.add_employee": { en: "New employee", fa: "کارمند جدید", ps: "نوی کارکوونکی" }
     "payroll.edit_employee": { en: "Edit employee", fa: "ویرایش کارمند", ps: "کارکوونکی سمول" }
     "payroll.record_payment": { en: "Record payment", fa: "ثبت پرداخت", ps: "تادیه ثبت کړئ" }
@@ -1242,7 +1257,7 @@ ui:
       tables: [expenses, account_transfers, factor_payments, cash_book]
     - label: People
       icon: users
-      tables: [employees]
+      tables: [employees, payrolls, salary_advances]
     - label: Reports and setup
       icon: chart-bar
       collapsed: true
@@ -3465,7 +3480,7 @@ tables:
             posted_commission: "new.commission_total"
         # Each service line's worker earns their share - their "Work done",
         # which the next salary sheet picks up.
-        - when: "new.status == 'posted' && old.status == 'draft' && line.worker_id != null && line.commission > 0"
+        - when: "new.status == 'posted' && old.status == 'draft' && line.worker_id != null"
           each: sale_lines
           do: insert
           table: worker_commissions
@@ -5202,6 +5217,7 @@ tables:
     relations:
       advances:  { type: has_many, table: salary_advances, foreign_key: employee_id }
       pay_lines: { type: has_many, table: payroll_lines, foreign_key: employee_id }
+      prior_payroll: { type: has_many, table: payroll_events, foreign_key: employee_id }
       payments:  { type: has_many, table: salary_payments, foreign_key: employee_id }
       # The factors this employee took out as delivery worker.
       delivered_sales: { type: has_many, table: sales, foreign_key: delivery_worker_id }
@@ -5212,7 +5228,7 @@ tables:
       day_rate:        { expr: "pay_basis == 'monthly' ? round(pay_rate / 30.0, 2) : pay_basis == 'weekly' ? round(pay_rate / 7.0, 2) : pay_rate", type: decimal }
       usual_days:      { expr: "pay_basis == 'monthly' ? 30 : pay_basis == 'weekly' ? 7 : 0", type: int }
       advances_given:  { expr: "coalesce(sum(advances.amount), 0)", type: decimal }
-      advance_balance: { expr: "coalesce(sum(advances.amount), 0) - coalesce(sum(pay_lines.paid_advance), 0)", type: decimal }
+      advance_balance: { expr: "coalesce(sum(advances.amount), 0) + coalesce(sum(prior_payroll.advance_delta), 0) - coalesce(sum(pay_lines.paid_advance), 0)", type: decimal }
       # Earned on approved salary sheets, paid out against them, and what
       # is still to pay - each payment takes it down the moment it is saved.
       total_earned:    { expr: "coalesce(sum(pay_lines.earned), 0)", type: decimal }
@@ -5261,6 +5277,7 @@ tables:
       hero: [name, position, pay_rate]
       groups:
         - { label: Pay,     fields: [pay_basis, pay_rate, day_rate, is_delivery_worker, active, hire_date] }
+        - { label: Balance, fields: [salary_owed, advance_balance] }
         - { label: Contact, fields: [phone, code, father_name, note] }
       related: [delivered_sales]
     ui:
@@ -5268,7 +5285,7 @@ tables:
       color: grape
       label: name
       form: [name, pay_rate, pay_basis, hire_date, position, phone, is_delivery_worker, active]
-      list: [name, position, pay_basis, pay_rate, is_delivery_worker, active]
+      list: [name, position, pay_basis, pay_rate, salary_owed, advance_balance, is_delivery_worker, active]
       card: { title: name, subtitle: position, amount: pay_rate, meta: [pay_basis, is_delivery_worker], tel: phone }
       tel: [phone]
       search: [code, name, phone, position]
@@ -5304,6 +5321,8 @@ tables:
     relations:
       employee: { type: belongs_to, table: employees, required: true }
       cash_account: { type: belongs_to, table: cash_accounts }
+    computed:
+      advance_delta: { type: decimal, expr: "kind == 'payment' ? amount - applied : 0 - applied" }
     ui: { standalone: false, menu: false, new: false }
 
   salary_advances:
@@ -5314,10 +5333,12 @@ tables:
       amount:       { type: decimal, required: true, min: 0 }
       note:         { type: text }
     relations:
-      employee:     { type: belongs_to, table: employees }
-      cash_account: { type: belongs_to, table: cash_accounts }
+      employee:     { type: belongs_to, table: employees, info: [advance_balance] }
+      cash_account: { type: belongs_to, table: cash_accounts, only: { currency: AFN, active: true }, info: [balance] }
     actions:
       on_create:
+        - guard: "new.employee_id != null && new.cash_account_id != null"
+          error: "Select an employee and an AFN cash account."
         - guard: "new.amount > 0"
           error: "An advance has to carry an amount."
         - guard: "cash_account.currency == 'AFN'"
@@ -5333,14 +5354,17 @@ tables:
             amount_out:      "new.amount"
             base_out:        "new.amount"
         - do: post
+          date: "new.advance_date"
           memo: "concat('Salary advance ', new.advance_no, ' - ', employee.name)"
           lines:
             - { account: "1250",                      debit:  "new.amount" }
             - { account: "cash_account.account_code", credit: "new.amount" }
       on_update:
-        - guard: "new.amount == old.amount && new.employee_id == old.employee_id && new.cash_account_id == old.cash_account_id"
+        - guard: "new.amount == old.amount && new.employee_id == old.employee_id && new.cash_account_id == old.cash_account_id && new.advance_date == old.advance_date"
           error: "To change an advance, delete it and enter it again."
       on_delete:
+        - guard: "old.amount <= employee.advance_balance + 0.005"
+          error: "Part of this advance has already been recovered through payroll."
         - do: insert
           table: cash_book
           set:
@@ -5368,8 +5392,6 @@ tables:
           - { block: spacer, size: lg }
           - { block: signatures, names: [Paid by, Employee] }
     ui:
-      standalone: false
-      menu: false
       icon: cash-banknote
       color: grape
       label: advance_no
@@ -5382,21 +5404,14 @@ tables:
         - { field: employee,     type: select }
         - { field: advance_date, type: date_range }
 
-  # A salary sheet: what each employee earned for one month, or one week.
-  # Picking an employee fills the days and the day rate from their pay
-  # basis - 30 days for a monthly employee, 7 for a weekly one, the hours
-  # to type for an hourly one. Change the days for absence, add a bonus or
-  # a deduction, take back an advance, save. "Approve" books the salaries
-  # as owed to the employees; paying them is Salary Payments, one employee
-  # at a time, in full or in parts.
+  # Each sheet is for one pay cycle and date range. The sheet prepares the
+  # employee roster and work entries, and approval books the net pay.
   payrolls:
     company_scoped: true
     page: document
     columns:
       payroll_no:     { type: sequence, format: "PY-{YYYY}-{####}", reset: yearly }
-      # Which employees the sheet is for: monthly ones on a monthly sheet,
-      # weekly ones on a weekly sheet. Day and hour workers go on either.
-      pay_basis:      { type: enum, values: [monthly, weekly], default: monthly, required: true }
+      pay_basis:      { type: enum, values: [monthly, weekly, daily], default: monthly, required: true }
       period:         { type: string, required: true }
       from_date:      { type: date }
       to_date:        { type: date }
@@ -5426,24 +5441,19 @@ tables:
       header: [period, pay_basis, from_date, to_date, sheet_date, note]
       header_summary: [period, pay_basis, sheet_date]
       totals: [gross_total, commission_total, bonus_total, deduction_total, advance_total, net_total, paid_total, owed_total, employee_count]
-      # Commission is the employee's service work not yet on a sheet: filled
-      # on picking them and taken by the server when the line is saved.
       line_fields: [employee, days, rate, commission, bonus, deduction, advance_recovered]
       line_total: net_pay
-      carry:
-        employee: { days: usual_days, rate: day_rate, commission: commission_due }
     workflow:
       field: status
       locked: [approved, cancelled]
       transitions:
         - { from: draft, to: approved, label: "Approve", icon: check, color: green,
-            guard: "employee_count > 0 && expense_total + commission_total > 0 && net_total >= 0",
+            guard: "employee_count > 0",
             error: "A salary sheet needs at least one employee, and deductions and advances cannot be more than the pay." }
         - { from: approved, to: draft, label: "Undo approval", icon: arrow-back-up, color: orange,
             confirm: true, roles: [admin, manager, accountant],
             guard: "paid_total == 0", error: "Salaries have already been paid from this sheet. Delete those payments first." }
-        - { from: draft, to: cancelled, label: "Cancel", icon: circle-x, color: red, confirm: true,
-            guard: "employee_count == 0", error: "Remove the lines first." }
+        - { from: draft, to: cancelled, label: "Cancel", icon: circle-x, color: red, confirm: true }
     actions:
       on_update:
         - when: "new.status == 'approved' && old.status == 'draft'"
@@ -5461,22 +5471,25 @@ tables:
           where: "payroll_id == new.id"
           set:
             paid_advance: "advance_recovered"
-            pay_status:   "days * rate + commission + bonus - deduction - advance_recovered > 0.005 ? 'unpaid' : 'paid'"
-        - when: "new.status == 'approved' && old.status == 'draft'"
+            pay_status:   "(period_days != null ? round(days * rate / period_days, 2) : days * rate) + commission + bonus - deduction - advance_recovered > 0.005 ? 'unpaid' : 'paid'"
+        - when: "new.status == 'approved' && old.status == 'draft' && (new.expense_total != 0 || new.commission_total > 0 || new.advance_total > 0 || new.net_total > 0)"
           do: post
+          date: "new.sheet_date"
           memo: "concat('Salaries ', new.period, ' - ', new.payroll_no)"
           lines:
-            - { account: "6200", debit:  "new.expense_total" }
+            - { account: "6200", debit:  "new.expense_total > 0 ? new.expense_total : 0" }
+            - { account: "6200", credit: "new.expense_total < 0 ? 0 - new.expense_total : 0" }
             - { account: "2150", debit:  "new.commission_total" }
             - { account: "1250", credit: "new.advance_total" }
             - { account: "2100", credit: "new.net_total" }
-        - when: "new.status == 'draft' && old.status == 'approved'"
+        - when: "new.status == 'draft' && old.status == 'approved' && (old.posted_expense != 0 || old.posted_commission > 0 || old.posted_advance > 0 || old.posted_net > 0)"
           do: post
           memo: "concat('Salary sheet approval undone ', new.payroll_no)"
           lines:
             - { account: "2100", debit:  "old.posted_net" }
             - { account: "1250", debit:  "old.posted_advance" }
-            - { account: "6200", credit: "old.posted_expense" }
+            - { account: "6200", credit: "old.posted_expense > 0 ? old.posted_expense : 0" }
+            - { account: "6200", debit: "old.posted_expense < 0 ? 0 - old.posted_expense : 0" }
             - { account: "2150", credit: "old.posted_commission" }
         - when: "new.status == 'draft' && old.status == 'approved'"
           do: update
@@ -5505,8 +5518,6 @@ tables:
           - { block: amount_in_words, of: net_total }
           - { block: signatures, names: [Prepared by, Approved by] }
     ui:
-      standalone: false
-      menu: false
       icon: receipt
       color: grape
       label: period
@@ -5530,6 +5541,8 @@ tables:
       # Days worked - or hours, for an hourly employee.
       days:              { type: decimal, required: true, min: 0 }
       rate:              { type: decimal, required: true, min: 0 }
+      period_days:       { type: int, min: 1 }
+      eligible_days:     { type: int, min: 0 }
       bonus:             { type: decimal, default: 0, min: 0 }
       deduction:         { type: decimal, default: 0, min: 0 }
       advance_recovered: { type: decimal, default: 0, min: 0 }
@@ -5549,59 +5562,12 @@ tables:
       commissions: { type: has_many, table: worker_commissions, foreign_key: payroll_line_id }
     computed:
       title:       { expr: "concat(employee.name, ' - ', payroll.period)", type: string }
-      gross_pay:   { expr: "days * rate", type: decimal }
-      salary_cost: { expr: "days * rate + bonus - deduction", type: decimal }
-      net_pay:     { expr: "days * rate + commission + bonus - deduction - advance_recovered", type: decimal }
-      earned:      { expr: "pay_status != 'draft' ? days * rate + commission + bonus - deduction - advance_recovered : 0", type: decimal }
-      owed:        { expr: "pay_status == 'unpaid' || pay_status == 'partly_paid' ? days * rate + commission + bonus - deduction - advance_recovered - paid_amount : 0", type: decimal }
+      gross_pay:   { expr: "(period_days != null ? round(days * rate / period_days, 2) : days * rate)", type: decimal }
+      salary_cost: { expr: "(period_days != null ? round(days * rate / period_days, 2) : days * rate) + bonus - deduction", type: decimal }
+      net_pay:     { expr: "(period_days != null ? round(days * rate / period_days, 2) : days * rate) + commission + bonus - deduction - advance_recovered", type: decimal }
+      earned:      { expr: "pay_status != 'draft' ? (period_days != null ? round(days * rate / period_days, 2) : days * rate) + commission + bonus - deduction - advance_recovered : 0", type: decimal }
+      owed:        { expr: "pay_status == 'unpaid' || pay_status == 'partly_paid' ? (period_days != null ? round(days * rate / period_days, 2) : days * rate) + commission + bonus - deduction - advance_recovered - paid_amount : 0", type: decimal }
       unpaid_flag: { expr: "pay_status == 'unpaid' || pay_status == 'partly_paid' ? 1 : 0", type: int }
-    actions:
-      on_create:
-        - guard: "employee.pay_basis == payroll.pay_basis || employee.pay_basis == 'daily' || employee.pay_basis == 'hourly'"
-          error: "This employee is paid by another period: put them on a sheet of their own pay basis (monthly or weekly)."
-        - guard: "new.days * new.rate + employee.commission_due + new.bonus - new.deduction - new.advance_recovered >= 0"
-          error: "Deductions and the advance taken back cannot be more than the pay."
-        - guard: "new.advance_recovered <= employee.advance_balance + 0.005"
-          error: "That is more than this employee's advance balance."
-        # The commission is what the employee's work done adds up to, not
-        # what the page sent - and that work is now on this line.
-        - do: update
-          table: payroll_lines
-          where: "id == new.id"
-          set:
-            commission: "employee.commission_due"
-        - do: update
-          table: worker_commissions
-          where: "employee_id == new.employee_id && payroll_line_id == null"
-          set:
-            payroll_line_id: "new.id"
-      on_update:
-        - guard: "new.employee_id == old.employee_id"
-          error: "To put another employee on the sheet, remove this line and add a new one."
-        - guard: "new.days * new.rate + old.commission + new.bonus - new.deduction - new.advance_recovered >= 0"
-          error: "Deductions and the advance taken back cannot be more than the pay."
-        - guard: "new.advance_recovered <= employee.advance_balance + 0.005"
-          error: "That is more than this employee's advance balance."
-        # Never typed: a changed commission is put back.
-        - when: "new.commission != old.commission"
-          do: update
-          table: payroll_lines
-          where: "id == new.id"
-          set:
-            commission: "old.commission"
-      # The work goes back to "not on a sheet", for the next one.
-      on_delete:
-        - do: update
-          table: worker_commissions
-          where: "payroll_line_id == old.id"
-          set:
-            payroll_line_id: "null"
-    # "Pay" on an unpaid line opens a salary payment for what is still owed.
-    convert:
-      - to: salary_payments
-        label: "Pay"
-        icon: cash
-        fields: { payroll_line: id, amount: owed }
     ui:
       standalone: false
       menu: false
@@ -5634,6 +5600,7 @@ tables:
       payment_date: { type: date, required: true, default: today }
       amount:       { type: decimal, required: true, min: 0 }
       note:         { type: text }
+      request_key:  { type: string, unique: true }
     relations:
       payroll_line: { type: belongs_to, table: payroll_lines }
       cash_account: { type: belongs_to, table: cash_accounts }
@@ -5659,7 +5626,7 @@ tables:
           where: "id == new.payroll_line_id"
           set:
             paid_amount: "paid_amount + new.amount"
-            pay_status:  "paid_amount + new.amount >= days * rate + commission + bonus - deduction - advance_recovered - 0.005 ? 'paid' : 'partly_paid'"
+            pay_status:  "paid_amount + new.amount >= (period_days != null ? round(days * rate / period_days, 2) : days * rate) + commission + bonus - deduction - advance_recovered - 0.005 ? 'paid' : 'partly_paid'"
         - do: insert
           table: cash_book
           set:
@@ -5671,12 +5638,13 @@ tables:
             amount_out:      "new.amount"
             base_out:        "new.amount"
         - do: post
+          date: "new.payment_date"
           memo: "concat('Salary paid ', new.payment_no, ' - ', payroll_line.title)"
           lines:
             - { account: "2100",                      debit:  "new.amount" }
             - { account: "cash_account.account_code", credit: "new.amount" }
       on_update:
-        - guard: "new.amount == old.amount && new.payroll_line_id == old.payroll_line_id && new.cash_account_id == old.cash_account_id"
+        - guard: "new.amount == old.amount && new.payroll_line_id == old.payroll_line_id && new.cash_account_id == old.cash_account_id && new.payment_date == old.payment_date"
           error: "To change a payment, delete it and enter it again."
       on_delete:
         - do: update
@@ -5712,6 +5680,7 @@ tables:
           - { block: spacer, size: lg }
           - { block: signatures, names: [Paid by, Employee] }
     ui:
+      form_hide: [request_key]
       standalone: false
       menu: false
       icon: cash

@@ -24,20 +24,9 @@ const { post: postEntry } = require('../ledger.js');
 const { dbErrorMessage } = require('../constraints.js');
 const { levelFor } = require('../permissions.js');
 
-// A related row an action reads. It is fetched only when its foreign key
-// is set, so an optional relation stays optional - and a rule that reads
-// one nobody chose is refused here, in a sentence, at the moment the rule
-// reaches it, rather than as a TypeError three frames down.
-function need(row, table, relation) {
-  if (!row) {
-    throw new Error(`${table} needs a ${relation}: the rules that run when this is saved read from it, and none was chosen`);
-  }
-  return row;
-}
-
 const router = express.Router();
 
-const SELECT_COLUMNS = ["id", "from_date", "note", "pay_basis", "payroll_no", "period", "posted_advance", "posted_commission", "posted_expense", "posted_net", "sheet_date", "status", "to_date", "company_id", "created_at", "updated_at", "COALESCE((SELECT SUM(payroll_lines.advance_recovered) FROM payroll_lines WHERE payroll_lines.payroll_id = payrolls.id), 0) AS advance_total", "COALESCE((SELECT SUM(payroll_lines.bonus) FROM payroll_lines WHERE payroll_lines.payroll_id = payrolls.id), 0) AS bonus_total", "COALESCE((SELECT SUM(payroll_lines.commission) FROM payroll_lines WHERE payroll_lines.payroll_id = payrolls.id), 0) AS commission_total", "COALESCE((SELECT SUM(payroll_lines.deduction) FROM payroll_lines WHERE payroll_lines.payroll_id = payrolls.id), 0) AS deduction_total", "(SELECT COUNT(*) FROM payroll_lines WHERE payroll_lines.payroll_id = payrolls.id) AS employee_count", "COALESCE((SELECT SUM(((((payroll_lines.days * payroll_lines.rate) + payroll_lines.bonus) - payroll_lines.deduction))) FROM payroll_lines WHERE payroll_lines.payroll_id = payrolls.id), 0) AS expense_total", "COALESCE((SELECT SUM(((payroll_lines.days * payroll_lines.rate))) FROM payroll_lines WHERE payroll_lines.payroll_id = payrolls.id), 0) AS gross_total", "COALESCE((SELECT SUM(((((((payroll_lines.days * payroll_lines.rate) + payroll_lines.commission) + payroll_lines.bonus) - payroll_lines.deduction) - payroll_lines.advance_recovered))) FROM payroll_lines WHERE payroll_lines.payroll_id = payrolls.id), 0) AS net_total", "COALESCE((SELECT SUM(((CASE WHEN (((CASE ((((CASE (payroll_lines.pay_status = 'unpaid') WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) OR (((CASE (payroll_lines.pay_status = 'partly_paid') WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0)) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) THEN ((((((payroll_lines.days * payroll_lines.rate) + payroll_lines.commission) + payroll_lines.bonus) - payroll_lines.deduction) - payroll_lines.advance_recovered) - payroll_lines.paid_amount) ELSE 0 END))) FROM payroll_lines WHERE payroll_lines.payroll_id = payrolls.id), 0) AS owed_total", "COALESCE((SELECT SUM(payroll_lines.paid_amount) FROM payroll_lines WHERE payroll_lines.payroll_id = payrolls.id), 0) AS paid_total", "COALESCE((SELECT SUM(((CASE WHEN (((CASE ((((CASE (payroll_lines.pay_status = 'unpaid') WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) OR (((CASE (payroll_lines.pay_status = 'partly_paid') WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0)) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) THEN 1 ELSE 0 END))) FROM payroll_lines WHERE payroll_lines.payroll_id = payrolls.id), 0) AS unpaid_count"];
+const SELECT_COLUMNS = ["id", "from_date", "note", "pay_basis", "payroll_no", "period", "posted_advance", "posted_commission", "posted_expense", "posted_net", "sheet_date", "status", "to_date", "company_id", "created_at", "updated_at", "COALESCE((SELECT SUM(payroll_lines.advance_recovered) FROM payroll_lines WHERE payroll_lines.payroll_id = payrolls.id), 0) AS advance_total", "COALESCE((SELECT SUM(payroll_lines.bonus) FROM payroll_lines WHERE payroll_lines.payroll_id = payrolls.id), 0) AS bonus_total", "COALESCE((SELECT SUM(payroll_lines.commission) FROM payroll_lines WHERE payroll_lines.payroll_id = payrolls.id), 0) AS commission_total", "COALESCE((SELECT SUM(payroll_lines.deduction) FROM payroll_lines WHERE payroll_lines.payroll_id = payrolls.id), 0) AS deduction_total", "(SELECT COUNT(*) FROM payroll_lines WHERE payroll_lines.payroll_id = payrolls.id) AS employee_count", "COALESCE((SELECT SUM(((((CASE WHEN (((CASE (payroll_lines.period_days IS NOT NULL) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) THEN ROUND(CAST((CAST((payroll_lines.days * payroll_lines.rate) AS DOUBLE PRECISION) / payroll_lines.period_days) AS NUMERIC), 2) ELSE (payroll_lines.days * payroll_lines.rate) END) + payroll_lines.bonus) - payroll_lines.deduction))) FROM payroll_lines WHERE payroll_lines.payroll_id = payrolls.id), 0) AS expense_total", "COALESCE((SELECT SUM(((CASE WHEN (((CASE (payroll_lines.period_days IS NOT NULL) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) THEN ROUND(CAST((CAST((payroll_lines.days * payroll_lines.rate) AS DOUBLE PRECISION) / payroll_lines.period_days) AS NUMERIC), 2) ELSE (payroll_lines.days * payroll_lines.rate) END))) FROM payroll_lines WHERE payroll_lines.payroll_id = payrolls.id), 0) AS gross_total", "COALESCE((SELECT SUM(((((((CASE WHEN (((CASE (payroll_lines.period_days IS NOT NULL) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) THEN ROUND(CAST((CAST((payroll_lines.days * payroll_lines.rate) AS DOUBLE PRECISION) / payroll_lines.period_days) AS NUMERIC), 2) ELSE (payroll_lines.days * payroll_lines.rate) END) + payroll_lines.commission) + payroll_lines.bonus) - payroll_lines.deduction) - payroll_lines.advance_recovered))) FROM payroll_lines WHERE payroll_lines.payroll_id = payrolls.id), 0) AS net_total", "COALESCE((SELECT SUM(((CASE WHEN (((CASE ((((CASE (payroll_lines.pay_status = 'unpaid') WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) OR (((CASE (payroll_lines.pay_status = 'partly_paid') WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0)) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) THEN ((((((CASE WHEN (((CASE (payroll_lines.period_days IS NOT NULL) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) THEN ROUND(CAST((CAST((payroll_lines.days * payroll_lines.rate) AS DOUBLE PRECISION) / payroll_lines.period_days) AS NUMERIC), 2) ELSE (payroll_lines.days * payroll_lines.rate) END) + payroll_lines.commission) + payroll_lines.bonus) - payroll_lines.deduction) - payroll_lines.advance_recovered) - payroll_lines.paid_amount) ELSE 0 END))) FROM payroll_lines WHERE payroll_lines.payroll_id = payrolls.id), 0) AS owed_total", "COALESCE((SELECT SUM(payroll_lines.paid_amount) FROM payroll_lines WHERE payroll_lines.payroll_id = payrolls.id), 0) AS paid_total", "COALESCE((SELECT SUM(((CASE WHEN (((CASE ((((CASE (payroll_lines.pay_status = 'unpaid') WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) OR (((CASE (payroll_lines.pay_status = 'partly_paid') WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0)) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) THEN 1 ELSE 0 END))) FROM payroll_lines WHERE payroll_lines.payroll_id = payrolls.id), 0) AS unpaid_count"];
 const WRITABLE_COLUMNS = ["from_date", "note", "pay_basis", "period", "posted_advance", "posted_commission", "posted_expense", "posted_net", "sheet_date", "status", "to_date"];
 
 // Optional text an untouched input sent as "" is stored as NULL: "" is a
@@ -87,6 +76,7 @@ function companyWhere(req, where, params, prefix) {
   where.push(`${prefix ?? ''}company_id = ?`);
   params.push(req.company.id);
 }
+const payrollSheets = require('../payroll-sheets.js');
 const SELECT_SQL = `SELECT ${SELECT_COLUMNS.join(', ')} FROM payrolls`;
 
 
@@ -128,25 +118,10 @@ function requireLinePermission(role, verbs) {
 // has already spent.
 // ---------------------------------------------------------------------
 
-const PAYROLL_LINES_WRITABLE = ["advance_recovered", "bonus", "commission", "days", "deduction", "paid_advance", "paid_amount", "pay_status", "rate", "employee_id"];
+const PAYROLL_LINES_WRITABLE = ["advance_recovered", "bonus", "commission", "days", "deduction", "eligible_days", "paid_advance", "paid_amount", "pay_status", "period_days", "rate", "employee_id"];
 // Written from the document, never from the body.
 const PAYROLL_LINES_COMPANY = ["company_id"];
-const PAYROLL_LINES_SELECT = ["id", "advance_recovered", "bonus", "commission", "days", "deduction", "paid_advance", "paid_amount", "pay_status", "rate", "company_id", "employee_id", "payroll_id", "created_at", "updated_at", "(CASE WHEN (((CASE (payroll_lines.pay_status <> 'draft') WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) THEN (((((payroll_lines.days * payroll_lines.rate) + payroll_lines.commission) + payroll_lines.bonus) - payroll_lines.deduction) - payroll_lines.advance_recovered) ELSE 0 END) AS earned", "(payroll_lines.days * payroll_lines.rate) AS gross_pay", "(((((payroll_lines.days * payroll_lines.rate) + payroll_lines.commission) + payroll_lines.bonus) - payroll_lines.deduction) - payroll_lines.advance_recovered) AS net_pay", "(CASE WHEN (((CASE ((((CASE (payroll_lines.pay_status = 'unpaid') WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) OR (((CASE (payroll_lines.pay_status = 'partly_paid') WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0)) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) THEN ((((((payroll_lines.days * payroll_lines.rate) + payroll_lines.commission) + payroll_lines.bonus) - payroll_lines.deduction) - payroll_lines.advance_recovered) - payroll_lines.paid_amount) ELSE 0 END) AS owed", "(((payroll_lines.days * payroll_lines.rate) + payroll_lines.bonus) - payroll_lines.deduction) AS salary_cost", "(COALESCE(CAST((SELECT employees.name FROM employees WHERE employees.id = payroll_lines.employee_id) AS TEXT), '') || COALESCE(CAST(' - ' AS TEXT), '') || COALESCE(CAST((SELECT payrolls.period FROM payrolls WHERE payrolls.id = payroll_lines.payroll_id) AS TEXT), '')) AS title", "(CASE WHEN (((CASE ((((CASE (payroll_lines.pay_status = 'unpaid') WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) OR (((CASE (payroll_lines.pay_status = 'partly_paid') WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0)) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) THEN 1 ELSE 0 END) AS unpaid_flag", "(SELECT employees.name FROM employees WHERE employees.id = payroll_lines.employee_id) AS employee_label", "(SELECT payrolls.period FROM payrolls WHERE payrolls.id = payroll_lines.payroll_id) AS payroll_label"];
-
-// The child's schema defaults. They reach SQLite through each column's
-// own DEFAULT clause either way; what they are needed for HERE is the
-// row a line's own actions read. A line saved without a discount left
-// `new.discount` undefined, and the posting rule that added it to the
-// amount got NaN.
-const PAYROLL_LINES_DEFAULTS = {
-  advance_recovered: 0,
-  bonus: 0,
-  commission: 0,
-  deduction: 0,
-  paid_advance: 0,
-  paid_amount: 0,
-  pay_status: "draft",
-};
+const PAYROLL_LINES_SELECT = ["id", "advance_recovered", "bonus", "commission", "days", "deduction", "eligible_days", "paid_advance", "paid_amount", "pay_status", "period_days", "rate", "company_id", "employee_id", "payroll_id", "created_at", "updated_at", "(CASE WHEN (((CASE (payroll_lines.pay_status <> 'draft') WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) THEN (((((CASE WHEN (((CASE (payroll_lines.period_days IS NOT NULL) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) THEN ROUND(CAST((CAST((payroll_lines.days * payroll_lines.rate) AS DOUBLE PRECISION) / payroll_lines.period_days) AS NUMERIC), 2) ELSE (payroll_lines.days * payroll_lines.rate) END) + payroll_lines.commission) + payroll_lines.bonus) - payroll_lines.deduction) - payroll_lines.advance_recovered) ELSE 0 END) AS earned", "(CASE WHEN (((CASE (payroll_lines.period_days IS NOT NULL) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) THEN ROUND(CAST((CAST((payroll_lines.days * payroll_lines.rate) AS DOUBLE PRECISION) / payroll_lines.period_days) AS NUMERIC), 2) ELSE (payroll_lines.days * payroll_lines.rate) END) AS gross_pay", "(((((CASE WHEN (((CASE (payroll_lines.period_days IS NOT NULL) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) THEN ROUND(CAST((CAST((payroll_lines.days * payroll_lines.rate) AS DOUBLE PRECISION) / payroll_lines.period_days) AS NUMERIC), 2) ELSE (payroll_lines.days * payroll_lines.rate) END) + payroll_lines.commission) + payroll_lines.bonus) - payroll_lines.deduction) - payroll_lines.advance_recovered) AS net_pay", "(CASE WHEN (((CASE ((((CASE (payroll_lines.pay_status = 'unpaid') WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) OR (((CASE (payroll_lines.pay_status = 'partly_paid') WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0)) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) THEN ((((((CASE WHEN (((CASE (payroll_lines.period_days IS NOT NULL) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) THEN ROUND(CAST((CAST((payroll_lines.days * payroll_lines.rate) AS DOUBLE PRECISION) / payroll_lines.period_days) AS NUMERIC), 2) ELSE (payroll_lines.days * payroll_lines.rate) END) + payroll_lines.commission) + payroll_lines.bonus) - payroll_lines.deduction) - payroll_lines.advance_recovered) - payroll_lines.paid_amount) ELSE 0 END) AS owed", "(((CASE WHEN (((CASE (payroll_lines.period_days IS NOT NULL) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) THEN ROUND(CAST((CAST((payroll_lines.days * payroll_lines.rate) AS DOUBLE PRECISION) / payroll_lines.period_days) AS NUMERIC), 2) ELSE (payroll_lines.days * payroll_lines.rate) END) + payroll_lines.bonus) - payroll_lines.deduction) AS salary_cost", "(COALESCE(CAST((SELECT employees.name FROM employees WHERE employees.id = payroll_lines.employee_id) AS TEXT), '') || COALESCE(CAST(' - ' AS TEXT), '') || COALESCE(CAST((SELECT payrolls.period FROM payrolls WHERE payrolls.id = payroll_lines.payroll_id) AS TEXT), '')) AS title", "(CASE WHEN (((CASE ((((CASE (payroll_lines.pay_status = 'unpaid') WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) OR (((CASE (payroll_lines.pay_status = 'partly_paid') WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0)) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) THEN 1 ELSE 0 END) AS unpaid_flag", "(SELECT employees.name FROM employees WHERE employees.id = payroll_lines.employee_id) AS employee_label", "(SELECT payrolls.period FROM payrolls WHERE payrolls.id = payroll_lines.payroll_id) AS payroll_label"];
 
 function readLines(body) {
   const raw = body["payroll_lines"];
@@ -201,9 +176,6 @@ async function insertLine(parentId, line, postUser, postCompany) {
     const wrong = await lineCrossCompany(body, body.company_id);
     if (wrong) throw new Error(wrong);
   }
-  for (const [column, value] of Object.entries(PAYROLL_LINES_DEFAULTS)) {
-    if (body[column] === undefined || body[column] === null) body[column] = value;
-  }
 
   const fields = PAYROLL_LINES_WRITABLE.filter((c) => body[c] !== undefined)
     .concat(PAYROLL_LINES_COMPANY);
@@ -211,27 +183,7 @@ async function insertLine(parentId, line, postUser, postCompany) {
   const placeholders = fields.map(() => '?').join(', ');
   const values = fields.map((c) => toSQLite(body[c]));
 
-  const newRow = body;
-  const employee = newRow?.employee_id == null ? null : await db.get("SELECT id, active, code, father_name, hire_date, is_delivery_worker, name, note, pay_basis, pay_rate, phone, position, company_id, created_at, updated_at, (COALESCE((SELECT SUM(salary_advances.amount) FROM salary_advances WHERE salary_advances.employee_id = employees.id), 0) - COALESCE((SELECT SUM(payroll_lines.paid_advance) FROM payroll_lines WHERE payroll_lines.employee_id = employees.id), 0)) AS advance_balance, COALESCE((SELECT SUM(salary_advances.amount) FROM salary_advances WHERE salary_advances.employee_id = employees.id), 0) AS advances_given, COALESCE((SELECT SUM(((CASE WHEN (((CASE ((((CASE (worker_commissions.payroll_line_id IS NULL) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) AND (((CASE (NOT ((worker_commissions.transferred) <> 0)) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0)) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) THEN worker_commissions.commission ELSE 0 END))) FROM worker_commissions WHERE worker_commissions.employee_id = employees.id), 0) AS commission_due, COALESCE((SELECT SUM(worker_commissions.commission) FROM worker_commissions WHERE worker_commissions.employee_id = employees.id), 0) AS commission_earned, (CASE WHEN (((CASE (employees.pay_basis = 'monthly') WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) THEN ROUND(CAST((CAST(employees.pay_rate AS DOUBLE PRECISION) / 30) AS NUMERIC), 2) ELSE (CASE WHEN (((CASE (employees.pay_basis = 'weekly') WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) THEN ROUND(CAST((CAST(employees.pay_rate AS DOUBLE PRECISION) / 7) AS NUMERIC), 2) ELSE employees.pay_rate END) END) AS day_rate, (CASE (COALESCE((SELECT SUM(((CASE WHEN (((CASE ((((CASE (payroll_lines.pay_status = 'unpaid') WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) OR (((CASE (payroll_lines.pay_status = 'partly_paid') WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0)) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) THEN ((((((payroll_lines.days * payroll_lines.rate) + payroll_lines.commission) + payroll_lines.bonus) - payroll_lines.deduction) - payroll_lines.advance_recovered) - payroll_lines.paid_amount) ELSE 0 END))) FROM payroll_lines WHERE payroll_lines.employee_id = employees.id), 0) > 0.005) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END) AS owes_salary, COALESCE((SELECT SUM(((CASE WHEN (((CASE ((((CASE (payroll_lines.pay_status = 'unpaid') WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) OR (((CASE (payroll_lines.pay_status = 'partly_paid') WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0)) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) THEN ((((((payroll_lines.days * payroll_lines.rate) + payroll_lines.commission) + payroll_lines.bonus) - payroll_lines.deduction) - payroll_lines.advance_recovered) - payroll_lines.paid_amount) ELSE 0 END))) FROM payroll_lines WHERE payroll_lines.employee_id = employees.id), 0) AS salary_owed, COALESCE((SELECT SUM(((CASE WHEN (((CASE (payroll_lines.pay_status <> 'draft') WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) THEN (((((payroll_lines.days * payroll_lines.rate) + payroll_lines.commission) + payroll_lines.bonus) - payroll_lines.deduction) - payroll_lines.advance_recovered) ELSE 0 END))) FROM payroll_lines WHERE payroll_lines.employee_id = employees.id), 0) AS total_earned, COALESCE((SELECT SUM(payroll_lines.paid_amount) FROM payroll_lines WHERE payroll_lines.employee_id = employees.id), 0) AS total_paid, COALESCE((SELECT SUM(((CASE WHEN (((CASE ((((CASE (payroll_lines.pay_status = 'unpaid') WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) OR (((CASE (payroll_lines.pay_status = 'partly_paid') WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0)) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) THEN 1 ELSE 0 END))) FROM payroll_lines WHERE payroll_lines.employee_id = employees.id), 0) AS unpaid_sheets, (CASE WHEN (((CASE (employees.pay_basis = 'monthly') WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) THEN 30 ELSE (CASE WHEN (((CASE (employees.pay_basis = 'weekly') WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) THEN 7 ELSE 0 END) END) AS usual_days FROM employees WHERE id = ?", [newRow.employee_id]);
-  const payroll = newRow?.payroll_id == null ? null : await db.get('SELECT * FROM payrolls WHERE id = ?', [newRow.payroll_id]);
-  if (!((((need(employee, "payroll_lines", "employee").pay_basis === need(payroll, "payroll_lines", "payroll").pay_basis) || (need(employee, "payroll_lines", "employee").pay_basis === "daily")) || (need(employee, "payroll_lines", "employee").pay_basis === "hourly")))) {
-    throw new Error("This employee is paid by another period: put them on a sheet of their own pay basis (monthly or weekly).");
-  }
-  if (!(((((((newRow.days * newRow.rate) + need(employee, "payroll_lines", "employee").commission_due) + newRow.bonus) - newRow.deduction) - newRow.advance_recovered) >= 0))) {
-    throw new Error("Deductions and the advance taken back cannot be more than the pay.");
-  }
-  if (!((newRow.advance_recovered <= (need(employee, "payroll_lines", "employee").advance_balance + 0.005)))) {
-    throw new Error("That is more than this employee's advance balance.");
-  }
-
   const info = await db.run(`INSERT INTO payroll_lines (${fields.join(', ')}) VALUES (${placeholders})`, values);
-  // The line now has an id, and its own actions are entitled to it -
-  // the same rule the standalone create route follows. A line that
-  // copies a cost onto itself, or writes a register entry naming the
-  // line that caused it, addresses no row at all without this.
-  newRow.id = info.lastInsertRowid;
-      await db.run("UPDATE payroll_lines SET commission = CAST(? AS DOUBLE PRECISION) WHERE (((CASE (id = CAST(? AS INTEGER)) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0)", [need(employee, "payroll_lines", "employee").commission_due, newRow.id]);
-      await db.run("UPDATE worker_commissions SET payroll_line_id = CAST(? AS INTEGER) WHERE (((CASE ((((CASE (employee_id = CAST(? AS INTEGER)) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) AND (((CASE (payroll_line_id IS NULL) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0)) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0)", [newRow.id, newRow.employee_id]);
   return info;
 }
 
@@ -249,27 +201,13 @@ async function updateLine(oldRow, line, postUser, postCompany) {
   const fields = PAYROLL_LINES_WRITABLE.filter((c) => body[c] !== undefined);
   if (fields.length === 0) return;
 
-  const newRow = { ...oldRow, ...body };
-  const employee = newRow?.employee_id == null ? null : await db.get("SELECT id, active, code, father_name, hire_date, is_delivery_worker, name, note, pay_basis, pay_rate, phone, position, company_id, created_at, updated_at, (COALESCE((SELECT SUM(salary_advances.amount) FROM salary_advances WHERE salary_advances.employee_id = employees.id), 0) - COALESCE((SELECT SUM(payroll_lines.paid_advance) FROM payroll_lines WHERE payroll_lines.employee_id = employees.id), 0)) AS advance_balance, COALESCE((SELECT SUM(salary_advances.amount) FROM salary_advances WHERE salary_advances.employee_id = employees.id), 0) AS advances_given, COALESCE((SELECT SUM(((CASE WHEN (((CASE ((((CASE (worker_commissions.payroll_line_id IS NULL) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) AND (((CASE (NOT ((worker_commissions.transferred) <> 0)) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0)) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) THEN worker_commissions.commission ELSE 0 END))) FROM worker_commissions WHERE worker_commissions.employee_id = employees.id), 0) AS commission_due, COALESCE((SELECT SUM(worker_commissions.commission) FROM worker_commissions WHERE worker_commissions.employee_id = employees.id), 0) AS commission_earned, (CASE WHEN (((CASE (employees.pay_basis = 'monthly') WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) THEN ROUND(CAST((CAST(employees.pay_rate AS DOUBLE PRECISION) / 30) AS NUMERIC), 2) ELSE (CASE WHEN (((CASE (employees.pay_basis = 'weekly') WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) THEN ROUND(CAST((CAST(employees.pay_rate AS DOUBLE PRECISION) / 7) AS NUMERIC), 2) ELSE employees.pay_rate END) END) AS day_rate, (CASE (COALESCE((SELECT SUM(((CASE WHEN (((CASE ((((CASE (payroll_lines.pay_status = 'unpaid') WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) OR (((CASE (payroll_lines.pay_status = 'partly_paid') WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0)) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) THEN ((((((payroll_lines.days * payroll_lines.rate) + payroll_lines.commission) + payroll_lines.bonus) - payroll_lines.deduction) - payroll_lines.advance_recovered) - payroll_lines.paid_amount) ELSE 0 END))) FROM payroll_lines WHERE payroll_lines.employee_id = employees.id), 0) > 0.005) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END) AS owes_salary, COALESCE((SELECT SUM(((CASE WHEN (((CASE ((((CASE (payroll_lines.pay_status = 'unpaid') WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) OR (((CASE (payroll_lines.pay_status = 'partly_paid') WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0)) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) THEN ((((((payroll_lines.days * payroll_lines.rate) + payroll_lines.commission) + payroll_lines.bonus) - payroll_lines.deduction) - payroll_lines.advance_recovered) - payroll_lines.paid_amount) ELSE 0 END))) FROM payroll_lines WHERE payroll_lines.employee_id = employees.id), 0) AS salary_owed, COALESCE((SELECT SUM(((CASE WHEN (((CASE (payroll_lines.pay_status <> 'draft') WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) THEN (((((payroll_lines.days * payroll_lines.rate) + payroll_lines.commission) + payroll_lines.bonus) - payroll_lines.deduction) - payroll_lines.advance_recovered) ELSE 0 END))) FROM payroll_lines WHERE payroll_lines.employee_id = employees.id), 0) AS total_earned, COALESCE((SELECT SUM(payroll_lines.paid_amount) FROM payroll_lines WHERE payroll_lines.employee_id = employees.id), 0) AS total_paid, COALESCE((SELECT SUM(((CASE WHEN (((CASE ((((CASE (payroll_lines.pay_status = 'unpaid') WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) OR (((CASE (payroll_lines.pay_status = 'partly_paid') WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0)) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) THEN 1 ELSE 0 END))) FROM payroll_lines WHERE payroll_lines.employee_id = employees.id), 0) AS unpaid_sheets, (CASE WHEN (((CASE (employees.pay_basis = 'monthly') WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) THEN 30 ELSE (CASE WHEN (((CASE (employees.pay_basis = 'weekly') WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) THEN 7 ELSE 0 END) END) AS usual_days FROM employees WHERE id = ?", [newRow.employee_id]);
-  if (!((newRow.employee_id === oldRow.employee_id))) {
-    throw new Error("To put another employee on the sheet, remove this line and add a new one.");
-  }
-  if (!(((((((newRow.days * newRow.rate) + oldRow.commission) + newRow.bonus) - newRow.deduction) - newRow.advance_recovered) >= 0))) {
-    throw new Error("Deductions and the advance taken back cannot be more than the pay.");
-  }
-  if (!((newRow.advance_recovered <= (need(employee, "payroll_lines", "employee").advance_balance + 0.005)))) {
-    throw new Error("That is more than this employee's advance balance.");
-  }
-
   const assignments = fields.map((c) => `${c} = ?`).join(', ');
   const values = fields.map((c) => toSQLite(body[c]));
   await db.run(`UPDATE payroll_lines SET ${assignments} WHERE id = ?`, [...values, oldRow.id]);
-      if ((newRow.commission !== oldRow.commission)) await db.run("UPDATE payroll_lines SET commission = CAST(? AS DOUBLE PRECISION) WHERE (((CASE (id = CAST(? AS INTEGER)) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0)", [oldRow.commission, newRow.id]);
 }
 
 async function deleteLine(oldRow, postUser, postCompany) {
   await db.run(`DELETE FROM payroll_lines WHERE id = ?`, [oldRow.id]);
-      await db.run("UPDATE worker_commissions SET payroll_line_id = NULL WHERE (((CASE (payroll_line_id = CAST(? AS INTEGER)) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0)", [oldRow.id]);
 }
 
 // syncLines reconciles a document's lines with the array the client sent.
@@ -597,6 +535,8 @@ router.post('/', async (req, res) => {
   try {
     const txn = async () => {
     return db.tx(async () => {
+      requireLinePermission(req.user.role, ['create']);
+      lines = await payrollSheets.prepareSheet(req.company.id, body, lines);
       // Allocated here, inside the transaction, so a failure anywhere
       // below rolls the counter back with the row. A number is never
       // burned by a record that was not created.
@@ -698,6 +638,8 @@ router.put('/:id', async (req, res) => {
     // Header and lines move together or not at all.
     const txn = async () => {
     return db.tx(async () => {
+      requireLinePermission(req.user.role, ['update']);
+      lines = await payrollSheets.prepareSheet(req.company.id, body, lines, oldRow.id);
       // A lines-only save sends no header fields, which is a legitimate
       // edit rather than an empty one - and an UPDATE with no assignments
       // is not valid SQL.
@@ -714,10 +656,11 @@ router.put('/:id', async (req, res) => {
       // rejects unwinds this read along with everything else.
       newRow = await db.get(`${SELECT_SQL} WHERE id = ?`, [oldRow.id]);
       if (((newRow.status === "approved") && (oldRow.status === "draft"))) await db.run("UPDATE payrolls SET posted_advance = CAST(? AS DOUBLE PRECISION), posted_commission = CAST(? AS DOUBLE PRECISION), posted_expense = CAST(? AS DOUBLE PRECISION), posted_net = CAST(? AS DOUBLE PRECISION) WHERE (((CASE (id = CAST(? AS INTEGER)) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0)", [newRow.advance_total, newRow.commission_total, newRow.expense_total, newRow.net_total, newRow.id]);
-      if (((newRow.status === "approved") && (oldRow.status === "draft"))) await db.run("UPDATE payroll_lines SET paid_advance = advance_recovered, pay_status = (CASE WHEN (((CASE ((((((days * rate) + commission) + bonus) - deduction) - advance_recovered) > 0.005) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) THEN 'unpaid' ELSE 'paid' END) WHERE (((CASE (payroll_id = CAST(? AS INTEGER)) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0)", [newRow.id]);
+      if (((newRow.status === "approved") && (oldRow.status === "draft"))) await db.run("UPDATE payroll_lines SET paid_advance = advance_recovered, pay_status = (CASE WHEN (((CASE ((((((CASE WHEN (((CASE (period_days IS NOT NULL) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) THEN ROUND(CAST((CAST((days * rate) AS DOUBLE PRECISION) / period_days) AS NUMERIC), 2) ELSE (days * rate) END) + commission) + bonus) - deduction) - advance_recovered) > 0.005) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) THEN 'unpaid' ELSE 'paid' END) WHERE (((CASE (payroll_id = CAST(? AS INTEGER)) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0)", [newRow.id]);
       if (((newRow.status === "draft") && (oldRow.status === "approved"))) await db.run("UPDATE payroll_lines SET paid_advance = 0, pay_status = 'draft' WHERE (((CASE (payroll_id = CAST(? AS INTEGER)) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0)", [newRow.id]);
       if (((newRow.status === "draft") && (oldRow.status === "approved"))) await db.run("UPDATE payrolls SET posted_advance = 0, posted_commission = 0, posted_expense = 0, posted_net = 0 WHERE (((CASE (id = CAST(? AS INTEGER)) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0)", [newRow.id]);
-      if (((newRow.status === "approved") && (oldRow.status === "draft"))) await postEntry({
+      if ((((newRow.status === "approved") && (oldRow.status === "draft")) && ((((newRow.expense_total !== 0) || (newRow.commission_total > 0)) || (newRow.advance_total > 0)) || (newRow.net_total > 0)))) await postEntry({
+        date: newRow.sheet_date,
         memo: ["Salaries ", newRow.period, " - ", newRow.payroll_no].join(''),
         sourceTable: "payrolls",
         sourceId: newRow.id,
@@ -733,13 +676,14 @@ router.put('/:id', async (req, res) => {
         // strings - and post() refuses the whole entry if they do not
         // balance, which rolls back the write that triggered it.
         lines: [
-          { account: "6200", debit: newRow.expense_total },
+          { account: "6200", debit: ((newRow.expense_total > 0) ? newRow.expense_total : 0) },
+          { account: "6200", credit: ((newRow.expense_total < 0) ? (0 - newRow.expense_total) : 0) },
           { account: "2150", debit: newRow.commission_total },
           { account: "1250", credit: newRow.advance_total },
           { account: "2100", credit: newRow.net_total },
         ],
       });
-      if (((newRow.status === "draft") && (oldRow.status === "approved"))) await postEntry({
+      if ((((newRow.status === "draft") && (oldRow.status === "approved")) && ((((oldRow.posted_expense !== 0) || (oldRow.posted_commission > 0)) || (oldRow.posted_advance > 0)) || (oldRow.posted_net > 0)))) await postEntry({
         memo: ["Salary sheet approval undone ", newRow.payroll_no].join(''),
         sourceTable: "payrolls",
         sourceId: newRow.id,
@@ -757,7 +701,8 @@ router.put('/:id', async (req, res) => {
         lines: [
           { account: "2100", debit: oldRow.posted_net },
           { account: "1250", debit: oldRow.posted_advance },
-          { account: "6200", credit: oldRow.posted_expense },
+          { account: "6200", credit: ((oldRow.posted_expense > 0) ? oldRow.posted_expense : 0) },
+          { account: "6200", debit: ((oldRow.posted_expense < 0) ? (0 - oldRow.posted_expense) : 0) },
           { account: "2150", credit: oldRow.posted_commission },
         ],
       });
@@ -850,7 +795,7 @@ const TRANSITIONS = [
     from: "draft",
     to: "approved",
     label: "Approve",
-    guard: (record, user) => ((((record.employee_count > 0) && ((record.expense_total + record.commission_total) > 0)) && (record.net_total >= 0))),
+    guard: (record, user) => ((record.employee_count > 0)),
     error: "A salary sheet needs at least one employee, and deductions and advances cannot be more than the pay.",
   },
   {
@@ -865,8 +810,6 @@ const TRANSITIONS = [
     from: "draft",
     to: "cancelled",
     label: "Cancel",
-    guard: (record, user) => ((record.employee_count === 0)),
-    error: "Remove the lines first.",
   },
 ];
 
@@ -950,16 +893,18 @@ router.post('/:id/transition', async (req, res) => {
     let newRow = { ...oldRow, ...values, status: to };
     const txn = async () => {
     return db.tx(async () => {
+      await payrollSheets.applyTransition(req.company.id, record.id, from, to);
       await db.run(`UPDATE payrolls SET ${setSql} WHERE id = ?`, [...setParams, req.params.id]);
       // The steps below read a computed field off `new`, so the row is
       // re-read with its full SELECT now that the state has changed.
       // Inside the transaction: what they see is what will be committed.
       newRow = await db.get(`${SELECT_SQL} WHERE id = ?`, [req.params.id]);
       if (((newRow.status === "approved") && (oldRow.status === "draft"))) await db.run("UPDATE payrolls SET posted_advance = CAST(? AS DOUBLE PRECISION), posted_commission = CAST(? AS DOUBLE PRECISION), posted_expense = CAST(? AS DOUBLE PRECISION), posted_net = CAST(? AS DOUBLE PRECISION) WHERE (((CASE (id = CAST(? AS INTEGER)) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0)", [newRow.advance_total, newRow.commission_total, newRow.expense_total, newRow.net_total, newRow.id]);
-      if (((newRow.status === "approved") && (oldRow.status === "draft"))) await db.run("UPDATE payroll_lines SET paid_advance = advance_recovered, pay_status = (CASE WHEN (((CASE ((((((days * rate) + commission) + bonus) - deduction) - advance_recovered) > 0.005) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) THEN 'unpaid' ELSE 'paid' END) WHERE (((CASE (payroll_id = CAST(? AS INTEGER)) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0)", [newRow.id]);
+      if (((newRow.status === "approved") && (oldRow.status === "draft"))) await db.run("UPDATE payroll_lines SET paid_advance = advance_recovered, pay_status = (CASE WHEN (((CASE ((((((CASE WHEN (((CASE (period_days IS NOT NULL) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) THEN ROUND(CAST((CAST((days * rate) AS DOUBLE PRECISION) / period_days) AS NUMERIC), 2) ELSE (days * rate) END) + commission) + bonus) - deduction) - advance_recovered) > 0.005) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) THEN 'unpaid' ELSE 'paid' END) WHERE (((CASE (payroll_id = CAST(? AS INTEGER)) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0)", [newRow.id]);
       if (((newRow.status === "draft") && (oldRow.status === "approved"))) await db.run("UPDATE payroll_lines SET paid_advance = 0, pay_status = 'draft' WHERE (((CASE (payroll_id = CAST(? AS INTEGER)) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0)", [newRow.id]);
       if (((newRow.status === "draft") && (oldRow.status === "approved"))) await db.run("UPDATE payrolls SET posted_advance = 0, posted_commission = 0, posted_expense = 0, posted_net = 0 WHERE (((CASE (id = CAST(? AS INTEGER)) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0)", [newRow.id]);
-      if (((newRow.status === "approved") && (oldRow.status === "draft"))) await postEntry({
+      if ((((newRow.status === "approved") && (oldRow.status === "draft")) && ((((newRow.expense_total !== 0) || (newRow.commission_total > 0)) || (newRow.advance_total > 0)) || (newRow.net_total > 0)))) await postEntry({
+        date: newRow.sheet_date,
         memo: ["Salaries ", newRow.period, " - ", newRow.payroll_no].join(''),
         sourceTable: "payrolls",
         sourceId: newRow.id,
@@ -975,13 +920,14 @@ router.post('/:id/transition', async (req, res) => {
         // strings - and post() refuses the whole entry if they do not
         // balance, which rolls back the write that triggered it.
         lines: [
-          { account: "6200", debit: newRow.expense_total },
+          { account: "6200", debit: ((newRow.expense_total > 0) ? newRow.expense_total : 0) },
+          { account: "6200", credit: ((newRow.expense_total < 0) ? (0 - newRow.expense_total) : 0) },
           { account: "2150", debit: newRow.commission_total },
           { account: "1250", credit: newRow.advance_total },
           { account: "2100", credit: newRow.net_total },
         ],
       });
-      if (((newRow.status === "draft") && (oldRow.status === "approved"))) await postEntry({
+      if ((((newRow.status === "draft") && (oldRow.status === "approved")) && ((((oldRow.posted_expense !== 0) || (oldRow.posted_commission > 0)) || (oldRow.posted_advance > 0)) || (oldRow.posted_net > 0)))) await postEntry({
         memo: ["Salary sheet approval undone ", newRow.payroll_no].join(''),
         sourceTable: "payrolls",
         sourceId: newRow.id,
@@ -999,7 +945,8 @@ router.post('/:id/transition', async (req, res) => {
         lines: [
           { account: "2100", debit: oldRow.posted_net },
           { account: "1250", debit: oldRow.posted_advance },
-          { account: "6200", credit: oldRow.posted_expense },
+          { account: "6200", credit: ((oldRow.posted_expense > 0) ? oldRow.posted_expense : 0) },
+          { account: "6200", debit: ((oldRow.posted_expense < 0) ? (0 - oldRow.posted_expense) : 0) },
           { account: "2150", credit: oldRow.posted_commission },
         ],
       });
@@ -1023,7 +970,7 @@ router.post('/:id/transition', async (req, res) => {
   }
 });
 
-const payrollLinesColumns = ["id", "advance_recovered", "bonus", "commission", "days", "deduction", "paid_advance", "paid_amount", "pay_status", "rate", "company_id", "employee_id", "payroll_id", "created_at", "updated_at", "(CASE WHEN (((CASE (payroll_lines.pay_status <> 'draft') WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) THEN (((((payroll_lines.days * payroll_lines.rate) + payroll_lines.commission) + payroll_lines.bonus) - payroll_lines.deduction) - payroll_lines.advance_recovered) ELSE 0 END) AS earned", "(payroll_lines.days * payroll_lines.rate) AS gross_pay", "(((((payroll_lines.days * payroll_lines.rate) + payroll_lines.commission) + payroll_lines.bonus) - payroll_lines.deduction) - payroll_lines.advance_recovered) AS net_pay", "(CASE WHEN (((CASE ((((CASE (payroll_lines.pay_status = 'unpaid') WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) OR (((CASE (payroll_lines.pay_status = 'partly_paid') WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0)) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) THEN ((((((payroll_lines.days * payroll_lines.rate) + payroll_lines.commission) + payroll_lines.bonus) - payroll_lines.deduction) - payroll_lines.advance_recovered) - payroll_lines.paid_amount) ELSE 0 END) AS owed", "(((payroll_lines.days * payroll_lines.rate) + payroll_lines.bonus) - payroll_lines.deduction) AS salary_cost", "(COALESCE(CAST((SELECT employees.name FROM employees WHERE employees.id = payroll_lines.employee_id) AS TEXT), '') || COALESCE(CAST(' - ' AS TEXT), '') || COALESCE(CAST((SELECT payrolls.period FROM payrolls WHERE payrolls.id = payroll_lines.payroll_id) AS TEXT), '')) AS title", "(CASE WHEN (((CASE ((((CASE (payroll_lines.pay_status = 'unpaid') WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) OR (((CASE (payroll_lines.pay_status = 'partly_paid') WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0)) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) THEN 1 ELSE 0 END) AS unpaid_flag", "(SELECT employees.name FROM employees WHERE employees.id = payroll_lines.employee_id) AS employee_label", "(SELECT payrolls.period FROM payrolls WHERE payrolls.id = payroll_lines.payroll_id) AS payroll_label"];
+const payrollLinesColumns = ["id", "advance_recovered", "bonus", "commission", "days", "deduction", "eligible_days", "paid_advance", "paid_amount", "pay_status", "period_days", "rate", "company_id", "employee_id", "payroll_id", "created_at", "updated_at", "(CASE WHEN (((CASE (payroll_lines.pay_status <> 'draft') WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) THEN (((((CASE WHEN (((CASE (payroll_lines.period_days IS NOT NULL) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) THEN ROUND(CAST((CAST((payroll_lines.days * payroll_lines.rate) AS DOUBLE PRECISION) / payroll_lines.period_days) AS NUMERIC), 2) ELSE (payroll_lines.days * payroll_lines.rate) END) + payroll_lines.commission) + payroll_lines.bonus) - payroll_lines.deduction) - payroll_lines.advance_recovered) ELSE 0 END) AS earned", "(CASE WHEN (((CASE (payroll_lines.period_days IS NOT NULL) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) THEN ROUND(CAST((CAST((payroll_lines.days * payroll_lines.rate) AS DOUBLE PRECISION) / payroll_lines.period_days) AS NUMERIC), 2) ELSE (payroll_lines.days * payroll_lines.rate) END) AS gross_pay", "(((((CASE WHEN (((CASE (payroll_lines.period_days IS NOT NULL) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) THEN ROUND(CAST((CAST((payroll_lines.days * payroll_lines.rate) AS DOUBLE PRECISION) / payroll_lines.period_days) AS NUMERIC), 2) ELSE (payroll_lines.days * payroll_lines.rate) END) + payroll_lines.commission) + payroll_lines.bonus) - payroll_lines.deduction) - payroll_lines.advance_recovered) AS net_pay", "(CASE WHEN (((CASE ((((CASE (payroll_lines.pay_status = 'unpaid') WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) OR (((CASE (payroll_lines.pay_status = 'partly_paid') WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0)) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) THEN ((((((CASE WHEN (((CASE (payroll_lines.period_days IS NOT NULL) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) THEN ROUND(CAST((CAST((payroll_lines.days * payroll_lines.rate) AS DOUBLE PRECISION) / payroll_lines.period_days) AS NUMERIC), 2) ELSE (payroll_lines.days * payroll_lines.rate) END) + payroll_lines.commission) + payroll_lines.bonus) - payroll_lines.deduction) - payroll_lines.advance_recovered) - payroll_lines.paid_amount) ELSE 0 END) AS owed", "(((CASE WHEN (((CASE (payroll_lines.period_days IS NOT NULL) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) THEN ROUND(CAST((CAST((payroll_lines.days * payroll_lines.rate) AS DOUBLE PRECISION) / payroll_lines.period_days) AS NUMERIC), 2) ELSE (payroll_lines.days * payroll_lines.rate) END) + payroll_lines.bonus) - payroll_lines.deduction) AS salary_cost", "(COALESCE(CAST((SELECT employees.name FROM employees WHERE employees.id = payroll_lines.employee_id) AS TEXT), '') || COALESCE(CAST(' - ' AS TEXT), '') || COALESCE(CAST((SELECT payrolls.period FROM payrolls WHERE payrolls.id = payroll_lines.payroll_id) AS TEXT), '')) AS title", "(CASE WHEN (((CASE ((((CASE (payroll_lines.pay_status = 'unpaid') WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) OR (((CASE (payroll_lines.pay_status = 'partly_paid') WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0)) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) THEN 1 ELSE 0 END) AS unpaid_flag", "(SELECT employees.name FROM employees WHERE employees.id = payroll_lines.employee_id) AS employee_label", "(SELECT payrolls.period FROM payrolls WHERE payrolls.id = payroll_lines.payroll_id) AS payroll_label"];
 
 // A document's lines are never paginated: you always need all of them.
 router.get('/:id/payroll_lines', async (req, res) => {

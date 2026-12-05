@@ -976,7 +976,7 @@ router.put('/:id', async (req, res) => {
       // the first one did.
       {
         for (const line of await selectLines(newRow.id)) {
-          if (((((newRow.status === "posted") && (oldRow.status === "draft")) && (need(line, "sales", "line").worker_id != null)) && (need(line, "sales", "line").commission > 0))) {
+          if ((((newRow.status === "posted") && (oldRow.status === "draft")) && (need(line, "sales", "line").worker_id != null))) {
             await db.run("INSERT INTO worker_commissions (amount, commission, doc_no, employee_id, entry_date, percent, product_id, quantity, sale_id, sale_line_id, company_id) VALUES ((CAST(? AS DOUBLE PRECISION) * CAST(? AS DOUBLE PRECISION)), CAST(? AS DOUBLE PRECISION), CAST(? AS TEXT), CAST(? AS INTEGER), CAST(? AS TEXT), CAST(? AS DOUBLE PRECISION), CAST(? AS INTEGER), CAST(? AS DOUBLE PRECISION), CAST(? AS INTEGER), CAST(? AS INTEGER), ?)", [need(line, "sales", "line").quantity, need(line, "sales", "line").price_base, need(line, "sales", "line").commission, newRow.sale_no, need(line, "sales", "line").worker_id, newRow.sale_date, need(line, "sales", "line").commission_percent, need(line, "sales", "line").product_id, need(line, "sales", "line").quantity, newRow.id, need(line, "sales", "line").id, newRow.company_id]);
           }
         }
@@ -1346,7 +1346,7 @@ router.post('/:id/transition', async (req, res) => {
       // the first one did.
       {
         for (const line of await selectLines(newRow.id)) {
-          if (((((newRow.status === "posted") && (oldRow.status === "draft")) && (need(line, "sales", "line").worker_id != null)) && (need(line, "sales", "line").commission > 0))) {
+          if ((((newRow.status === "posted") && (oldRow.status === "draft")) && (need(line, "sales", "line").worker_id != null))) {
             await db.run("INSERT INTO worker_commissions (amount, commission, doc_no, employee_id, entry_date, percent, product_id, quantity, sale_id, sale_line_id, company_id) VALUES ((CAST(? AS DOUBLE PRECISION) * CAST(? AS DOUBLE PRECISION)), CAST(? AS DOUBLE PRECISION), CAST(? AS TEXT), CAST(? AS INTEGER), CAST(? AS TEXT), CAST(? AS DOUBLE PRECISION), CAST(? AS INTEGER), CAST(? AS DOUBLE PRECISION), CAST(? AS INTEGER), CAST(? AS INTEGER), ?)", [need(line, "sales", "line").quantity, need(line, "sales", "line").price_base, need(line, "sales", "line").commission, newRow.sale_no, need(line, "sales", "line").worker_id, newRow.sale_date, need(line, "sales", "line").commission_percent, need(line, "sales", "line").product_id, need(line, "sales", "line").quantity, newRow.id, need(line, "sales", "line").id, newRow.company_id]);
           }
         }

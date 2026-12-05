@@ -93,7 +93,7 @@ const COLUMNS = [
     numeric: false,
     isLink: false,
     fit: "nowrap",
-    enumValues: ["monthly", "weekly"],
+    enumValues: ["monthly", "weekly", "daily"],
   },
   {
     key: "sheet_date",
@@ -204,7 +204,7 @@ const FILTERS = [
     labelKey: "payrolls.pay_basis",
     label: "Pay Basis",
     type: "select",
-    options: [{ value: "monthly", labelKey: "payrolls.pay_basis.monthly", label: "monthly" }, { value: "weekly", labelKey: "payrolls.pay_basis.weekly", label: "weekly" }],
+    options: [{ value: "monthly", labelKey: "payrolls.pay_basis.monthly", label: "monthly" }, { value: "weekly", labelKey: "payrolls.pay_basis.weekly", label: "weekly" }, { value: "daily", labelKey: "payrolls.pay_basis.daily", label: "daily" }],
   },
   {
     field: "sheet_date",

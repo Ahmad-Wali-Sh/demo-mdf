@@ -292,6 +292,7 @@ function SalaryAdvancesFormInner({ initial, record, isNew, id, navigate, queryCl
               value={form.values.employee_id}
               error={form.errors.employee_id}
               onChange={(v) => form.setFieldValue("employee_id", v)}
+              info={[{ key: "advance_balance", labelKey: "employees.advance_balance", label: "Advance Balance", kind: "decimal" }]}
             />
             <NumberInput
               label={t("salary_advances.amount", "Amount")}
@@ -311,6 +312,8 @@ function SalaryAdvancesFormInner({ initial, record, isNew, id, navigate, queryCl
               onChange={(v) => form.setFieldValue("cash_account_id", v)}
               defaultFlag="is_default"
               fillDefault={isNew}
+              only="&f[active]=true&f[currency]=AFN"
+              info={[{ key: "balance", labelKey: "cash_accounts.balance", label: "Balance", kind: "decimal" }]}
             />
             <DateField
               label={t("salary_advances.advance_date", "Advance Date")}

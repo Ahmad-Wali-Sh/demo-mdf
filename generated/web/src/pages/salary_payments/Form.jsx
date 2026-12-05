@@ -74,46 +74,6 @@ function validate(values, t) {
   }
   return errors;
 }
-// The record shapes a new one of these can be opened FROM, keyed by the
-// table the "?from=<table>:<id>" in the URL names.
-//
-// This is duplicate and convert at once, because they are the same act:
-// a duplicate is a conversion whose target is the table itself. What
-// arrives is an ORDINARY unsaved record - somebody looks at it and
-// presses Save, through this page's own POST, its own guards, its own
-// actions and its own document number. Nothing here writes anything, and
-// there is no endpoint behind it: the source is read through the GET its
-// own route already serves, so its permissions, its ownership and its
-// company all still apply.
-const PREFILL = {
-  payroll_lines: {
-    fields: [["amount", "owed"], ["payroll_line_id", "id"]],
-  },
-};
-
-// "quotations:12" - the table and the record it is being built from.
-function parseFrom(raw) {
-  if (!raw) return null;
-  const i = raw.indexOf(':');
-  if (i < 0) return null;
-  const table = raw.slice(0, i);
-  return Object.prototype.hasOwnProperty.call(PREFILL, table)
-    ? { table, id: raw.slice(i + 1) }
-    : null;
-}
-
-// Only the mapped keys travel, and only when the source actually has a
-// value: a null copied over a schema default would replace a default
-// with nothing.
-function mapFields(fields, row) {
-  const out = {};
-  if (!row) return out;
-  for (const [to, from] of fields) {
-    const value = row[from];
-    if (value !== undefined && value !== null) out[to] = value;
-  }
-  return out;
-}
 
 // The page reads its id from the URL, and takes it as a prop instead
 // when it is mounted inside a modal - which is how the "manage the list"
@@ -173,36 +133,6 @@ export default function SalaryPaymentsForm({ id: idProp, onDone, embedded = fals
   // What Settings > Defaults says a new record starts at.
   const { all: fieldDefaults, loading: loadingDefaults } = useFieldDefaults();
 
-  // A new record opened from another one. It is read through that
-  // table's own route, so a record this role cannot see cannot be
-  // copied from either - the error below is the source's own refusal,
-  // said where the person can act on it.
-  const from = isNew ? parseFrom(searchParams.get('from')) : null;
-  const {
-    data: sourceRow,
-    isLoading: loadingSource,
-    error: sourceError,
-  } = useQuery({
-    queryKey: [from?.table, from?.id],
-    queryFn: () => apiGet(`/${from.table}/${from.id}`),
-    enabled: Boolean(from),
-  });
-  if (from && loadingSource) {
-    return (
-      <Group justify="center" py="xl">
-        <Loader />
-      </Group>
-    );
-  }
-
-  if (from && sourceError) {
-    return (
-      <Alert color="red" title={t('ui.could_not_load_source', 'Could not load the record this is being built from')}>
-        {sourceError.message}
-      </Alert>
-    );
-  }
-
   if ((!isNew && isLoading) || (isNew && loadingDefaults)) {
     return (
       <Group justify="center" py="xl">
@@ -221,12 +151,8 @@ export default function SalaryPaymentsForm({ id: idProp, onDone, embedded = fals
 
   return (
     <SalaryPaymentsFormInner
-      key={`${id}:${searchParams.get('from') ?? ''}`}
-      initial={
-        isNew
-          ? { ...DEFAULT_VALUES, ...defaultsFor(fieldDefaults, "salary_payments"), ...(from ? mapFields(PREFILL[from.table].fields, sourceRow) : {}) }
-          : { ...DEFAULT_VALUES, ...data }
-      }
+      key={id}
+      initial={isNew ? { ...DEFAULT_VALUES, ...defaultsFor(fieldDefaults, "salary_payments") } : { ...DEFAULT_VALUES, ...data }}
       record={data}
       isNew={isNew}
       id={id}

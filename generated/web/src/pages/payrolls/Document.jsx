@@ -166,24 +166,6 @@ function emptyLine() {
   };
 }
 
-// Picking a related row fills in line fields from it - the ones it shares
-// by name and type, and the ones document.carry names: choosing a product
-// fills the price from its sale price. Each entry is [line field, field of
-// the picked row]. Only ever into an EMPTY field: a value already typed is
-// the deliberate one, and re-picking the product must not discard it.
-//
-// A third entry of true is document.follow: the field always takes the
-// picked row's value - a tax rate is its code's rate, whichever code that
-// is now. And a fill that sets another relation (the product's tax code)
-// goes on to make that relation's own fills, from the row its picker has
-// already loaded.
-const AUTO_FILL = {
-  employee_id: [["days", "usual_days"], ["rate", "day_rate"], ["commission", "commission_due"]],
-};
-const AUTO_FILL_TABLE = {
-  employee_id: "employees",
-};
-
 
 // What one line is worth, compiled from the schema rather than assumed.
 //
@@ -194,7 +176,7 @@ const AUTO_FILL_TABLE = {
 // component: LineRow is memoized, and a function rebuilt on every render
 // would defeat that.
 function lineAmount(line) {
-  const amount = Number((((((line.days * line.rate) + line.commission) + line.bonus) - line.deduction) - line.advance_recovered) ?? 0);
+  const amount = Number(((((((line.period_days != null) ? (Math.round(((line.days * line.rate) / line.period_days) * 10 ** 2) / 10 ** 2) : (line.days * line.rate)) + line.commission) + line.bonus) - line.deduction) - line.advance_recovered) ?? 0);
   return Number.isFinite(amount) ? amount : 0;
 }
 
@@ -501,7 +483,7 @@ function PayrollsDocumentInner({ record, isNew, id, navigate, queryClient, heade
       // Number() || 0 rather than the bare expression: a half-typed
       // grid has empty cells, and one NaN would take the whole panel
       // with it rather than the one figure it belongs to.
-      gross_total: Number((((lines).map((payroll_lines) => Number(((payroll_lines.days * payroll_lines.rate))) || 0)).reduce((_a, _v) => _a + _v, 0) ?? 0)) || 0,
+      gross_total: Number((((lines).map((payroll_lines) => Number((((payroll_lines.period_days != null) ? (Math.round(((payroll_lines.days * payroll_lines.rate) / payroll_lines.period_days) * 10 ** 2) / 10 ** 2) : (payroll_lines.days * payroll_lines.rate)))) || 0)).reduce((_a, _v) => _a + _v, 0) ?? 0)) || 0,
       // Number() || 0 rather than the bare expression: a half-typed
       // grid has empty cells, and one NaN would take the whole panel
       // with it rather than the one figure it belongs to.
@@ -521,7 +503,7 @@ function PayrollsDocumentInner({ record, isNew, id, navigate, queryClient, heade
       // Number() || 0 rather than the bare expression: a half-typed
       // grid has empty cells, and one NaN would take the whole panel
       // with it rather than the one figure it belongs to.
-      net_total: Number((((lines).map((payroll_lines) => Number(((((((payroll_lines.days * payroll_lines.rate) + payroll_lines.commission) + payroll_lines.bonus) - payroll_lines.deduction) - payroll_lines.advance_recovered))) || 0)).reduce((_a, _v) => _a + _v, 0) ?? 0)) || 0,
+      net_total: Number((((lines).map((payroll_lines) => Number((((((((payroll_lines.period_days != null) ? (Math.round(((payroll_lines.days * payroll_lines.rate) / payroll_lines.period_days) * 10 ** 2) / 10 ** 2) : (payroll_lines.days * payroll_lines.rate)) + payroll_lines.commission) + payroll_lines.bonus) - payroll_lines.deduction) - payroll_lines.advance_recovered))) || 0)).reduce((_a, _v) => _a + _v, 0) ?? 0)) || 0,
       // Number() || 0 rather than the bare expression: a half-typed
       // grid has empty cells, and one NaN would take the whole panel
       // with it rather than the one figure it belongs to.
@@ -529,7 +511,7 @@ function PayrollsDocumentInner({ record, isNew, id, navigate, queryClient, heade
       // Number() || 0 rather than the bare expression: a half-typed
       // grid has empty cells, and one NaN would take the whole panel
       // with it rather than the one figure it belongs to.
-      owed_total: Number((((lines).map((payroll_lines) => Number(((((payroll_lines.pay_status === "unpaid") || (payroll_lines.pay_status === "partly_paid")) ? ((((((payroll_lines.days * payroll_lines.rate) + payroll_lines.commission) + payroll_lines.bonus) - payroll_lines.deduction) - payroll_lines.advance_recovered) - payroll_lines.paid_amount) : 0))) || 0)).reduce((_a, _v) => _a + _v, 0) ?? 0)) || 0,
+      owed_total: Number((((lines).map((payroll_lines) => Number(((((payroll_lines.pay_status === "unpaid") || (payroll_lines.pay_status === "partly_paid")) ? (((((((payroll_lines.period_days != null) ? (Math.round(((payroll_lines.days * payroll_lines.rate) / payroll_lines.period_days) * 10 ** 2) / 10 ** 2) : (payroll_lines.days * payroll_lines.rate)) + payroll_lines.commission) + payroll_lines.bonus) - payroll_lines.deduction) - payroll_lines.advance_recovered) - payroll_lines.paid_amount) : 0))) || 0)).reduce((_a, _v) => _a + _v, 0) ?? 0)) || 0,
       // Number() || 0 rather than the bare expression: a half-typed
       // grid has empty cells, and one NaN would take the whole panel
       // with it rather than the one figure it belongs to.
@@ -739,7 +721,7 @@ function PayrollsDocumentInner({ record, isNew, id, navigate, queryClient, heade
           <Select
             label={t("payrolls.pay_basis", "Pay Basis")}
             required={ true }
-            data={[{ value: "monthly", label: t("payrolls.pay_basis.monthly", "monthly") }, { value: "weekly", label: t("payrolls.pay_basis.weekly", "weekly") }]}
+            data={[{ value: "monthly", label: t("payrolls.pay_basis.monthly", "monthly") }, { value: "weekly", label: t("payrolls.pay_basis.weekly", "weekly") }, { value: "daily", label: t("payrolls.pay_basis.daily", "daily") }]}
             value={header.pay_basis || null}
             onChange={(v) => setHeader((h) => ({ ...h, pay_basis: v ?? '' }))}
             allowDeselect={ false }
@@ -1095,9 +1077,6 @@ function PayrollsDocumentInner({ record, isNew, id, navigate, queryClient, heade
 // every callback it takes is a stable useCallback and every line carries
 // a stable _key.
 const LineRow = memo(function LineRow({ line, index, setLine, removeLine, onKeyDown, registerRow, bad }) {
-  // The pickers' own loaded lists, which a fill that sets one relation
-  // from another reads the second row out of.
-  const queryClient = useQueryClient();
   const t = useT();
   // The refused required cell, while it is still empty.
   const need = (i) => bad === i && isBlankValue(line[LINE_KEYS[i]]);
@@ -1109,7 +1088,7 @@ const LineRow = memo(function LineRow({ line, index, setLine, removeLine, onKeyD
           table="employees"
           labelKey="name"
           value={line.employee_id}
-          onChange={(v, row) => setLine(index, applyAutoFill(line, "employee_id", v, row, queryClient))}
+          onChange={(v, row) => setLine(index, applyAutoFill(line, "employee_id", v, row))}
           onKeyDown={(e) => onKeyDown(e, index, 0)}
           ariaLabel={t("payroll_lines.employee", "Employee")}
           compact
@@ -1295,61 +1274,8 @@ function cleanLine(line) {
 }
 
 
-// applyAutoFill returns the patch for picking a related row: the relation
-// itself, plus any shared field that is still empty.
-function applyAutoFill(line, relationKey, value, row, queryClient) {
-  const patch = { [relationKey]: value };
-  if (!AUTO_FILL[relationKey]) return patch;
-
-  // A new line's cell still holding the default it was made with is as
-  // untouched as an empty one: a commission column that starts at 0 is
-  // not a figure anybody typed.
-  const blank = line.id == null ? emptyLine() : null;
-  // A DIFFERENT row picked over one already there is a new item on the
-  // line, the way QuickBooks treats it: its price, description and tax
-  // code come from the new row, not the one it replaced (a line that
-  // changed from a 4.00 bolt to a 900.00 motor kept 4.00). Picking the same
-  // row again is not a change, and a value typed after the pick of the new
-  // row is still the one kept.
-  const previous = line[relationKey];
-  const replaced = previous !== '' && previous !== null && previous !== undefined && String(previous) !== String(value);
-  const fillFrom = (key, picked, depth) => {
-    for (const [field, from, always] of AUTO_FILL[key] ?? []) {
-      const current = field in patch ? patch[field] : line[field];
-      const isEmpty =
-        (replaced && !(field in patch)) ||
-        current === '' ||
-        current === null ||
-        current === undefined ||
-        (blank !== null && blank[field] !== '' && blank[field] != null && String(current) === String(blank[field]));
-      const settled = false;
-      const carried = picked?.[from];
-      if (always) {
-        // A followed field has no value of its own: nothing picked,
-        // nothing held.
-        patch[field] = picked ? picked[from] ?? null : null;
-      } else if (picked && (isEmpty || settled) && carried !== undefined && carried !== null) {
-        patch[field] = carried;
-      } else {
-        continue;
-      }
-      // The field just set is itself a picker with fills of its own: read
-      // its row out of the list its picker loaded. One step further and
-      // no more - a chain of three is a schema to look at again.
-      if (depth === 0 && AUTO_FILL[field] && queryClient) {
-        const id = patch[field];
-        const cached = queryClient.getQueriesData({ queryKey: [AUTO_FILL_TABLE[field], 'options'] });
-        let next = null;
-        for (const [, data] of cached) {
-          next = (data?.data ?? []).find((r) => String(r.id) === String(id)) ?? null;
-          if (next) break;
-        }
-        if (next || id == null) fillFrom(field, next, 1);
-      }
-    }
-  };
-  fillFrom(relationKey, row ?? null, 0);
-  return patch;
+function applyAutoFill(line, relationKey, value) {
+  return { [relationKey]: value };
 }
 
 // A picked row's info: fields as one line: "Can sell: 12 · Cost: 1,500.00".

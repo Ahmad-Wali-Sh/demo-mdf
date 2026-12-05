@@ -133,6 +133,15 @@ const TARGETS = [
 
   },
   {
+    table: "payrolls",
+    title: "Payrolls",
+    labelExpr: "period",
+    subtitleExpr: "payroll_no",
+    columns: ["payroll_no", "period"],
+    companyScoped: true,
+
+  },
+  {
     table: "product_categories",
     title: "Product Categories",
     labelExpr: "name",
@@ -164,6 +173,15 @@ const TARGETS = [
     labelExpr: "((COALESCE(CAST(purchases.purchase_no AS TEXT), '') || COALESCE(CAST(' - ' AS TEXT), '') || COALESCE(CAST((SELECT suppliers.name FROM suppliers WHERE suppliers.id = purchases.supplier_id) AS TEXT), '')))",
     subtitleExpr: "purchase_no",
     columns: ["purchase_no", "bill_no", "note", "(SELECT name FROM suppliers WHERE id = purchases.supplier_id)"],
+    companyScoped: true,
+
+  },
+  {
+    table: "salary_advances",
+    title: "Salary Advances",
+    labelExpr: "advance_no",
+    subtitleExpr: "(SELECT name FROM employees WHERE id = salary_advances.employee_id)",
+    columns: ["advance_no", "(SELECT name FROM employees WHERE id = salary_advances.employee_id)"],
     companyScoped: true,
 
   },

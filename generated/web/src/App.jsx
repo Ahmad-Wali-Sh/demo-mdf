@@ -81,7 +81,7 @@ import CustomersList from './pages/customers/List.jsx';
 import CustomersDetail from './pages/customers/Detail.jsx';
 import CustomersForm from './pages/customers/Form.jsx';
 import CustomersListPrint from './pages/customers/ListPrint.jsx';
-import Payroll from './pages/employees/Payroll.jsx';
+import EmployeesList from './pages/employees/List.jsx';
 import EmployeesDetail from './pages/employees/Detail.jsx';
 import EmployeesForm from './pages/employees/Form.jsx';
 import EmployeesListPrint from './pages/employees/ListPrint.jsx';
@@ -96,6 +96,10 @@ import FactorPaymentsList from './pages/factor_payments/List.jsx';
 import FactorPaymentsForm from './pages/factor_payments/Form.jsx';
 import FactorPaymentsListPrint from './pages/factor_payments/ListPrint.jsx';
 import FactorPaymentsPrintReceipt from './pages/factor_payments/PrintReceipt.jsx';
+import PayrollsList from './pages/payrolls/List.jsx';
+import PayrollSheet from './pages/payrolls/PayrollSheet.jsx';
+import PayrollsListPrint from './pages/payrolls/ListPrint.jsx';
+import PayrollsPrintPayroll from './pages/payrolls/PrintPayroll.jsx';
 import ProductCategoriesList from './pages/product_categories/List.jsx';
 import ProductCategoriesForm from './pages/product_categories/Form.jsx';
 import ProductCategoriesListPrint from './pages/product_categories/ListPrint.jsx';
@@ -110,6 +114,10 @@ import PurchasesList from './pages/purchases/List.jsx';
 import PurchasesDocument from './pages/purchases/Document.jsx';
 import PurchasesListPrint from './pages/purchases/ListPrint.jsx';
 import PurchasesPrintPurchase from './pages/purchases/PrintPurchase.jsx';
+import SalaryAdvancesList from './pages/salary_advances/List.jsx';
+import SalaryAdvancesForm from './pages/salary_advances/Form.jsx';
+import SalaryAdvancesListPrint from './pages/salary_advances/ListPrint.jsx';
+import SalaryAdvancesPrintVoucher from './pages/salary_advances/PrintVoucher.jsx';
 import SaleDeliveriesList from './pages/sale_deliveries/List.jsx';
 import SaleDeliveriesDocument from './pages/sale_deliveries/Document.jsx';
 import SaleDeliveriesListPrint from './pages/sale_deliveries/ListPrint.jsx';
@@ -227,7 +235,9 @@ const NAV_SECTIONS = [
     Icon: IconUsers,
     collapsed: false,
     items: [
-      { path: "/employees", label: "Employees", labelKey: "employees", table: "payroll_lines", color: "grape", Icon: IconUsers },
+      { path: "/employees", label: "Employees", labelKey: "employees", table: "employees", color: "grape", Icon: IconUsers },
+      { path: "/payrolls", label: "Payrolls", labelKey: "payrolls", table: "payrolls", color: "grape", Icon: IconReceipt },
+      { path: "/salary_advances", label: "Salary Advances", labelKey: "salary_advances", table: "salary_advances", color: "grape", Icon: IconCashBanknote },
     ],
   },
   {
@@ -1036,7 +1046,7 @@ function Shell() {
             <Route path="/customers/new" element={<CustomersForm id="new" />} />
             <Route path="/customers/:id" element={<CustomersDetail />} />
             <Route path="/customers/:id/edit" element={<CustomersForm />} />
-            <Route path="/employees" element={<Payroll />} />
+            <Route path="/employees" element={<EmployeesList />} />
             <Route path="/employees/new" element={<EmployeesForm id="new" />} />
             <Route path="/employees/:id" element={<EmployeesDetail />} />
             <Route path="/employees/:id/edit" element={<EmployeesForm />} />
@@ -1046,6 +1056,8 @@ function Shell() {
             <Route path="/expenses/:id" element={<ExpensesDocument />} />
             <Route path="/factor_payments" element={<FactorPaymentsList />} />
             <Route path="/factor_payments/:id" element={<FactorPaymentsForm />} />
+            <Route path="/payrolls" element={<PayrollsList />} />
+            <Route path="/payrolls/:id" element={<PayrollSheet />} />
             <Route path="/product_categories" element={<ProductCategoriesList />} />
             <Route path="/product_categories/:id" element={<ProductCategoriesForm />} />
             <Route path="/products" element={<ProductsList />} />
@@ -1054,6 +1066,8 @@ function Shell() {
             <Route path="/purchase_returns/:id" element={<PurchaseReturnsDocument />} />
             <Route path="/purchases" element={<PurchasesList />} />
             <Route path="/purchases/:id" element={<PurchasesDocument />} />
+            <Route path="/salary_advances" element={<SalaryAdvancesList />} />
+            <Route path="/salary_advances/:id" element={<SalaryAdvancesForm />} />
             <Route path="/sale_deliveries" element={<SaleDeliveriesList />} />
             <Route path="/sale_deliveries/:id" element={<SaleDeliveriesDocument />} />
             <Route path="/sale_returns" element={<SaleReturnsList />} />
@@ -1289,6 +1303,32 @@ export default function App() {
         }
       />
       <Route
+        path="/payrolls/print"
+        element={
+          <ProtectedRoute>
+            <PayrollsListPrint />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/payrolls/:id/print/payroll"
+        element={
+          <ProtectedRoute>
+            <PayrollsPrintPayroll />
+          </ProtectedRoute>
+        }
+      />
+      {/* The first declared view also answers the bare /print, so a
+          link written before this table had layouts still resolves. */}
+      <Route
+        path="/payrolls/:id/print"
+        element={
+          <ProtectedRoute>
+            <PayrollsPrintPayroll />
+          </ProtectedRoute>
+        }
+      />
+      <Route
         path="/product_categories/print"
         element={
           <ProtectedRoute>
@@ -1353,6 +1393,32 @@ export default function App() {
         element={
           <ProtectedRoute>
             <PurchasesPrintPurchase />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/salary_advances/print"
+        element={
+          <ProtectedRoute>
+            <SalaryAdvancesListPrint />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/salary_advances/:id/print/voucher"
+        element={
+          <ProtectedRoute>
+            <SalaryAdvancesPrintVoucher />
+          </ProtectedRoute>
+        }
+      />
+      {/* The first declared view also answers the bare /print, so a
+          link written before this table had layouts still resolves. */}
+      <Route
+        path="/salary_advances/:id/print"
+        element={
+          <ProtectedRoute>
+            <SalaryAdvancesPrintVoucher />
           </ProtectedRoute>
         }
       />
