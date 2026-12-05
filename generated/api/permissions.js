@@ -33,7 +33,7 @@ const { db, ready: databaseReady } = require('./db.js');
 
 // The closed set. A permission row naming a table outside it is ignored
 // on read and refused on write: the roles UI cannot invent a table.
-const MANAGED_TABLES = ["account_transfers", "brands", "cash_accounts", "cash_book", "cities", "customer_ledger", "customer_payments", "customers", "employees", "expense_heads", "expense_lines", "expenses", "factor_payments", "payroll_lines", "payrolls", "product_categories", "products", "purchase_lines", "purchase_return_lines", "purchase_returns", "purchases", "salary_advances", "salary_payments", "sale_deliveries", "sale_delivery_lines", "sale_lines", "sale_return_lines", "sale_returns", "sales", "settings", "stock_entries", "stock_entry_lines", "stock_items", "stock_moves", "stock_transfer_lines", "stock_transfers", "supplier_ledger", "supplier_payments", "suppliers", "units", "users", "warehouses", "worker_commissions", "worker_settlement_lines", "worker_settlements"];
+const MANAGED_TABLES = ["account_transfers", "brands", "cash_accounts", "cash_book", "cities", "customer_ledger", "customer_payments", "customers", "employees", "expense_heads", "expense_lines", "expenses", "factor_payments", "payroll_events", "payroll_lines", "payroll_terms", "payrolls", "product_categories", "products", "purchase_lines", "purchase_return_lines", "purchase_returns", "purchases", "salary_advances", "salary_payments", "sale_deliveries", "sale_delivery_lines", "sale_lines", "sale_return_lines", "sale_returns", "sales", "settings", "stock_entries", "stock_entry_lines", "stock_items", "stock_moves", "stock_transfer_lines", "stock_transfers", "supplier_ledger", "supplier_payments", "suppliers", "units", "users", "warehouses", "worker_commissions", "worker_settlement_lines", "worker_settlements"];
 
 // What each table is called on screen, so the roles editor does not have
 // to humanise a snake_case name in the browser.
@@ -51,7 +51,9 @@ const TABLE_LABELS = {
   "expense_lines": { label: "Expense Lines", ownable: false },
   "expenses": { label: "Expenses", ownable: false },
   "factor_payments": { label: "Factor Payments", ownable: false },
+  "payroll_events": { label: "Payroll Events", ownable: false },
   "payroll_lines": { label: "Payroll Lines", ownable: false },
+  "payroll_terms": { label: "Payroll Terms", ownable: false },
   "payrolls": { label: "Payrolls", ownable: false },
   "product_categories": { label: "Product Categories", ownable: false },
   "products": { label: "Products", ownable: false },
@@ -90,8 +92,8 @@ const VERBS = ['create', 'read', 'update', 'delete'];
 // Parts of the application a role can be kept out of, stored beside the
 // tables as "@<area>" rows. A missing row is the area allowed: areas are
 // taken away, never granted.
-const AREAS = ["reports", "accounting", "journal", "audit", "money"];
-const AREA_LABELS = { "reports": "Reports", "accounting": "Accounting", "journal": "Keep the books by hand: journal entries and the chart of accounts", "audit": "Audit log", "money": "Money on the dashboard and in reports" };
+const AREAS = ["reports", "accounting", "journal", "audit"];
+const AREA_LABELS = { "reports": "Reports", "accounting": "Accounting", "journal": "Keep the books by hand: journal entries and the chart of accounts", "audit": "Audit log" };
 
 // "own" is deliberately absent from create's list. A record cannot own
 // itself before it exists, which is why the schema validator refuses
@@ -161,7 +163,18 @@ const ready = databaseReady.then(reload);
 // levelFor is the single question every route asks: 'true', 'false' or
 // 'own'. A role with no row for a table gets 'false' - access is opt-in
 // per table, never assumed - and so does a role that no longer exists.
+//
+// On a private table every row is somebody's own business: a role that
+// may read (change, delete) it at all does so to its OWN rows - 'true'
+// is answered as 'own', whoever asks, the full-access role included.
 function levelFor(role, table, verb) {
+  const level = grantedLevel(role, table, verb);
+  if (level === 'true' && verb !== 'create' && TABLE_LABELS[table]?.private) return 'own';
+  return level;
+}
+
+// grantedLevel is the level as Settings > Roles holds it.
+function grantedLevel(role, table, verb) {
   const perms = map()[role]?.[table];
   if (!perms) return 'false';
   const level = perms[verb];
@@ -220,7 +233,7 @@ function areasFor(role) {
 
 function hasFullAccess(role) {
   return MANAGED_TABLES.every((table) =>
-    VERBS.every((verb) => levelFor(role, table, verb) === 'true'),
+    VERBS.every((verb) => grantedLevel(role, table, verb) === 'true'),
   );
 }
 

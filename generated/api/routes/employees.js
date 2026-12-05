@@ -25,16 +25,37 @@ const { levelFor } = require('../permissions.js');
 
 const router = express.Router();
 
-const SELECT_COLUMNS = ["id", "active", "code", "father_name", "hire_date", "is_delivery_worker", "name", "note", "pay_basis", "pay_rate", "phone", "position", "company_id", "created_at", "updated_at", "(COALESCE((SELECT SUM(salary_advances.amount) FROM salary_advances WHERE salary_advances.employee_id = employees.id), 0) - COALESCE((SELECT SUM(payroll_lines.paid_advance) FROM payroll_lines WHERE payroll_lines.employee_id = employees.id), 0)) AS advance_balance", "COALESCE((SELECT SUM(salary_advances.amount) FROM salary_advances WHERE salary_advances.employee_id = employees.id), 0) AS advances_given", "COALESCE((SELECT SUM(((CASE WHEN (((CASE (worker_commissions.payroll_line_id IS NULL) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) THEN worker_commissions.commission ELSE 0 END))) FROM worker_commissions WHERE worker_commissions.employee_id = employees.id), 0) AS commission_due", "COALESCE((SELECT SUM(worker_commissions.commission) FROM worker_commissions WHERE worker_commissions.employee_id = employees.id), 0) AS commission_earned", "(CASE WHEN (((CASE (employees.pay_basis = 'monthly') WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) THEN ROUND(CAST((CAST(employees.pay_rate AS DOUBLE PRECISION) / 30) AS NUMERIC), 2) ELSE (CASE WHEN (((CASE (employees.pay_basis = 'weekly') WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) THEN ROUND(CAST((CAST(employees.pay_rate AS DOUBLE PRECISION) / 7) AS NUMERIC), 2) ELSE employees.pay_rate END) END) AS day_rate", "(CASE (COALESCE((SELECT SUM(((CASE WHEN (((CASE ((((CASE (payroll_lines.pay_status = 'unpaid') WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) OR (((CASE (payroll_lines.pay_status = 'partly_paid') WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0)) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) THEN ((((((payroll_lines.days * payroll_lines.rate) + payroll_lines.commission) + payroll_lines.bonus) - payroll_lines.deduction) - payroll_lines.advance_recovered) - payroll_lines.paid_amount) ELSE 0 END))) FROM payroll_lines WHERE payroll_lines.employee_id = employees.id), 0) > 0.005) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END) AS owes_salary", "COALESCE((SELECT SUM(((CASE WHEN (((CASE ((((CASE (payroll_lines.pay_status = 'unpaid') WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) OR (((CASE (payroll_lines.pay_status = 'partly_paid') WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0)) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) THEN ((((((payroll_lines.days * payroll_lines.rate) + payroll_lines.commission) + payroll_lines.bonus) - payroll_lines.deduction) - payroll_lines.advance_recovered) - payroll_lines.paid_amount) ELSE 0 END))) FROM payroll_lines WHERE payroll_lines.employee_id = employees.id), 0) AS salary_owed", "COALESCE((SELECT SUM(((CASE WHEN (((CASE (payroll_lines.pay_status <> 'draft') WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) THEN (((((payroll_lines.days * payroll_lines.rate) + payroll_lines.commission) + payroll_lines.bonus) - payroll_lines.deduction) - payroll_lines.advance_recovered) ELSE 0 END))) FROM payroll_lines WHERE payroll_lines.employee_id = employees.id), 0) AS total_earned", "COALESCE((SELECT SUM(payroll_lines.paid_amount) FROM payroll_lines WHERE payroll_lines.employee_id = employees.id), 0) AS total_paid", "COALESCE((SELECT SUM(((CASE WHEN (((CASE ((((CASE (payroll_lines.pay_status = 'unpaid') WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) OR (((CASE (payroll_lines.pay_status = 'partly_paid') WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0)) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) THEN 1 ELSE 0 END))) FROM payroll_lines WHERE payroll_lines.employee_id = employees.id), 0) AS unpaid_sheets", "(CASE WHEN (((CASE (employees.pay_basis = 'monthly') WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) THEN 30 ELSE (CASE WHEN (((CASE (employees.pay_basis = 'weekly') WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) THEN 7 ELSE 0 END) END) AS usual_days"];
+const SELECT_COLUMNS = ["id", "active", "code", "father_name", "hire_date", "is_delivery_worker", "name", "note", "pay_basis", "pay_rate", "phone", "position", "company_id", "created_at", "updated_at", "(COALESCE((SELECT SUM(salary_advances.amount) FROM salary_advances WHERE salary_advances.employee_id = employees.id), 0) - COALESCE((SELECT SUM(payroll_lines.paid_advance) FROM payroll_lines WHERE payroll_lines.employee_id = employees.id), 0)) AS advance_balance", "COALESCE((SELECT SUM(salary_advances.amount) FROM salary_advances WHERE salary_advances.employee_id = employees.id), 0) AS advances_given", "COALESCE((SELECT SUM(((CASE WHEN (((CASE ((((CASE (worker_commissions.payroll_line_id IS NULL) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) AND (((CASE (NOT ((worker_commissions.transferred) <> 0)) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0)) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) THEN worker_commissions.commission ELSE 0 END))) FROM worker_commissions WHERE worker_commissions.employee_id = employees.id), 0) AS commission_due", "COALESCE((SELECT SUM(worker_commissions.commission) FROM worker_commissions WHERE worker_commissions.employee_id = employees.id), 0) AS commission_earned", "(CASE WHEN (((CASE (employees.pay_basis = 'monthly') WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) THEN ROUND(CAST((CAST(employees.pay_rate AS DOUBLE PRECISION) / 30) AS NUMERIC), 2) ELSE (CASE WHEN (((CASE (employees.pay_basis = 'weekly') WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) THEN ROUND(CAST((CAST(employees.pay_rate AS DOUBLE PRECISION) / 7) AS NUMERIC), 2) ELSE employees.pay_rate END) END) AS day_rate", "(CASE (COALESCE((SELECT SUM(((CASE WHEN (((CASE ((((CASE (payroll_lines.pay_status = 'unpaid') WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) OR (((CASE (payroll_lines.pay_status = 'partly_paid') WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0)) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) THEN ((((((payroll_lines.days * payroll_lines.rate) + payroll_lines.commission) + payroll_lines.bonus) - payroll_lines.deduction) - payroll_lines.advance_recovered) - payroll_lines.paid_amount) ELSE 0 END))) FROM payroll_lines WHERE payroll_lines.employee_id = employees.id), 0) > 0.005) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END) AS owes_salary", "COALESCE((SELECT SUM(((CASE WHEN (((CASE ((((CASE (payroll_lines.pay_status = 'unpaid') WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) OR (((CASE (payroll_lines.pay_status = 'partly_paid') WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0)) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) THEN ((((((payroll_lines.days * payroll_lines.rate) + payroll_lines.commission) + payroll_lines.bonus) - payroll_lines.deduction) - payroll_lines.advance_recovered) - payroll_lines.paid_amount) ELSE 0 END))) FROM payroll_lines WHERE payroll_lines.employee_id = employees.id), 0) AS salary_owed", "COALESCE((SELECT SUM(((CASE WHEN (((CASE (payroll_lines.pay_status <> 'draft') WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) THEN (((((payroll_lines.days * payroll_lines.rate) + payroll_lines.commission) + payroll_lines.bonus) - payroll_lines.deduction) - payroll_lines.advance_recovered) ELSE 0 END))) FROM payroll_lines WHERE payroll_lines.employee_id = employees.id), 0) AS total_earned", "COALESCE((SELECT SUM(payroll_lines.paid_amount) FROM payroll_lines WHERE payroll_lines.employee_id = employees.id), 0) AS total_paid", "COALESCE((SELECT SUM(((CASE WHEN (((CASE ((((CASE (payroll_lines.pay_status = 'unpaid') WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) OR (((CASE (payroll_lines.pay_status = 'partly_paid') WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0)) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) THEN 1 ELSE 0 END))) FROM payroll_lines WHERE payroll_lines.employee_id = employees.id), 0) AS unpaid_sheets", "(CASE WHEN (((CASE (employees.pay_basis = 'monthly') WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) THEN 30 ELSE (CASE WHEN (((CASE (employees.pay_basis = 'weekly') WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) THEN 7 ELSE 0 END) END) AS usual_days"];
 const WRITABLE_COLUMNS = ["active", "code", "father_name", "hire_date", "is_delivery_worker", "name", "note", "pay_basis", "pay_rate", "phone", "position"];
 
 // Optional text an untouched input sent as "" is stored as NULL: "" is a
 // value, and two records without a phone would otherwise collide on a
 // unique phone column.
-const BLANK_IS_NULL = ["father_name", "hire_date", "note", "phone", "position"];
+const BLANK_IS_NULL = ["father_name", "note", "phone", "position"];
 function blanksToNull(body) {
   for (const c of BLANK_IS_NULL) {
     if (typeof body[c] === 'string' && body[c].trim() === '') body[c] = null;
+  }
+}
+
+// The schema's own defaults, compiled.
+//
+// They already reach SQLite through each column's DEFAULT clause, so
+// this is not about what gets STORED - it is about what an action
+// READS. A create where the client sent no discount left `new.discount`
+// undefined, and `amount + undefined` is NaN, which a posting rule
+// reported as "amount is not a number" three frames away from the
+// column that caused it. Filling them in first means the row the
+// actions see is the row that is about to be written.
+const COLUMN_DEFAULTS = {
+  active: 1,
+  is_delivery_worker: 0,
+  pay_basis: "monthly",
+};
+
+function applyDefaults(row) {
+  for (const [column, value] of Object.entries(COLUMN_DEFAULTS)) {
+    if (row[column] === undefined || row[column] === null) row[column] = value;
   }
 }
 // Set by the route from the session, so it is not writable by a client -
@@ -61,7 +82,7 @@ const DEFAULT_DIR = "asc";
 // rather than a no-op, so a typo'd filter never silently returns
 // unfiltered data. A table that declares no filters accepts no ?f[...]
 // at all - the empty set is a rule, not an absence of one.
-const FILTER_FIELDS = new Set(["pay_basis", "owes_salary", "is_delivery_worker", "active"]);
+const FILTER_FIELDS = new Set(["pay_basis", "is_delivery_worker", "active"]);
 const { writingCompany } = require('../companies.js');
 
 // Every read of this table is inside one company, and every write lands
@@ -128,10 +149,6 @@ function buildListQuery(req, level) {
       where.push('pay_basis = ?');
       whereParams.push(stringValue(f['pay_basis'], 'pay_basis'));
     }
-    if (present(f['owes_salary'])) {
-      where.push('owes_salary = ?');
-      whereParams.push(booleanValue(f['owes_salary'], 'owes_salary'));
-    }
     if (present(f['is_delivery_worker'])) {
       where.push('is_delivery_worker = ?');
       whereParams.push(booleanValue(f['is_delivery_worker'], 'is_delivery_worker'));
@@ -188,10 +205,6 @@ const EXPORT_COLUMNS = [
   { key: "position", label: "Position", kind: "string" },
   { key: "pay_basis", label: "Pay Basis", kind: "enum" },
   { key: "pay_rate", label: "Pay Rate", kind: "decimal" },
-  { key: "salary_owed", label: "Salary Owed", kind: "decimal" },
-  { key: "commission_due", label: "Commission Due", kind: "decimal" },
-  { key: "unpaid_sheets", label: "Unpaid Sheets", kind: "decimal" },
-  { key: "advance_balance", label: "Advance Balance", kind: "decimal" },
   { key: "is_delivery_worker", label: "Is Delivery Worker", kind: "boolean" },
   { key: "active", label: "Active", kind: "boolean" },
 ];
@@ -242,50 +255,6 @@ async function handleExport(req, res, format) {
 router.get('/export.csv', (req, res, next) => handleExport(req, res, 'csv').catch(next));
 router.get('/export.xlsx', (req, res, next) => handleExport(req, res, 'xlsx').catch(next));
 
-// GET /employees/summary - what the filtered rows add up to.
-//
-// It takes the list route's own parameters and compiles them through the
-// same buildListQuery, so the block under the list sums exactly the rows
-// the list selects - every page of them, not the one on screen - and a
-// role that sees only its own rows sees only their totals. Sort and paging
-// are ignored: a total does not depend on either.
-const SUMMARY_TOTALS = 'COUNT(*) AS count, COALESCE(SUM(salary_owed), 0) AS salary_owed, COALESCE(SUM(commission_due), 0) AS commission_due, COALESCE(SUM(unpaid_sheets), 0) AS unpaid_sheets, COALESCE(SUM(advance_balance), 0) AS advance_balance';
-const SUMMARY_BY = [
-];
-
-// PostgreSQL returns COUNT and SUM as strings (bigint and numeric do not
-// fit a JavaScript number losslessly); SQLite returns numbers. The page
-// wants numbers either way.
-function summaryFigures(row) {
-  const out = {};
-  for (const [k, v] of Object.entries(row ?? {})) out[k] = v === null || v === undefined ? 0 : Number(v);
-  return out;
-}
-
-router.get('/summary', async (req, res) => {
-  const level = permissionLevel('read', req.user.role);
-  if (level === 'false') return res.status(403).json({ error: 'forbidden' });
-  let query;
-  try {
-    query = buildListQuery(req, level);
-  } catch (err) {
-    if (err instanceof BadRequest) return res.status(400).json({ error: err.message });
-    throw err;
-  }
-
-  const totals = summaryFigures(await db.get(`SELECT ${SUMMARY_TOTALS} ${query.from}`, query.params));
-  const groups = {};
-  for (const by of SUMMARY_BY) {
-    // Busiest first: the cash box most entries went through is the line
-    // somebody is looking for.
-    const rows = await db.all(
-      `SELECT ${by.group} AS key, MAX(${by.label}) AS label, ${SUMMARY_TOTALS} ${query.from} GROUP BY ${by.group} ORDER BY COUNT(*) DESC, ${by.group}`,
-      query.params,
-    );
-    groups[by.key] = rows.map(({ key, label, ...figures }) => ({ key, label, ...summaryFigures(figures) }));
-  }
-  res.json({ totals, groups });
-});
 
 router.get('/:id', async (req, res) => {
   const level = permissionLevel('read', req.user.role);
@@ -316,6 +285,8 @@ router.post('/', async (req, res) => {
   } catch (err) {
     return res.status(err.status ?? 400).json({ error: err.message });
   }
+  // The day the record is entered, when nobody chose another.
+  if (body.hire_date === undefined || body.hire_date === null || body.hire_date === '') body.hire_date = new Date().toLocaleDateString('en-CA');
   // Sequence values are never read from the request. WRITABLE_COLUMNS
   // already excludes them, so this is belt and braces - but the reason
   // is worth stating where someone might otherwise "helpfully" add them
@@ -345,6 +316,17 @@ router.post('/', async (req, res) => {
   }
 
   try {
+    // "new" is the incoming record itself - on_create has no existing
+    // row to read back, so guards and actions see exactly what's about
+    // to be written, not a re-fetched copy.
+    // Which means the defaults have to be in it before a guard reads
+    // one: a guard runs before the write it is guarding, so it cannot
+    // wait for insertRow() to fill them.
+    applyDefaults(body);
+    const newRow = body;
+    if (!((newRow.pay_basis !== "hourly"))) {
+      throw new Error("Choose a daily, weekly or monthly salary.");
+    }
     const txn = async () => {
     return db.tx(async () => {
       // Allocated here, inside the transaction, so a failure anywhere
@@ -378,6 +360,14 @@ router.post('/', async (req, res) => {
         }
       }
       const info = await insertRow();
+      // The row now has an id, and its own actions are entitled to it:
+      // a register entry that points back at the line that wrote it, or
+      // a notification that links to the record just created, is one of
+      // the commonest things an on_create step does. Without this,
+      // `new.id` is undefined and the write it feeds silently addresses
+      // no row at all.
+      newRow.id = info.lastInsertRowid;
+      await db.run("INSERT INTO payroll_terms (effective_date, employee_id, pay_basis, rate, company_id) VALUES (COALESCE(CAST(? AS TEXT), to_char(CURRENT_DATE, 'YYYY-MM-DD')), CAST(? AS INTEGER), CAST(? AS TEXT), (CASE WHEN ((CAST(? AS INTEGER)) <> 0) THEN CAST(? AS DOUBLE PRECISION) ELSE 0 END), ?)", [newRow.hire_date, newRow.id, newRow.pay_basis, newRow.active, newRow.pay_rate, newRow.company_id]);
       // Inside the transaction, so a rollback below takes the log entry
       // with it. An audit trail that outlives the write it describes is
       // worse than none.
@@ -412,9 +402,10 @@ router.put('/:id', async (req, res) => {
   const assignments = fields.map((c) => `${c} = ?`).join(', ');
   const values = fields.map((c) => toSQLite(body[c]));
   try {
-    // Auditing an update needs the row as it was, so it is fetched even
-    // though nothing else on this path requires it - "what did it say
-    // before?" is the question a log exists to answer.
+    // Fetched with the same visibility a read would have (including any
+    // "own" restriction), so a row this role can't see 404s here rather
+    // than running guards/actions against data it was never allowed to
+    // touch.
     const fetchParams = [req.params.id];
     let fetchSql = `SELECT * FROM employees WHERE id = ?`;
     if (req.company.id !== null) {
@@ -423,16 +414,24 @@ router.put('/:id', async (req, res) => {
     }
     const oldRow = await db.get(fetchSql, fetchParams);
     if (!oldRow) return res.status(404).json({ error: 'employees not found' });
-
+    let newRow = { ...oldRow, ...body };
+    if (!(((newRow.pay_basis !== "hourly") || (oldRow.pay_basis === "hourly")))) {
+      throw new Error("Choose a daily, weekly or monthly salary.");
+    }
     const txn = async () => {
     return db.tx(async () => {
-      const result = await db.run(`UPDATE employees SET ${assignments} WHERE id = ?`, [...values, oldRow.id]);
+      const info = await db.run(`UPDATE employees SET ${assignments} WHERE id = ?`, [...values, req.params.id]);
+      // `do: lookup` - the first row that matches, kept whole so the
+      // steps below can read it. Nothing found is an empty object, so
+      // every field of it reads as null rather than throwing.
+      const same_day = (await db.get("SELECT * FROM payroll_terms WHERE ((((CASE ((((CASE (employee_id = CAST(? AS INTEGER)) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) AND (((CASE (effective_date = to_char(CURRENT_DATE, 'YYYY-MM-DD')) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0)) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0)) AND company_id IS NOT DISTINCT FROM ? ORDER BY id LIMIT 1", [newRow.id, newRow.company_id])) ?? {};
+      if (((((newRow.pay_rate !== oldRow.pay_rate) || (newRow.pay_basis !== oldRow.pay_basis)) || (newRow.active !== oldRow.active)) && (same_day.id == null))) await db.run("INSERT INTO payroll_terms (effective_date, employee_id, pay_basis, rate, company_id) VALUES (to_char(CURRENT_DATE, 'YYYY-MM-DD'), CAST(? AS INTEGER), CAST(? AS TEXT), (CASE WHEN ((CAST(? AS INTEGER)) <> 0) THEN CAST(? AS DOUBLE PRECISION) ELSE 0 END), ?)", [newRow.id, newRow.pay_basis, newRow.active, newRow.pay_rate, newRow.company_id]);
+      if (((((newRow.pay_rate !== oldRow.pay_rate) || (newRow.pay_basis !== oldRow.pay_basis)) || (newRow.active !== oldRow.active)) && (same_day.id != null))) await db.run("UPDATE payroll_terms SET pay_basis = CAST(? AS TEXT), rate = (CASE WHEN ((CAST(? AS INTEGER)) <> 0) THEN CAST(? AS DOUBLE PRECISION) ELSE 0 END) WHERE (((CASE (id = CAST(? AS INTEGER)) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0)", [newRow.pay_basis, newRow.active, newRow.pay_rate, same_day.id]);
       await recordAudit('employees', oldRow.id, 'update', req.user, diffFields(oldRow, body));
-      return result;
+      return info;
     });
   };
     const info = await txn();
-    if (info.changes === 0) return res.status(404).json({ error: 'employees not found' });
     const row = await db.get(`${SELECT_SQL} WHERE id = ?`, [req.params.id]);
     res.json(row);
   } catch (err) {
@@ -441,6 +440,29 @@ router.put('/:id', async (req, res) => {
     res.status(400).json({ error: dbErrorMessage(err, 'write') });
 
   }
+});
+
+// Bulk operations use the individual routes inside one transaction, preserving
+// workflow guards, company scope, permissions, audit and ledger effects.
+router.post('/bulk', async (req, res) => {
+  const { action, ids } = req.body || {};
+  if (!Array.isArray(ids) || !ids.length || ids.length > 200 ||
+      ids.some(id => !Number.isSafeInteger(id) || id <= 0) || new Set(ids).size !== ids.length ||
+      !['delete', 'activate', 'deactivate'].includes(action))
+    return res.status(400).json({error:'Choose 1–200 distinct records and a supported action.'});
+  if (action !== 'delete' && !WRITABLE_COLUMNS.includes('active'))
+    return res.status(400).json({error:'This list does not support activation.'});
+  try {
+    await db.tx(async () => {
+      for (const id of [...ids].sort((a,b) => a-b)) {
+        const result = await require('../import.js').dispatch(router, req,
+          action === 'delete' ? {} : {active: action === 'activate' ? 1 : 0},
+          action === 'delete' ? 'DELETE' : 'PUT', '/' + id);
+        if (result.status >= 300) throw Object.assign(new Error('Record '+id+' · '+(result.body?.error || 'Operation failed')),{status:result.status});
+      }
+    });
+    res.json({affected:ids.length});
+  } catch(err) { res.status(err.status || 400).json({error:err.message}); }
 });
 
 router.delete('/:id', async (req, res) => {
@@ -482,21 +504,23 @@ router.get('/:id/advances', async (req, res) => {
   // Gated by the parent table's own read permission: this endpoint only
   // ever lists a specific parent's children, so "can this role read
   // this parent" is the relevant check, not the child table's own rules.
-  if (permissionLevel('read', req.user.role) === 'false') {
+  const level = permissionLevel('read', req.user.role);
+  if (level === 'false') {
     return res.status(403).json({ error: 'forbidden' });
   }
   const rows = await db.all(`SELECT ${advancesColumns.join(', ')} FROM salary_advances WHERE employee_id = ? ORDER BY id`, [req.params.id]);
   res.json(rows);
 });
 
-const deliveredSalesColumns = ["id", "currency", "customer_name", "customer_phone", "discount_amount", "discount_percent", "due_date", "exchange_rate", "goods_taken", "note", "paid_now", "payment", "posted_commission", "posted_cost", "posted_paid", "posted_total", "sale_date", "sale_no", "status", "company_id", "cash_account_id", "customer_id", "delivery_worker_id", "warehouse_id", "created_at", "updated_at", "((((((COALESCE((SELECT SUM(((sale_lines.quantity * sale_lines.price))) FROM sale_lines WHERE sale_lines.sale_id = sales.id), 0) * (1 - (CAST(sales.discount_percent AS DOUBLE PRECISION) / 100))) - sales.discount_amount) * sales.exchange_rate) - (sales.paid_now * sales.exchange_rate)) - COALESCE((SELECT SUM(customer_payments.amount_base) FROM customer_payments WHERE customer_payments.sale_id = sales.id), 0)) - COALESCE((SELECT SUM(worker_settlement_lines.amount_base) FROM worker_settlement_lines WHERE worker_settlement_lines.sale_id = sales.id), 0)) AS balance_due", "(CASE WHEN (((CASE ((((CASE (sales.customer_name IS NOT NULL) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) AND (((CASE (sales.customer_name <> '') WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0)) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) THEN sales.customer_name ELSE (SELECT customers.name FROM customers WHERE customers.id = sales.customer_id) END) AS buyer", "COALESCE((SELECT SUM(((CASE WHEN (((CASE (worker_commissions.payroll_line_id IS NOT NULL) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) THEN 1 ELSE 0 END))) FROM worker_commissions WHERE worker_commissions.sale_id = sales.id), 0) AS commission_on_sheet", "COALESCE((SELECT SUM(((CASE WHEN (((CASE (sale_lines.worker_id IS NOT NULL) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) THEN ROUND(CAST((CAST(((sale_lines.quantity * sale_lines.price_base) * sale_lines.commission_percent) AS DOUBLE PRECISION) / 100) AS NUMERIC), 2) ELSE 0 END))) FROM sale_lines WHERE sale_lines.sale_id = sales.id), 0) AS commission_total", "COALESCE((SELECT SUM(sale_delivery_lines.quantity) FROM sale_delivery_lines WHERE sale_delivery_lines.sale_id = sales.id), 0) AS delivered_qty", "((CAST((COALESCE((SELECT SUM(((sale_lines.quantity * sale_lines.price))) FROM sale_lines WHERE sale_lines.sale_id = sales.id), 0) * sales.discount_percent) AS DOUBLE PRECISION) / 100) + sales.discount_amount) AS discount_total", "((((COALESCE((SELECT SUM(((sale_lines.quantity * sale_lines.price))) FROM sale_lines WHERE sale_lines.sale_id = sales.id), 0) * (1 - (CAST(sales.discount_percent AS DOUBLE PRECISION) / 100))) - sales.discount_amount) * sales.exchange_rate) - COALESCE((SELECT SUM(((sale_lines.quantity * sale_lines.cost_price))) FROM sale_lines WHERE sale_lines.sale_id = sales.id), 0)) AS gross_profit", "COALESCE((SELECT SUM(((sale_lines.quantity * sale_lines.price))) FROM sale_lines WHERE sale_lines.sale_id = sales.id), 0) AS gross_total", "(CASE ((((CASE (sales.status = 'posted') WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) AND (((CASE (((((((COALESCE((SELECT SUM(((sale_lines.quantity * sale_lines.price))) FROM sale_lines WHERE sale_lines.sale_id = sales.id), 0) * (1 - (CAST(sales.discount_percent AS DOUBLE PRECISION) / 100))) - sales.discount_amount) * sales.exchange_rate) - (sales.paid_now * sales.exchange_rate)) - COALESCE((SELECT SUM(customer_payments.amount_base) FROM customer_payments WHERE customer_payments.sale_id = sales.id), 0)) - COALESCE((SELECT SUM(worker_settlement_lines.amount_base) FROM worker_settlement_lines WHERE worker_settlement_lines.sale_id = sales.id), 0)) > 0.01) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0)) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END) AS is_unpaid", "(SELECT COUNT(*) FROM sale_lines WHERE sale_lines.sale_id = sales.id) AS item_count", "((COALESCE((SELECT SUM(((sale_lines.quantity * sale_lines.price))) FROM sale_lines WHERE sale_lines.sale_id = sales.id), 0) * (1 - (CAST(sales.discount_percent AS DOUBLE PRECISION) / 100))) - sales.discount_amount) AS net_total", "(((COALESCE((SELECT SUM(((sale_lines.quantity * sale_lines.price))) FROM sale_lines WHERE sale_lines.sale_id = sales.id), 0) * (1 - (CAST(sales.discount_percent AS DOUBLE PRECISION) / 100))) - sales.discount_amount) * sales.exchange_rate) AS net_total_base", "(((sales.paid_now * sales.exchange_rate) + COALESCE((SELECT SUM(customer_payments.amount_base) FROM customer_payments WHERE customer_payments.sale_id = sales.id), 0)) + COALESCE((SELECT SUM(worker_settlement_lines.amount_base) FROM worker_settlement_lines WHERE worker_settlement_lines.sale_id = sales.id), 0)) AS paid_base", "(CASE ((((CASE ((((CASE (sales.status = 'posted') WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) AND (((CASE (NOT ((sales.goods_taken) <> 0)) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0)) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) AND (((CASE (COALESCE((SELECT SUM(sale_delivery_lines.quantity) FROM sale_delivery_lines WHERE sale_delivery_lines.sale_id = sales.id), 0) < COALESCE((SELECT SUM(sale_lines.quantity) FROM sale_lines WHERE sale_lines.sale_id = sales.id), 0)) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0)) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END) AS to_deliver", "COALESCE((SELECT SUM(((sale_lines.quantity * sale_lines.cost_price))) FROM sale_lines WHERE sale_lines.sale_id = sales.id), 0) AS total_cost", "COALESCE((SELECT SUM(sale_lines.quantity) FROM sale_lines WHERE sale_lines.sale_id = sales.id), 0) AS total_qty", "(CASE ((CASE WHEN (((CASE ((((CASE ((((CASE ((((CASE (sales.status = 'posted') WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) AND (((CASE (sales.delivery_worker_id IS NOT NULL) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0)) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) AND (((CASE (COALESCE((SELECT MAX(((CASE WHEN ((worker_settlement_lines.closes) <> 0) THEN 1 ELSE 0 END))) FROM worker_settlement_lines WHERE worker_settlement_lines.sale_id = sales.id), 0) = 0) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0)) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) AND (((CASE ((((((COALESCE((SELECT SUM(((sale_lines.quantity * sale_lines.price))) FROM sale_lines WHERE sale_lines.sale_id = sales.id), 0) * (1 - (CAST(sales.discount_percent AS DOUBLE PRECISION) / 100))) - sales.discount_amount) - sales.paid_now) * sales.exchange_rate) - COALESCE((SELECT SUM(worker_settlement_lines.amount_base) FROM worker_settlement_lines WHERE worker_settlement_lines.sale_id = sales.id), 0)) > 0.005) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0)) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) THEN (((((COALESCE((SELECT SUM(((sale_lines.quantity * sale_lines.price))) FROM sale_lines WHERE sale_lines.sale_id = sales.id), 0) * (1 - (CAST(sales.discount_percent AS DOUBLE PRECISION) / 100))) - sales.discount_amount) - sales.paid_now) * sales.exchange_rate) - COALESCE((SELECT SUM(worker_settlement_lines.amount_base) FROM worker_settlement_lines WHERE worker_settlement_lines.sale_id = sales.id), 0)) ELSE 0 END) > 0.005) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END) AS with_worker", "(CASE WHEN (((CASE ((((CASE (sales.delivery_worker_id IS NOT NULL) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) AND (((CASE ((((COALESCE((SELECT SUM(((sale_lines.quantity * sale_lines.price))) FROM sale_lines WHERE sale_lines.sale_id = sales.id), 0) * (1 - (CAST(sales.discount_percent AS DOUBLE PRECISION) / 100))) - sales.discount_amount) - sales.paid_now) > 0) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0)) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) THEN (((COALESCE((SELECT SUM(((sale_lines.quantity * sale_lines.price))) FROM sale_lines WHERE sale_lines.sale_id = sales.id), 0) * (1 - (CAST(sales.discount_percent AS DOUBLE PRECISION) / 100))) - sales.discount_amount) - sales.paid_now) ELSE 0 END) AS worker_amount", "(CASE WHEN (((CASE ((((CASE ((((CASE ((((CASE (sales.status = 'posted') WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) AND (((CASE (sales.delivery_worker_id IS NOT NULL) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0)) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) AND (((CASE (COALESCE((SELECT MAX(((CASE WHEN ((worker_settlement_lines.closes) <> 0) THEN 1 ELSE 0 END))) FROM worker_settlement_lines WHERE worker_settlement_lines.sale_id = sales.id), 0) = 0) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0)) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) AND (((CASE ((((((COALESCE((SELECT SUM(((sale_lines.quantity * sale_lines.price))) FROM sale_lines WHERE sale_lines.sale_id = sales.id), 0) * (1 - (CAST(sales.discount_percent AS DOUBLE PRECISION) / 100))) - sales.discount_amount) - sales.paid_now) * sales.exchange_rate) - COALESCE((SELECT SUM(worker_settlement_lines.amount_base) FROM worker_settlement_lines WHERE worker_settlement_lines.sale_id = sales.id), 0)) > 0.005) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0)) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) THEN (((((COALESCE((SELECT SUM(((sale_lines.quantity * sale_lines.price))) FROM sale_lines WHERE sale_lines.sale_id = sales.id), 0) * (1 - (CAST(sales.discount_percent AS DOUBLE PRECISION) / 100))) - sales.discount_amount) - sales.paid_now) * sales.exchange_rate) - COALESCE((SELECT SUM(worker_settlement_lines.amount_base) FROM worker_settlement_lines WHERE worker_settlement_lines.sale_id = sales.id), 0)) ELSE 0 END) AS worker_pending", "COALESCE((SELECT SUM(worker_settlement_lines.amount_base) FROM worker_settlement_lines WHERE worker_settlement_lines.sale_id = sales.id), 0) AS worker_received", "(SELECT cash_accounts.name FROM cash_accounts WHERE cash_accounts.id = sales.cash_account_id) AS cash_account_label", "(SELECT ((COALESCE(CAST(customers.code AS TEXT), '') || COALESCE(CAST(' - ' AS TEXT), '') || COALESCE(CAST(customers.name AS TEXT), ''))) FROM customers WHERE customers.id = sales.customer_id) AS customer_label", "(SELECT employees.name FROM employees WHERE employees.id = sales.delivery_worker_id) AS delivery_worker_label", "(SELECT warehouses.name FROM warehouses WHERE warehouses.id = sales.warehouse_id) AS warehouse_label"];
+const deliveredSalesColumns = ["id", "currency", "customer_name", "customer_phone", "discount_amount", "discount_percent", "due_date", "exchange_rate", "goods_taken", "note", "paid_now", "payment", "posted_commission", "posted_cost", "posted_paid", "posted_total", "sale_date", "sale_no", "status", "company_id", "cash_account_id", "customer_id", "delivery_worker_id", "warehouse_id", "created_at", "updated_at", "(COALESCE((SELECT SUM(customer_payments.amount_base) FROM customer_payments WHERE customer_payments.sale_id = sales.id), 0) + COALESCE((SELECT SUM(factor_payments.amount_base) FROM factor_payments WHERE factor_payments.sale_id = sales.id), 0)) AS applied_payments", "((((((COALESCE((SELECT SUM(((sale_lines.quantity * sale_lines.price))) FROM sale_lines WHERE sale_lines.sale_id = sales.id), 0) * (1 - (CAST(sales.discount_percent AS DOUBLE PRECISION) / 100))) - sales.discount_amount) * sales.exchange_rate) - (sales.paid_now * sales.exchange_rate)) - (COALESCE((SELECT SUM(customer_payments.amount_base) FROM customer_payments WHERE customer_payments.sale_id = sales.id), 0) + COALESCE((SELECT SUM(factor_payments.amount_base) FROM factor_payments WHERE factor_payments.sale_id = sales.id), 0))) - COALESCE((SELECT SUM(worker_settlement_lines.amount_base) FROM worker_settlement_lines WHERE worker_settlement_lines.sale_id = sales.id), 0)) AS balance_due", "(CASE WHEN (((CASE ((((CASE (sales.customer_name IS NOT NULL) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) AND (((CASE (sales.customer_name <> '') WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0)) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) THEN sales.customer_name ELSE (SELECT customers.name FROM customers WHERE customers.id = sales.customer_id) END) AS buyer", "COALESCE((SELECT SUM(((CASE WHEN (((CASE ((((CASE (worker_commissions.payroll_line_id IS NOT NULL) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) OR ((worker_commissions.transferred) <> 0)) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) THEN 1 ELSE 0 END))) FROM worker_commissions WHERE worker_commissions.sale_id = sales.id), 0) AS commission_on_sheet", "COALESCE((SELECT SUM(((CASE WHEN (((CASE (sale_lines.worker_id IS NOT NULL) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) THEN ROUND(CAST((CAST(((sale_lines.quantity * sale_lines.price_base) * sale_lines.commission_percent) AS DOUBLE PRECISION) / 100) AS NUMERIC), 2) ELSE 0 END))) FROM sale_lines WHERE sale_lines.sale_id = sales.id), 0) AS commission_total", "COALESCE((SELECT SUM(sale_delivery_lines.quantity) FROM sale_delivery_lines WHERE sale_delivery_lines.sale_id = sales.id), 0) AS delivered_qty", "((CAST((COALESCE((SELECT SUM(((sale_lines.quantity * sale_lines.price))) FROM sale_lines WHERE sale_lines.sale_id = sales.id), 0) * sales.discount_percent) AS DOUBLE PRECISION) / 100) + sales.discount_amount) AS discount_total", "((((COALESCE((SELECT SUM(((sale_lines.quantity * sale_lines.price))) FROM sale_lines WHERE sale_lines.sale_id = sales.id), 0) * (1 - (CAST(sales.discount_percent AS DOUBLE PRECISION) / 100))) - sales.discount_amount) * sales.exchange_rate) - COALESCE((SELECT SUM(((sale_lines.quantity * sale_lines.cost_price))) FROM sale_lines WHERE sale_lines.sale_id = sales.id), 0)) AS gross_profit", "COALESCE((SELECT SUM(((sale_lines.quantity * sale_lines.price))) FROM sale_lines WHERE sale_lines.sale_id = sales.id), 0) AS gross_total", "(CASE ((((CASE (sales.status = 'posted') WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) AND (((CASE (((((((COALESCE((SELECT SUM(((sale_lines.quantity * sale_lines.price))) FROM sale_lines WHERE sale_lines.sale_id = sales.id), 0) * (1 - (CAST(sales.discount_percent AS DOUBLE PRECISION) / 100))) - sales.discount_amount) * sales.exchange_rate) - (sales.paid_now * sales.exchange_rate)) - (COALESCE((SELECT SUM(customer_payments.amount_base) FROM customer_payments WHERE customer_payments.sale_id = sales.id), 0) + COALESCE((SELECT SUM(factor_payments.amount_base) FROM factor_payments WHERE factor_payments.sale_id = sales.id), 0))) - COALESCE((SELECT SUM(worker_settlement_lines.amount_base) FROM worker_settlement_lines WHERE worker_settlement_lines.sale_id = sales.id), 0)) > 0.01) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0)) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END) AS is_unpaid", "(SELECT COUNT(*) FROM sale_lines WHERE sale_lines.sale_id = sales.id) AS item_count", "((COALESCE((SELECT SUM(((sale_lines.quantity * sale_lines.price))) FROM sale_lines WHERE sale_lines.sale_id = sales.id), 0) * (1 - (CAST(sales.discount_percent AS DOUBLE PRECISION) / 100))) - sales.discount_amount) AS net_total", "(((COALESCE((SELECT SUM(((sale_lines.quantity * sale_lines.price))) FROM sale_lines WHERE sale_lines.sale_id = sales.id), 0) * (1 - (CAST(sales.discount_percent AS DOUBLE PRECISION) / 100))) - sales.discount_amount) * sales.exchange_rate) AS net_total_base", "(((sales.paid_now * sales.exchange_rate) + (COALESCE((SELECT SUM(customer_payments.amount_base) FROM customer_payments WHERE customer_payments.sale_id = sales.id), 0) + COALESCE((SELECT SUM(factor_payments.amount_base) FROM factor_payments WHERE factor_payments.sale_id = sales.id), 0))) + COALESCE((SELECT SUM(worker_settlement_lines.amount_base) FROM worker_settlement_lines WHERE worker_settlement_lines.sale_id = sales.id), 0)) AS paid_base", "(CASE ((((CASE ((((CASE (sales.status = 'posted') WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) AND (((CASE (NOT ((sales.goods_taken) <> 0)) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0)) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) AND (((CASE (COALESCE((SELECT SUM(sale_delivery_lines.quantity) FROM sale_delivery_lines WHERE sale_delivery_lines.sale_id = sales.id), 0) < COALESCE((SELECT SUM(sale_lines.quantity) FROM sale_lines WHERE sale_lines.sale_id = sales.id), 0)) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0)) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END) AS to_deliver", "COALESCE((SELECT SUM(((sale_lines.quantity * sale_lines.cost_price))) FROM sale_lines WHERE sale_lines.sale_id = sales.id), 0) AS total_cost", "COALESCE((SELECT SUM(sale_lines.quantity) FROM sale_lines WHERE sale_lines.sale_id = sales.id), 0) AS total_qty", "(CASE ((CASE WHEN (((CASE ((((CASE ((((CASE ((((CASE (sales.status = 'posted') WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) AND (((CASE (sales.delivery_worker_id IS NOT NULL) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0)) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) AND (((CASE (COALESCE((SELECT MAX(((CASE WHEN ((worker_settlement_lines.closes) <> 0) THEN 1 ELSE 0 END))) FROM worker_settlement_lines WHERE worker_settlement_lines.sale_id = sales.id), 0) = 0) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0)) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) AND (((CASE ((((((((COALESCE((SELECT SUM(((sale_lines.quantity * sale_lines.price))) FROM sale_lines WHERE sale_lines.sale_id = sales.id), 0) * (1 - (CAST(sales.discount_percent AS DOUBLE PRECISION) / 100))) - sales.discount_amount) - sales.paid_now) * sales.exchange_rate) - COALESCE((SELECT SUM(worker_settlement_lines.amount_base) FROM worker_settlement_lines WHERE worker_settlement_lines.sale_id = sales.id), 0)) - COALESCE((SELECT SUM(customer_payments.amount_base) FROM customer_payments WHERE customer_payments.sale_id = sales.id), 0)) - COALESCE((SELECT SUM(factor_payments.amount_base) FROM factor_payments WHERE factor_payments.sale_id = sales.id), 0)) > 0.005) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0)) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) THEN (((((((COALESCE((SELECT SUM(((sale_lines.quantity * sale_lines.price))) FROM sale_lines WHERE sale_lines.sale_id = sales.id), 0) * (1 - (CAST(sales.discount_percent AS DOUBLE PRECISION) / 100))) - sales.discount_amount) - sales.paid_now) * sales.exchange_rate) - COALESCE((SELECT SUM(worker_settlement_lines.amount_base) FROM worker_settlement_lines WHERE worker_settlement_lines.sale_id = sales.id), 0)) - COALESCE((SELECT SUM(customer_payments.amount_base) FROM customer_payments WHERE customer_payments.sale_id = sales.id), 0)) - COALESCE((SELECT SUM(factor_payments.amount_base) FROM factor_payments WHERE factor_payments.sale_id = sales.id), 0)) ELSE 0 END) > 0.005) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END) AS with_worker", "(CASE WHEN (((CASE ((((CASE (sales.delivery_worker_id IS NOT NULL) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) AND (((CASE ((((COALESCE((SELECT SUM(((sale_lines.quantity * sale_lines.price))) FROM sale_lines WHERE sale_lines.sale_id = sales.id), 0) * (1 - (CAST(sales.discount_percent AS DOUBLE PRECISION) / 100))) - sales.discount_amount) - sales.paid_now) > 0) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0)) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) THEN (((COALESCE((SELECT SUM(((sale_lines.quantity * sale_lines.price))) FROM sale_lines WHERE sale_lines.sale_id = sales.id), 0) * (1 - (CAST(sales.discount_percent AS DOUBLE PRECISION) / 100))) - sales.discount_amount) - sales.paid_now) ELSE 0 END) AS worker_amount", "(CASE WHEN (((CASE ((((CASE ((((CASE ((((CASE (sales.status = 'posted') WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) AND (((CASE (sales.delivery_worker_id IS NOT NULL) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0)) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) AND (((CASE (COALESCE((SELECT MAX(((CASE WHEN ((worker_settlement_lines.closes) <> 0) THEN 1 ELSE 0 END))) FROM worker_settlement_lines WHERE worker_settlement_lines.sale_id = sales.id), 0) = 0) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0)) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) AND (((CASE ((((((((COALESCE((SELECT SUM(((sale_lines.quantity * sale_lines.price))) FROM sale_lines WHERE sale_lines.sale_id = sales.id), 0) * (1 - (CAST(sales.discount_percent AS DOUBLE PRECISION) / 100))) - sales.discount_amount) - sales.paid_now) * sales.exchange_rate) - COALESCE((SELECT SUM(worker_settlement_lines.amount_base) FROM worker_settlement_lines WHERE worker_settlement_lines.sale_id = sales.id), 0)) - COALESCE((SELECT SUM(customer_payments.amount_base) FROM customer_payments WHERE customer_payments.sale_id = sales.id), 0)) - COALESCE((SELECT SUM(factor_payments.amount_base) FROM factor_payments WHERE factor_payments.sale_id = sales.id), 0)) > 0.005) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0)) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) THEN (((((((COALESCE((SELECT SUM(((sale_lines.quantity * sale_lines.price))) FROM sale_lines WHERE sale_lines.sale_id = sales.id), 0) * (1 - (CAST(sales.discount_percent AS DOUBLE PRECISION) / 100))) - sales.discount_amount) - sales.paid_now) * sales.exchange_rate) - COALESCE((SELECT SUM(worker_settlement_lines.amount_base) FROM worker_settlement_lines WHERE worker_settlement_lines.sale_id = sales.id), 0)) - COALESCE((SELECT SUM(customer_payments.amount_base) FROM customer_payments WHERE customer_payments.sale_id = sales.id), 0)) - COALESCE((SELECT SUM(factor_payments.amount_base) FROM factor_payments WHERE factor_payments.sale_id = sales.id), 0)) ELSE 0 END) AS worker_pending", "COALESCE((SELECT SUM(worker_settlement_lines.amount_base) FROM worker_settlement_lines WHERE worker_settlement_lines.sale_id = sales.id), 0) AS worker_received", "(SELECT cash_accounts.name FROM cash_accounts WHERE cash_accounts.id = sales.cash_account_id) AS cash_account_label", "(SELECT ((COALESCE(CAST(customers.code AS TEXT), '') || COALESCE(CAST(' - ' AS TEXT), '') || COALESCE(CAST(customers.name AS TEXT), ''))) FROM customers WHERE customers.id = sales.customer_id) AS customer_label", "(SELECT employees.name FROM employees WHERE employees.id = sales.delivery_worker_id) AS delivery_worker_label", "(SELECT warehouses.name FROM warehouses WHERE warehouses.id = sales.warehouse_id) AS warehouse_label"];
 
 // A document's lines are never paginated: you always need all of them.
 router.get('/:id/delivered_sales', async (req, res) => {
   // Gated by the parent table's own read permission: this endpoint only
   // ever lists a specific parent's children, so "can this role read
   // this parent" is the relevant check, not the child table's own rules.
-  if (permissionLevel('read', req.user.role) === 'false') {
+  const level = permissionLevel('read', req.user.role);
+  if (level === 'false') {
     return res.status(403).json({ error: 'forbidden' });
   }
   const rows = await db.all(`SELECT ${deliveredSalesColumns.join(', ')} FROM sales WHERE delivery_worker_id = ? ORDER BY id`, [req.params.id]);
@@ -510,7 +534,8 @@ router.get('/:id/pay_lines', async (req, res) => {
   // Gated by the parent table's own read permission: this endpoint only
   // ever lists a specific parent's children, so "can this role read
   // this parent" is the relevant check, not the child table's own rules.
-  if (permissionLevel('read', req.user.role) === 'false') {
+  const level = permissionLevel('read', req.user.role);
+  if (level === 'false') {
     return res.status(403).json({ error: 'forbidden' });
   }
   const rows = await db.all(`SELECT ${payLinesColumns.join(', ')} FROM payroll_lines WHERE employee_id = ? ORDER BY id`, [req.params.id]);
@@ -524,21 +549,23 @@ router.get('/:id/payments', async (req, res) => {
   // Gated by the parent table's own read permission: this endpoint only
   // ever lists a specific parent's children, so "can this role read
   // this parent" is the relevant check, not the child table's own rules.
-  if (permissionLevel('read', req.user.role) === 'false') {
+  const level = permissionLevel('read', req.user.role);
+  if (level === 'false') {
     return res.status(403).json({ error: 'forbidden' });
   }
   const rows = await db.all(`SELECT ${paymentsColumns.join(', ')} FROM salary_payments WHERE employee_id = ? ORDER BY id`, [req.params.id]);
   res.json(rows);
 });
 
-const workDoneColumns = ["id", "amount", "commission", "doc_no", "entry_date", "percent", "quantity", "company_id", "employee_id", "payroll_line_id", "product_id", "sale_id", "sale_line_id", "created_at", "updated_at", "(CASE (worker_commissions.payroll_line_id IS NOT NULL) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END) AS on_sheet", "(CASE WHEN (((CASE (worker_commissions.payroll_line_id IS NOT NULL) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) THEN 1 ELSE 0 END) AS on_sheet_flag", "(CASE WHEN (((CASE (worker_commissions.payroll_line_id IS NULL) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) THEN worker_commissions.commission ELSE 0 END) AS unbilled", "(SELECT employees.name FROM employees WHERE employees.id = worker_commissions.employee_id) AS employee_label", "(SELECT ((COALESCE(CAST((SELECT employees.name FROM employees WHERE employees.id = payroll_lines.employee_id) AS TEXT), '') || COALESCE(CAST(' - ' AS TEXT), '') || COALESCE(CAST((SELECT payrolls.period FROM payrolls WHERE payrolls.id = payroll_lines.payroll_id) AS TEXT), ''))) FROM payroll_lines WHERE payroll_lines.id = worker_commissions.payroll_line_id) AS payroll_line_label", "(SELECT products.name FROM products WHERE products.id = worker_commissions.product_id) AS product_label", "(SELECT sales.sale_no FROM sales WHERE sales.id = worker_commissions.sale_id) AS sale_label", "(SELECT sale_lines.id FROM sale_lines WHERE sale_lines.id = worker_commissions.sale_line_id) AS sale_line_label"];
+const workDoneColumns = ["id", "amount", "commission", "doc_no", "entry_date", "percent", "quantity", "transferred", "company_id", "employee_id", "payroll_line_id", "product_id", "sale_id", "sale_line_id", "created_at", "updated_at", "(CASE (worker_commissions.payroll_line_id IS NOT NULL) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END) AS on_sheet", "(CASE WHEN (((CASE ((((CASE (worker_commissions.payroll_line_id IS NOT NULL) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) OR ((worker_commissions.transferred) <> 0)) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) THEN 1 ELSE 0 END) AS on_sheet_flag", "(CASE WHEN (((CASE ((((CASE (worker_commissions.payroll_line_id IS NULL) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) AND (((CASE (NOT ((worker_commissions.transferred) <> 0)) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0)) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) THEN worker_commissions.commission ELSE 0 END) AS unbilled", "(SELECT employees.name FROM employees WHERE employees.id = worker_commissions.employee_id) AS employee_label", "(SELECT ((COALESCE(CAST((SELECT employees.name FROM employees WHERE employees.id = payroll_lines.employee_id) AS TEXT), '') || COALESCE(CAST(' - ' AS TEXT), '') || COALESCE(CAST((SELECT payrolls.period FROM payrolls WHERE payrolls.id = payroll_lines.payroll_id) AS TEXT), ''))) FROM payroll_lines WHERE payroll_lines.id = worker_commissions.payroll_line_id) AS payroll_line_label", "(SELECT ((CASE WHEN (((CASE ((((CASE (COALESCE((SELECT products_sheet.color FROM products AS products_sheet WHERE products_sheet.id = products.sheet_id), products.color) IS NOT NULL) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) AND (((CASE (COALESCE((SELECT products_sheet.color FROM products AS products_sheet WHERE products_sheet.id = products.sheet_id), products.color) <> '') WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0)) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) THEN (COALESCE(CAST(products.name AS TEXT), '') || COALESCE(CAST(' · ' AS TEXT), '') || COALESCE(CAST(COALESCE((SELECT products_sheet.color FROM products AS products_sheet WHERE products_sheet.id = products.sheet_id), products.color) AS TEXT), '')) ELSE products.name END)) FROM products WHERE products.id = worker_commissions.product_id) AS product_label", "(SELECT sales.sale_no FROM sales WHERE sales.id = worker_commissions.sale_id) AS sale_label", "(SELECT sale_lines.id FROM sale_lines WHERE sale_lines.id = worker_commissions.sale_line_id) AS sale_line_label"];
 
 // A document's lines are never paginated: you always need all of them.
 router.get('/:id/work_done', async (req, res) => {
   // Gated by the parent table's own read permission: this endpoint only
   // ever lists a specific parent's children, so "can this role read
   // this parent" is the relevant check, not the child table's own rules.
-  if (permissionLevel('read', req.user.role) === 'false') {
+  const level = permissionLevel('read', req.user.role);
+  if (level === 'false') {
     return res.status(403).json({ error: 'forbidden' });
   }
   const rows = await db.all(`SELECT ${workDoneColumns.join(', ')} FROM worker_commissions WHERE employee_id = ? ORDER BY id`, [req.params.id]);

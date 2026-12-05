@@ -34,7 +34,7 @@ import {
   Title,
 } from '@mantine/core';
 import DateField from '../../components/DateField.jsx';
-import LookupSelect from '../../components/LookupSelect.jsx';
+import LookupSelect, { lookupOption, LookupOptionContent } from '../../components/LookupSelect.jsx';
 import DateTimeField from '../../components/DateTimeField.jsx';
 import { useMediaQuery } from '@mantine/hooks';
 import { notifications } from '@mantine/notifications';
@@ -46,7 +46,7 @@ import { autoPrint, chooseSheets, chosenSheets, defaultSheets, printSheets } fro
 import { defaultsFor, useFieldDefaults } from '../../hooks/useFieldDefaults.js';
 import { ManageButton, canManage } from '../../managers.jsx';
 import { styleTokens } from '../../theme.js';
-import PageHeader from '../../components/PageHeader.jsx';
+import PageHeader, { useBackNavigation } from '../../components/PageHeader.jsx';
 import TransitionBar, { humanizeValue } from '../../components/TransitionBar.jsx';
 import StatusSteps from '../../components/StatusSteps.jsx';
 import { useAuth } from '../../auth/AuthContext.jsx';
@@ -85,6 +85,11 @@ const PRINT_SHEETS = [
 const LINE_KEYS = ["stock_item_id", "quantity", "price"];
 const LINE_REQUIRED = [true, true, true];
 const isBlankValue = (v) => v === null || v === undefined || v === '';
+// What a line's picker shows beside each row and under the cell (info:),
+// held here so the grid's memoized cells keep one array each.
+const LINE_INFO = {
+  stock_item_id: [{ key: "quantity", labelKey: "stock_items.quantity", label: "Quantity", kind: "decimal" }],
+};
 
 // Two lines are the same line when all of these agree - the item, and
 // whatever else tells two of it apart (a batch, in or out). The same
@@ -98,7 +103,7 @@ const MERGE_TRIGGER = ["stock_item_id"];
 const MERGE_ADD = ["quantity"];
 const MERGE_ADD_CELL = 1;
 
-const isItem = (line) => MERGE_ITEM.every((k) => line[k] !== undefined && line[k] !== null && line[k] !== '');
+const isItem = (line) => MERGE_ITEM.every((k) => (line[k] !== undefined && line[k] !== null && line[k] !== ''));
 const mergeKey = (line) => MERGE_BY.map((k) => String(line[k] ?? '')).join('\u0001');
 
 // sumInto is `into` with `from`'s quantities added. A line with no
@@ -468,6 +473,7 @@ export default function PurchasesDocument() {
 
 function PurchasesDocumentInner({ record, isNew, id, navigate, queryClient, prefillHeader, prefillLines, headerDefaults }) {
   const t = useT();
+  const back = useBackNavigation('/purchases');
   const [header, setHeader] = useState(() =>
     isNew ? { ...EMPTY_HEADER, ...(prefillHeader ?? {}) } : { ...EMPTY_HEADER, ...record }
   );
@@ -715,6 +721,7 @@ function PurchasesDocumentInner({ record, isNew, id, navigate, queryClient, pref
       }
 
       if (field < LINE_FIELD_COUNT - 1) {
+
         // Tab already moves to the next cell on its own, and letting it
         // keeps the browser's focus order authoritative.
         if (isTab) return;
@@ -818,6 +825,8 @@ function PurchasesDocumentInner({ record, isNew, id, navigate, queryClient, pref
         ? await apiPost('/purchases', payload)
         : await apiPut(`/purchases/${id}`, payload);
       queryClient.invalidateQueries({ queryKey: ["purchases"] });
+      // The lines' pickers show what this save changed (a card's stock).
+      queryClient.invalidateQueries({ queryKey: ["stock_items", 'options'] });
       if (isNew) runPrintAfter(saved?.id, 'create');
       notifications.show({
         color: 'teal',
@@ -866,6 +875,7 @@ function PurchasesDocumentInner({ record, isNew, id, navigate, queryClient, pref
     try {
       await apiDelete(`/purchases/${id}`);
       queryClient.invalidateQueries({ queryKey: ["purchases"] });
+      queryClient.invalidateQueries({ queryKey: ["stock_items", 'options'] });
       notifications.show({ color: 'teal', message: 'Purchase deleted' });
       navigate('/purchases');
     } catch (err) {
@@ -885,21 +895,29 @@ function PurchasesDocumentInner({ record, isNew, id, navigate, queryClient, pref
     id,
   });
   const heading = isNew ? newHeading : String(record?.title ?? numberedHeading);
-
+  const [previewOpen, setPreviewOpen] = useState(false);
   return (
-    <Stack gap="md" className="has-action-bar">
-      <Button
-        component={Link}
-        to="/purchases"
-        variant="subtle"
-        color="gray"
-        size="compact-sm"
-        w="fit-content"
-        leftSection={<IconArrowBackUp size={15} />}
-      >
-        {t("purchases", "Purchases")}
+    <Stack gap="md" className="has-action-bar transaction-sheet">
+      <Group justify="flex-end">
+      <Button variant="default" size="xs" onClick={() => setPreviewOpen(true)}>
+        {t('ui.document_preview', 'Preview document')}
       </Button>
-
+      </Group>
+      <Modal opened={previewOpen} onClose={() => setPreviewOpen(false)} size="xl" title={t('ui.document_preview', 'Preview document')}>
+        <article className="transaction-preview">
+          <h2>{heading}</h2>
+          <dl>
+            <div><dt>{t("purchases.supplier", "Supplier")}</dt><dd>{queryClient.getQueriesData({queryKey:["suppliers",'options']}).flatMap(([,d])=>d?.data||[]).find(r=>String(r.id)===String(header["supplier_id"]))?.["name"] || header["supplier_id".replace(/_id$/, '_label')] || '—'}</dd></div>
+            <div><dt>{t("purchases.purchase_date", "Purchase Date")}</dt><dd>{String(header["purchase_date"] ?? '—')}</dd></div>
+            <div><dt>{t("purchases.bill_no", "Bill No")}</dt><dd>{String(header["bill_no"] ?? '—')}</dd></div>
+          </dl>
+          <ol>{lines.filter(isFilledLine).map((line) => <li key={line._key}>
+            <span>{String(line.description || line.item_label || line.item_id || t('ui.lines', 'Lines'))}</span>
+            <b>{formatDecimal(lineAmount(line))}</b>
+          </li>)}</ol>
+          <div className="preview-total"><span>{t("purchases.gross_total", "Gross Total")}</span><b>{formatValue(liveTotals.gross_total, "decimal", "gross_total")}</b></div><div className="preview-total"><span>{t("purchases.discount_total", "Discount Total")}</span><b>{formatValue(liveTotals.discount_total, "decimal", "discount_total")}</b></div><div className="preview-total"><span>{t("purchases.net_total", "Net Total")}</span><b>{formatValue(liveTotals.net_total, "decimal", "net_total")}</b></div><div className="preview-total"><span>{t("purchases.net_total_base", "Net Total Base")}</span><b>{formatValue(liveTotals.net_total_base, "decimal", "net_total_base")}</b></div>
+        </article>
+      </Modal>
       <PageHeader
         title={heading}
         color={"indigo"}
@@ -1003,7 +1021,7 @@ function PurchasesDocumentInner({ record, isNew, id, navigate, queryClient, pref
           charges, a note - folds away behind Details the moment there is
           a line to look at. Which fields those are was decided at
           generate time; this page draws two lists. */}
-      <Card {...styleTokens.surface}>
+      <Card {...styleTokens.surface} className="transaction-header">
         <SimpleGrid cols={{ base: 1, sm: 2, lg: 3 }} spacing="md">
           <RelationSelect
             table="suppliers"
@@ -1024,7 +1042,7 @@ function PurchasesDocumentInner({ record, isNew, id, navigate, queryClient, pref
             label={t("purchases.bill_no", "Bill No")}
             required={ false }
             value={header.bill_no ?? ''}
-            onChange={(e) => setHeader((h) => ({ ...h, bill_no: e.currentTarget.value }))}
+            onChange={(e) => { const value = e.currentTarget.value; setHeader((h) => ({ ...h, bill_no: value })); }}
           />
         </SimpleGrid>
 
@@ -1076,7 +1094,7 @@ function PurchasesDocumentInner({ record, isNew, id, navigate, queryClient, pref
             autosize
             minRows={2}
             value={header.note ?? ''}
-            onChange={(e) => setHeader((h) => ({ ...h, note: e.currentTarget.value }))}
+            onChange={(e) => { const value = e.currentTarget.value; setHeader((h) => ({ ...h, note: value })); }}
           />
           </SimpleGrid>
         </Collapse>
@@ -1096,9 +1114,9 @@ function PurchasesDocumentInner({ record, isNew, id, navigate, queryClient, pref
         </Group>
       </Card>
 
-      <Card {...styleTokens.surface}>
+      <Card {...styleTokens.surface} className="transaction-lines">
         <Group justify="space-between" mb="sm">
-          <Title order={5}>{t('ui.lines', 'Lines')}</Title>
+          <Group gap="sm"><Title order={5}>{t('ui.lines', 'Lines')}</Title></Group>
           <Text size="sm" c="dimmed">
             {lines.filter(isFilledLine).length === 1
               ? t('ui.line_count_one', '1 line')
@@ -1144,6 +1162,7 @@ function PurchasesDocumentInner({ record, isNew, id, navigate, queryClient, pref
                   index={index}
                   setLine={setLine}
                   removeLine={removeLine}
+                  duplicateLine={(i) => setLines(rows => [...rows.slice(0, i+1), {...rows[i], id: null, _key: nextLineKey()}, ...rows.slice(i+1)])}
                   onKeyDown={handleLineKeyDown}
                   registerRow={registerRow}
                   bad={cellError && cellError.index === index ? cellError.field : -1}
@@ -1260,7 +1279,7 @@ function PurchasesDocumentInner({ record, isNew, id, navigate, queryClient, pref
             {/* A phone has the back link at the top for this, and a
                 third row of buttons over the lines being typed. */}
             {!phone && (
-              <Button component={Link} to="/purchases" variant="default">
+              <Button onClick={back} variant="default">
                 {isNew ? t('ui.cancel', 'Cancel') : t('ui.close', 'Close')}
               </Button>
             )}
@@ -1279,7 +1298,10 @@ function PurchasesDocumentInner({ record, isNew, id, navigate, queryClient, pref
               </Button>
             )}
             {/* Printing by itself when the Purchase is done, and which
-                sheets: ticked here, remembered on this device. */}
+                sheets: ticked here, remembered on this device. Offered only
+                while that can still happen - a paid invoice is past its
+                Approve, so "Print after Approve" on it promised nothing. */}
+            {(isNew || TRANSITIONS.some((tr) => tr.to === PRINT_AFTER && tr.from === String(header.status))) && (
             <Menu position="top-start" closeOnItemClick={false} withinPortal>
               <Menu.Target>
                 <Button
@@ -1305,6 +1327,7 @@ function PurchasesDocumentInner({ record, isNew, id, navigate, queryClient, pref
                 ))}
               </Menu.Dropdown>
             </Menu>
+            )}
           </Group>
 
           {!isNew && canDelete && (!locked) && (
@@ -1352,7 +1375,7 @@ function PurchasesDocumentInner({ record, isNew, id, navigate, queryClient, pref
 // smooth, not fast" this grid is meant to be. It holds only because
 // every callback it takes is a stable useCallback and every line carries
 // a stable _key.
-const LineRow = memo(function LineRow({ line, index, setLine, removeLine, onKeyDown, registerRow, bad, dupOf, mergeInto }) {
+const LineRow = memo(function LineRow({ line, index, setLine, removeLine, duplicateLine, onKeyDown, registerRow, bad, dupOf, mergeInto }) {
   const t = useT();
   // The refused required cell, while it is still empty.
   const need = (i) => bad === i && isBlankValue(line[LINE_KEYS[i]]);
@@ -1367,6 +1390,8 @@ const LineRow = memo(function LineRow({ line, index, setLine, removeLine, onKeyD
           value={line.stock_item_id}
           onChange={(v, row) => setLine(index, applyAutoFill(line, "stock_item_id", v, row))}
           onKeyDown={(e) => onKeyDown(e, index, 0)}
+          info={LINE_INFO.stock_item_id}
+          ariaLabel={t("purchase_lines.stock_item", "Stock Item")}
           compact
         />
         {need(0) && (
@@ -1415,6 +1440,7 @@ const LineRow = memo(function LineRow({ line, index, setLine, removeLine, onKeyD
         {formatDecimal(lineAmount(line))}
       </Table.Td>
       <Table.Td data-actions>
+        <ActionIcon variant="subtle" disabled={!isFilledLine(line)} onClick={() => duplicateLine(index)} aria-label={t('ui.copy_line', 'Duplicate line')}><IconCopy size={14}/></ActionIcon>
         <ActionIcon
           color="red"
           variant="subtle"
@@ -1517,32 +1543,7 @@ function applyAutoFill(line, relationKey, value, row) {
 }
 
 // A picked row's info: fields as one line: "Can sell: 12 · Cost: 1,500.00".
-function infoText(t, info, row) {
-  return info.map((c) => `${t(c.labelKey, c.label)}: ${formatValue(row[c.key], c.kind, c.key)}`).join(' · ');
-}
-
-// Whether an info figure has gone below zero - stock sold before it was
-// bought in - which the picker draws in red.
-function infoBelowZero(info, row) {
-  return info.some((c) => (c.kind === 'int' || c.kind === 'decimal') && Number(row?.[c.key]) < 0);
-}
-
-// Beside the name where the list is wide enough, on a line of its own
-// under it where it is not (a phone's grid cell is as narrow as its list).
-function renderInfoOption({ option }) {
-  return (
-    <Group gap={4} columnGap="md" wrap="wrap" justify="space-between" w="100%">
-      <Text size="sm">{option.label}</Text>
-      {option.hint && (
-        <Text size="xs" c={option.low ? 'red' : 'dimmed'} fw={option.low ? 600 : undefined} className="pick-hint">
-          {option.hint}
-        </Text>
-      )}
-    </Group>
-  );
-}
-
-function RelationSelect({ table, labelKey, label, required, value, onChange, onKeyDown, compact, defaultFlag, fillDefault, only = '', info }) {
+function RelationSelect({ table, labelKey, label, required, value, onChange, onKeyDown, compact, ariaLabel, defaultFlag, fillDefault, only = '', info }) {
   const t = useT();
   const { user } = useAuth();
   // `only` narrows the picker to the rows a relation's only: selects -
@@ -1555,23 +1556,19 @@ function RelationSelect({ table, labelKey, label, required, value, onChange, onK
   const rows = data?.data ?? [];
   // What the picked row says about itself under the picker: a customer's
   // balance, the moment the customer is chosen.
-  const picked = info && value != null ? rows.find((r) => String(r.id) === String(value)) : null;
-  const infoLine = picked ? infoText(t, info, picked) : null;
+  const picked = value != null ? rows.find((r) => String(r.id) === String(value)) : null;
+  const pickedOption = picked ? lookupOption(picked, labelKey, info, t) : null;
   // The same wrapper before and after a pick: a picker whose tree changed
   // shape on picking would be mounted afresh, losing the focus the grid
   // moves on from (Tab to the quantity) and its full width.
   const withInfo = (node) =>
-    info ? (
+    (
       <Stack gap={2} style={{ alignSelf: 'start', width: '100%', minWidth: 0 }}>
         {node}
-        {infoLine && (
-          <Text size="xs" c={infoBelowZero(info, picked) ? 'red' : 'dimmed'} fw={infoBelowZero(info, picked) ? 600 : undefined} className="pick-info">
-            {infoLine}
-          </Text>
+        {pickedOption && (pickedOption.hint || pickedOption.color || pickedOption.photo) && (
+          <LookupOptionContent option={pickedOption} detailsOnly />
         )}
       </Stack>
-    ) : (
-      node
     );
   // A new record starts from the table's default row - the usual cash
   // box, the walk-in customer - once, and only into an empty picker.
@@ -1594,17 +1591,14 @@ function RelationSelect({ table, labelKey, label, required, value, onChange, onK
   // choice is made seeing it. The label alone is what a search matches.
   const options = useMemo(
     () =>
-      rows.map((row) => ({
-        value: String(row.id),
-        label: String(row[labelKey] ?? row.id),
-        ...(info ? { hint: infoText(t, info, row), low: infoBelowZero(info, row) } : {}),
-      })),
+      rows.map((row) => lookupOption(row, labelKey, info, t)),
     [rows, labelKey, info, t]
   );
 
   const picker = (
     <LookupSelect
       label={label}
+      aria-label={ariaLabel}
       required={required}
       data={options}
       value={value != null ? String(value) : null}
@@ -1616,7 +1610,6 @@ function RelationSelect({ table, labelKey, label, required, value, onChange, onK
       clearable={!required}
       size={compact ? 'xs' : undefined}
       nothingFoundMessage={t('ui.no_matches_short', 'No matches')}
-      renderOption={info ? renderInfoOption : undefined}
       style={{ flex: 1, minWidth: 0 }}
     />
   );

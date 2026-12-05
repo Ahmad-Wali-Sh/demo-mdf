@@ -34,8 +34,6 @@ import BrandsList from './pages/brands/List.jsx';
 import BrandsForm from './pages/brands/Form.jsx';
 import CashAccountsList from './pages/cash_accounts/List.jsx';
 import CashAccountsForm from './pages/cash_accounts/Form.jsx';
-import CashBookList from './pages/cash_book/List.jsx';
-import CashBookForm from './pages/cash_book/Form.jsx';
 import CitiesList from './pages/cities/List.jsx';
 import CitiesForm from './pages/cities/Form.jsx';
 import CustomerLedgerList from './pages/customer_ledger/List.jsx';
@@ -48,38 +46,14 @@ import EmployeesList from './pages/employees/List.jsx';
 import EmployeesForm from './pages/employees/Form.jsx';
 import ExpenseHeadsList from './pages/expense_heads/List.jsx';
 import ExpenseHeadsForm from './pages/expense_heads/Form.jsx';
-import ExpenseLinesList from './pages/expense_lines/List.jsx';
-import ExpenseLinesForm from './pages/expense_lines/Form.jsx';
 import FactorPaymentsList from './pages/factor_payments/List.jsx';
 import FactorPaymentsForm from './pages/factor_payments/Form.jsx';
-import PayrollLinesList from './pages/payroll_lines/List.jsx';
-import PayrollLinesForm from './pages/payroll_lines/Form.jsx';
 import ProductCategoriesList from './pages/product_categories/List.jsx';
 import ProductCategoriesForm from './pages/product_categories/Form.jsx';
 import ProductsList from './pages/products/List.jsx';
 import ProductsForm from './pages/products/Form.jsx';
-import PurchaseLinesList from './pages/purchase_lines/List.jsx';
-import PurchaseLinesForm from './pages/purchase_lines/Form.jsx';
-import PurchaseReturnLinesList from './pages/purchase_return_lines/List.jsx';
-import PurchaseReturnLinesForm from './pages/purchase_return_lines/Form.jsx';
-import SalaryAdvancesList from './pages/salary_advances/List.jsx';
-import SalaryAdvancesForm from './pages/salary_advances/Form.jsx';
-import SalaryPaymentsList from './pages/salary_payments/List.jsx';
-import SalaryPaymentsForm from './pages/salary_payments/Form.jsx';
-import SaleDeliveryLinesList from './pages/sale_delivery_lines/List.jsx';
-import SaleDeliveryLinesForm from './pages/sale_delivery_lines/Form.jsx';
-import SaleLinesList from './pages/sale_lines/List.jsx';
-import SaleLinesForm from './pages/sale_lines/Form.jsx';
-import SaleReturnLinesList from './pages/sale_return_lines/List.jsx';
-import SaleReturnLinesForm from './pages/sale_return_lines/Form.jsx';
-import StockEntryLinesList from './pages/stock_entry_lines/List.jsx';
-import StockEntryLinesForm from './pages/stock_entry_lines/Form.jsx';
-import StockItemsList from './pages/stock_items/List.jsx';
-import StockItemsForm from './pages/stock_items/Form.jsx';
 import StockMovesList from './pages/stock_moves/List.jsx';
 import StockMovesForm from './pages/stock_moves/Form.jsx';
-import StockTransferLinesList from './pages/stock_transfer_lines/List.jsx';
-import StockTransferLinesForm from './pages/stock_transfer_lines/Form.jsx';
 import SupplierLedgerList from './pages/supplier_ledger/List.jsx';
 import SupplierLedgerForm from './pages/supplier_ledger/Form.jsx';
 import SupplierPaymentsList from './pages/supplier_payments/List.jsx';
@@ -90,10 +64,6 @@ import UnitsList from './pages/units/List.jsx';
 import UnitsForm from './pages/units/Form.jsx';
 import WarehousesList from './pages/warehouses/List.jsx';
 import WarehousesForm from './pages/warehouses/Form.jsx';
-import WorkerCommissionsList from './pages/worker_commissions/List.jsx';
-import WorkerCommissionsForm from './pages/worker_commissions/Form.jsx';
-import WorkerSettlementLinesList from './pages/worker_settlement_lines/List.jsx';
-import WorkerSettlementLinesForm from './pages/worker_settlement_lines/Form.jsx';
 
 // How deep the picker stack is. Modals nest - a customer needs a town,
 // a town needs an area - and Mantine gives every Modal the same z-index,
@@ -121,12 +91,6 @@ export const MANAGERS = {
     titleKey: "cash_accounts",
     List: CashAccountsList,
     Form: CashAccountsForm,
-  },
-  cash_book: {
-    title: "Cash Book",
-    titleKey: "cash_book",
-    List: CashBookList,
-    Form: CashBookForm,
   },
   cities: {
     title: "Cities",
@@ -164,23 +128,11 @@ export const MANAGERS = {
     List: ExpenseHeadsList,
     Form: ExpenseHeadsForm,
   },
-  expense_lines: {
-    title: "Expense Lines",
-    titleKey: "expense_lines",
-    List: ExpenseLinesList,
-    Form: ExpenseLinesForm,
-  },
   factor_payments: {
     title: "Factor Payments",
     titleKey: "factor_payments",
     List: FactorPaymentsList,
     Form: FactorPaymentsForm,
-  },
-  payroll_lines: {
-    title: "Payroll Lines",
-    titleKey: "payroll_lines",
-    List: PayrollLinesList,
-    Form: PayrollLinesForm,
   },
   product_categories: {
     title: "Product Categories",
@@ -194,71 +146,11 @@ export const MANAGERS = {
     List: ProductsList,
     Form: ProductsForm,
   },
-  purchase_lines: {
-    title: "Purchase Lines",
-    titleKey: "purchase_lines",
-    List: PurchaseLinesList,
-    Form: PurchaseLinesForm,
-  },
-  purchase_return_lines: {
-    title: "Purchase Return Lines",
-    titleKey: "purchase_return_lines",
-    List: PurchaseReturnLinesList,
-    Form: PurchaseReturnLinesForm,
-  },
-  salary_advances: {
-    title: "Salary Advances",
-    titleKey: "salary_advances",
-    List: SalaryAdvancesList,
-    Form: SalaryAdvancesForm,
-  },
-  salary_payments: {
-    title: "Salary Payments",
-    titleKey: "salary_payments",
-    List: SalaryPaymentsList,
-    Form: SalaryPaymentsForm,
-  },
-  sale_delivery_lines: {
-    title: "Sale Delivery Lines",
-    titleKey: "sale_delivery_lines",
-    List: SaleDeliveryLinesList,
-    Form: SaleDeliveryLinesForm,
-  },
-  sale_lines: {
-    title: "Sale Lines",
-    titleKey: "sale_lines",
-    List: SaleLinesList,
-    Form: SaleLinesForm,
-  },
-  sale_return_lines: {
-    title: "Sale Return Lines",
-    titleKey: "sale_return_lines",
-    List: SaleReturnLinesList,
-    Form: SaleReturnLinesForm,
-  },
-  stock_entry_lines: {
-    title: "Stock Entry Lines",
-    titleKey: "stock_entry_lines",
-    List: StockEntryLinesList,
-    Form: StockEntryLinesForm,
-  },
-  stock_items: {
-    title: "Stock Items",
-    titleKey: "stock_items",
-    List: StockItemsList,
-    Form: StockItemsForm,
-  },
   stock_moves: {
     title: "Stock Moves",
     titleKey: "stock_moves",
     List: StockMovesList,
     Form: StockMovesForm,
-  },
-  stock_transfer_lines: {
-    title: "Stock Transfer Lines",
-    titleKey: "stock_transfer_lines",
-    List: StockTransferLinesList,
-    Form: StockTransferLinesForm,
   },
   supplier_ledger: {
     title: "Supplier Ledger",
@@ -289,18 +181,6 @@ export const MANAGERS = {
     titleKey: "warehouses",
     List: WarehousesList,
     Form: WarehousesForm,
-  },
-  worker_commissions: {
-    title: "Worker Commissions",
-    titleKey: "worker_commissions",
-    List: WorkerCommissionsList,
-    Form: WorkerCommissionsForm,
-  },
-  worker_settlement_lines: {
-    title: "Worker Settlement Lines",
-    titleKey: "worker_settlement_lines",
-    List: WorkerSettlementLinesList,
-    Form: WorkerSettlementLinesForm,
   },
 };
 

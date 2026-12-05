@@ -26,7 +26,7 @@ import {
 } from '@mantine/core';
 import DateField from '../../components/DateField.jsx';
 import DateTimeField from '../../components/DateTimeField.jsx';
-import LookupSelect from '../../components/LookupSelect.jsx';
+import LookupSelect, { lookupOption, LookupOptionContent } from '../../components/LookupSelect.jsx';
 import SheetPicker from '../../components/SheetPicker.jsx';
 import { useMediaQuery } from '@mantine/hooks';
 import ChoiceField from '../../components/ChoiceField.jsx';
@@ -35,7 +35,7 @@ import { IconAlertTriangle, IconArrowBackUp, IconDeviceFloppy, IconPlus, IconTra
 import { apiDelete, apiGet, apiPost, apiPut } from '../../api/client.js';
 import { formatValue } from '../../format.js';
 import { styleTokens } from '../../theme.js';
-import PageHeader from '../../components/PageHeader.jsx';
+import PageHeader, { useBackNavigation } from '../../components/PageHeader.jsx';
 import AccountField from '../../components/AccountField.jsx';
 import { useT } from '../../i18n.jsx';
 import { defaultsFor, useFieldDefaults } from '../../hooks/useFieldDefaults.js';
@@ -81,8 +81,6 @@ function validate(values, t) {
     const n = Number(values.opening_balance);
     if (!Number.isFinite(n)) {
       errors.opening_balance = t('ui.must_be_number', '{field} must be a number', { field: t("cash_accounts.opening_balance", "Opening Balance") });
-    } else if (n < 0) {
-      errors.opening_balance = t('ui.must_be_at_least', '{field} must be at least {min}', { field: t("cash_accounts.opening_balance", "Opening Balance"), min: 0 });
     }
   }
   if (values.opening_rate !== '' && values.opening_rate !== null && values.opening_rate !== undefined) {
@@ -124,6 +122,7 @@ export default function CashAccountsForm({ id: idProp, onDone, embedded = false 
   // is a form for a new record; there is nothing else it could be.
   const id = idProp ?? params.id ?? 'new';
   const navigate = useNavigate();
+  const back = useBackNavigation('/cash_accounts');
   const queryClient = useQueryClient();
   const isNew = id === 'new';
 
@@ -137,11 +136,12 @@ export default function CashAccountsForm({ id: idProp, onDone, embedded = false 
       onDone?.(row);
       return;
     }
+    if (!row) { navigate('/cash_accounts', { replace: true }); return; }
     if (isNew && row?.id && cameFrom && cameFrom[1] !== "cash_accounts") {
       navigate(`/${cameFrom[1]}/${cameFrom[2]}`, { replace: true });
       return;
     }
-    navigate('/cash_accounts');
+    back();
   };
 
   const { data, isLoading, error } = useQuery({
@@ -179,11 +179,12 @@ export default function CashAccountsForm({ id: idProp, onDone, embedded = false 
       queryClient={queryClient}
       embedded={embedded}
       leave={leave}
+      cancel={() => { if (embedded) onDone?.(null); else back(); }}
     />
   );
 }
 
-function CashAccountsFormInner({ initial, record, isNew, id, navigate, queryClient, embedded, leave }) {
+function CashAccountsFormInner({ initial, record, isNew, id, navigate, queryClient, embedded, leave, cancel }) {
   const t = useT();
   const form = useForm({ initialValues: initial, validate: (values) => validate(values, t) });
   const [saving, setSaving] = useState(false);
@@ -278,19 +279,6 @@ function CashAccountsFormInner({ initial, record, isNew, id, navigate, queryClie
           name is the first thing to wrap into nothing. Inside a modal
           there is nowhere to go back TO - the caller's Cancel is the way
           out - so it is not drawn at all. */}
-      {!embedded && (
-        <Button
-          component={Link}
-          to="/cash_accounts"
-          variant="subtle"
-          color="gray"
-          size="compact-sm"
-          w="fit-content"
-          leftSection={<IconArrowBackUp size={15} />}
-        >
-          {t("cash_accounts", "Cash Accounts")}
-        </Button>
-      )}
 
       <PageHeader
         title={heading}
@@ -364,7 +352,6 @@ function CashAccountsFormInner({ initial, record, isNew, id, navigate, queryClie
               required={ false }
               decimalScale={2}
               fixedDecimalScale
-              min={ 0 }
               {...form.getInputProps("opening_balance")}
             />
             <NumberInput
@@ -429,9 +416,7 @@ function CashAccountsFormInner({ initial, record, isNew, id, navigate, queryClie
                 </Button>
               )}
               <Button
-                {...(embedded
-                  ? { onClick: () => leave(null) }
-                  : { component: Link, to: '/cash_accounts' })}
+                onClick={cancel}
                 variant="default"
               >
                 {t('ui.cancel', 'Cancel')}
@@ -480,8 +465,6 @@ function CashAccountsFormInner({ initial, record, isNew, id, navigate, queryClie
         </Stack>
       </Modal>
 
-      {!isNew && <EntriesSection parentId={id} />}
-
       {/* @custom:start(page) */}
       {/* Extra content for this page goes here; preserved on regeneration. */}
       {/* @custom:end */}
@@ -513,27 +496,18 @@ function RelationSelect({ table, labelKey, label, required, value, error, onChan
   const rows = data?.data ?? [];
   // What the picked row says about itself under the picker: a customer's
   // balance, the moment the customer is chosen.
-  const picked = info && value != null ? rows.find((r) => String(r.id) === String(value)) : null;
-  const infoLine = picked
-    ? info
-        .filter((c) => picked[c.key] !== null && picked[c.key] !== undefined && picked[c.key] !== '')
-        .map((c) => `${t(c.labelKey, c.label)}: ${formatValue(picked[c.key], c.kind, c.key)}`)
-        .join(' · ') || null
-    : null;
+  const picked = value != null ? rows.find((r) => String(r.id) === String(value)) : null;
+  const pickedOption = picked ? lookupOption(picked, labelKey, info, t) : null;
   // The same wrapper before and after a pick, so picking does not mount
   // the field afresh (and lose the focus the next field takes).
   const withInfo = (node) =>
-    info ? (
+    (
       <Stack gap={2} style={{ alignSelf: 'start', width: '100%', minWidth: 0 }}>
         {node}
-        {infoLine && (
-          <Text size="xs" c="dimmed" className="pick-info">
-            {infoLine}
-          </Text>
+        {pickedOption && (pickedOption.hint || pickedOption.color || pickedOption.photo) && (
+          <LookupOptionContent option={pickedOption} detailsOnly />
         )}
       </Stack>
-    ) : (
-      node
     );
   // A new record starts from the table's default row - the usual cash
   // box, the walk-in customer - once, and only into an empty picker.
@@ -546,11 +520,8 @@ function RelationSelect({ table, labelKey, label, required, value, error, onChan
   }, [data]);
   const options = useMemo(
     () =>
-      rows.map((row) => ({
-        value: String(row.id),
-        label: String(row[labelKey] ?? row.id),
-      })),
-    [rows, labelKey]
+      rows.map((row) => lookupOption(row, labelKey, info, t)),
+    [rows, labelKey, info, t]
   );
   // The button that opens this list for editing, beside the picker
   // rather than inside it: a record you cannot pick because it does not
@@ -595,204 +566,3 @@ function RelationSelect({ table, labelKey, label, required, value, error, onChan
   );
 }
 
-
-function EntriesSection({ parentId }) {
-  const t = useT();
-  const queryClient = useQueryClient();
-  const [adding, setAdding] = useState(false);
-  const [rowError, setRowError] = useState(null);
-
-  const { data: rows, isLoading } = useQuery({
-    queryKey: ["cash_accounts", parentId, "entries"],
-    queryFn: () => apiGet(`/cash_accounts/${parentId}/entries`),
-  });
-
-  const addForm = useForm({
-    initialValues: {
-      entry_date: '',
-      doc_type: '',
-      doc_no: '',
-      description: '',
-      amount_in: '',
-      amount_out: '',
-      base_in: '',
-      base_out: '',
-    },
-  });
-
-  function refresh() {
-    queryClient.invalidateQueries({ queryKey: ["cash_accounts", parentId, "entries"] });
-    queryClient.invalidateQueries({ queryKey: ["cash_accounts"] });
-  }
-
-  async function handleAdd(values) {
-    setAdding(true);
-    setRowError(null);
-    try {
-      await apiPost('/cash_book', { ...values, cash_account_id: Number(parentId) });
-      refresh();
-      addForm.reset();
-    } catch (err) {
-      setRowError(err.message);
-      notifications.show({ color: 'red', title: t('ui.could_not_add', 'Could not add'), message: err.message });
-    } finally {
-      setAdding(false);
-    }
-  }
-
-  async function handleRemove(rowId) {
-    setRowError(null);
-    try {
-      await apiDelete(`/cash_book/${rowId}`);
-      refresh();
-    } catch (err) {
-      setRowError(err.message);
-      notifications.show({ color: 'red', title: t('ui.could_not_remove', 'Could not remove'), message: err.message });
-    }
-  }
-
-  return (
-    <Card {...styleTokens.surface}>
-      <Group justify="space-between" mb="sm">
-        <Title order={5}>{t("cash_accounts.entries", "Entries")}</Title>
-        <Text size="sm" c="dimmed">
-          {(rows ?? []).length} {(rows ?? []).length === 1 ? 'row' : 'rows'}
-        </Text>
-      </Group>
-
-      {rowError && (
-        <Alert color="red" mb="sm" withCloseButton onClose={() => setRowError(null)}>
-          {rowError}
-        </Alert>
-      )}
-
-      <Table.ScrollContainer minWidth={560}>
-        <Table {...styleTokens.table}>
-          <Table.Thead>
-            <Table.Tr>
-              <Table.Th ta={ false ? 'end' : undefined}>{t("cash_book.entry_date", "Entry Date")}</Table.Th>
-              <Table.Th ta={ false ? 'end' : undefined}>{t("cash_book.doc_type", "Doc Type")}</Table.Th>
-              <Table.Th ta={ false ? 'end' : undefined}>{t("cash_book.doc_no", "Doc No")}</Table.Th>
-              <Table.Th ta={ false ? 'end' : undefined}>{t("cash_book.description", "Description")}</Table.Th>
-              <Table.Th ta={ true ? 'end' : undefined}>{t("cash_book.amount_in", "Amount In")}</Table.Th>
-              <Table.Th ta={ true ? 'end' : undefined}>{t("cash_book.amount_out", "Amount Out")}</Table.Th>
-              <Table.Th ta={ true ? 'end' : undefined}>{t("cash_book.net_amount", "Net Amount")}</Table.Th>
-              <Table.Th ta={ true ? 'end' : undefined}>{t("cash_book.net_base", "Net Base")}</Table.Th>
-              <Table.Th w={60} />
-            </Table.Tr>
-          </Table.Thead>
-          <Table.Tbody>
-            {isLoading ? (
-              <Table.Tr>
-                <Table.Td colSpan={ 8 + 1}>
-                  <Text size="sm" c="dimmed">{t('ui.loading', 'Loading')}</Text>
-                </Table.Td>
-              </Table.Tr>
-            ) : (rows ?? []).length === 0 ? (
-              <Table.Tr>
-                <Table.Td colSpan={ 8 + 1}>
-                  <Text size="sm" c="dimmed">{t('ui.nothing_yet', 'Nothing here yet')}</Text>
-                </Table.Td>
-              </Table.Tr>
-            ) : (
-              (rows ?? []).map((row) => (
-                <Table.Tr key={row.id}>
-                  <Table.Td className={ false ? 'numeric-cell' : undefined}>
-                    {formatValue(row["entry_date"], "date", "entry_date")}
-                  </Table.Td>
-                  <Table.Td className={ false ? 'numeric-cell' : undefined}>
-                    {formatValue(row["doc_type"], "enum", "doc_type")}
-                  </Table.Td>
-                  <Table.Td className={ false ? 'numeric-cell' : undefined}>
-                    {formatValue(row["doc_no"], "string", "doc_no")}
-                  </Table.Td>
-                  <Table.Td className={ false ? 'numeric-cell' : undefined}>
-                    {formatValue(row["description"], "string", "description")}
-                  </Table.Td>
-                  <Table.Td className={ true ? 'numeric-cell' : undefined}>
-                    {formatValue(row["amount_in"], "decimal", "amount_in")}
-                  </Table.Td>
-                  <Table.Td className={ true ? 'numeric-cell' : undefined}>
-                    {formatValue(row["amount_out"], "decimal", "amount_out")}
-                  </Table.Td>
-                  <Table.Td className={ true ? 'numeric-cell' : undefined}>
-                    {formatValue(row["net_amount"], "decimal", "net_amount")}
-                  </Table.Td>
-                  <Table.Td className={ true ? 'numeric-cell' : undefined}>
-                    {formatValue(row["net_base"], "decimal", "net_base")}
-                  </Table.Td>
-                  <Table.Td>
-                    <Button
-                      size="compact-xs"
-                      color="red"
-                      variant="subtle"
-                      onClick={() => handleRemove(row.id)}
-                    >
-                      <IconX size={14} />
-                    </Button>
-                  </Table.Td>
-                </Table.Tr>
-              ))
-            )}
-          </Table.Tbody>
-        </Table>
-      </Table.ScrollContainer>
-
-      <Divider my="sm" />
-
-      <form onSubmit={addForm.onSubmit(handleAdd)}>
-        <Group align="flex-end" gap="sm" wrap="wrap">
-          <DateField
-            label={t("cash_book.entry_date", "Entry Date")}
-            required={ true }
-            value={addForm.values.entry_date}
-            onChange={(v) => addForm.setFieldValue("entry_date", v)}
-          />
-          <Select
-            label={t("cash_book.doc_type", "Doc Type")}
-            required={ true }
-            data={[{ value: "customer_payment", label: t("cash_book.doc_type.customer_payment", "customer_payment") }, { value: "sale_payment", label: t("cash_book.doc_type.sale_payment", "sale_payment") }, { value: "worker_settlement", label: t("cash_book.doc_type.worker_settlement", "worker_settlement") }, { value: "supplier_payment", label: t("cash_book.doc_type.supplier_payment", "supplier_payment") }, { value: "factor_payment", label: t("cash_book.doc_type.factor_payment", "factor_payment") }, { value: "expense", label: t("cash_book.doc_type.expense", "expense") }, { value: "salary", label: t("cash_book.doc_type.salary", "salary") }, { value: "advance", label: t("cash_book.doc_type.advance", "advance") }, { value: "transfer_in", label: t("cash_book.doc_type.transfer_in", "transfer_in") }, { value: "transfer_out", label: t("cash_book.doc_type.transfer_out", "transfer_out") }, { value: "reversal", label: t("cash_book.doc_type.reversal", "reversal") }]}
-            {...addForm.getInputProps("doc_type")}
-          />
-          <TextInput label={t("cash_book.doc_no", "Doc No")} required={ false } {...addForm.getInputProps("doc_no")} />
-          <TextInput label={t("cash_book.description", "Description")} required={ false } {...addForm.getInputProps("description")} />
-          <NumberInput
-            label={t("cash_book.amount_in", "Amount In")}
-            required={ false }
-            decimalScale={2}
-            fixedDecimalScale
-            w={130}
-            {...addForm.getInputProps("amount_in")}
-          />
-          <NumberInput
-            label={t("cash_book.amount_out", "Amount Out")}
-            required={ false }
-            decimalScale={2}
-            fixedDecimalScale
-            w={130}
-            {...addForm.getInputProps("amount_out")}
-          />
-          <NumberInput
-            label={t("cash_book.base_in", "Base In")}
-            required={ false }
-            decimalScale={2}
-            fixedDecimalScale
-            w={130}
-            {...addForm.getInputProps("base_in")}
-          />
-          <NumberInput
-            label={t("cash_book.base_out", "Base Out")}
-            required={ false }
-            decimalScale={2}
-            fixedDecimalScale
-            w={130}
-            {...addForm.getInputProps("base_out")}
-          />
-          <Button type="submit" loading={adding} leftSection={<IconPlus size={16} />}>
-            {t('ui.add', 'Add')}
-          </Button>
-        </Group>
-      </form>
-    </Card>
-  );
-}

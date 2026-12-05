@@ -23,11 +23,11 @@ class Stop extends Error {}
 
 // Hands one row to a table's router as if it had arrived over HTTP, and
 // resolves with what the route answered.
-function dispatch(router, outer, body) {
+function dispatch(router, outer, body, method = 'POST', url = '/') {
   return new Promise((resolve, reject) => {
     const req = Object.create(outer);
-    req.method = 'POST';
-    req.url = '/';
+    req.method = method;
+    req.url = url;
     req.body = body;
     Object.defineProperty(req, 'query', { value: {}, writable: true });
     Object.defineProperty(req, 'params', { value: {}, writable: true });
@@ -191,3 +191,5 @@ module.exports = function importRoutes(routers) {
 
   return router;
 };
+
+module.exports.dispatch = dispatch;

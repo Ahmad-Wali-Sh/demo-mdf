@@ -25,7 +25,7 @@ const VIEWS = {
   ],
   "customer_payments.receipt": [
     [],
-    ["payment_no", "payment_date", "customer_label", "sale_label", "cash_account_label", "method", "currency", "exchange_rate", "amount", "amount_base", "ref_no"],
+    ["payment_no", "payment_date", "direction", "customer_label", "sale_label", "cash_account_label", "method", "currency", "exchange_rate", "amount", "amount_base", "ref_no"],
     [],
     [],
     [],

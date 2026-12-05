@@ -10,7 +10,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { Box, Button, Group, Paper, SimpleGrid, Skeleton, Stack, Text, Title, UnstyledButton } from '@mantine/core';
-import { IconAlertTriangle, IconBuildingWarehouse, IconCashBanknote, IconCashRegister, IconChevronRight, IconDashboard, IconFileInvoice, IconPackage, IconPlus, IconReceipt2, IconReportMoney, IconScale, IconTransfer, IconTrendingDown, IconTrendingUp, IconTruckDelivery, IconTruckLoading, IconUserCheck } from '@tabler/icons-react';
+import { IconAlertTriangle, IconBuildingWarehouse, IconCashBanknote, IconCashRegister, IconChevronRight, IconDashboard, IconFileInvoice, IconPackage, IconPlus, IconReceipt2, IconReportMoney, IconScale, IconTransfer, IconTrendingDown, IconTrendingUp, IconTruckDelivery, IconTruckLoading } from '@tabler/icons-react';
 import { apiGet } from '../api/client.js';
 import { formatDate, formatDecimal, formatInteger, toISODate } from '../format.js';
 import { writeFilters } from '../api/listParams.js';
@@ -115,20 +115,6 @@ const CARDS = [
     alert: false,
     roles: [],
     Icon: IconTruckLoading,
-  },
-  {
-    labelKey: "card.Salaries unpaid",
-    label: "Salaries unpaid",
-    report: "",
-    metric: "",
-    kind: "int",
-    agg: "",
-    color: "grape",
-    table: "payroll_lines",
-    state: { "pay_status": "unpaid" },
-    alert: false,
-    roles: [],
-    Icon: IconUserCheck,
   },
   {
     labelKey: "card.Sales This Month",
@@ -297,7 +283,8 @@ export default function Dashboard() {
               className="home-action"
               leftSection={a.Icon ? <a.Icon size={20} stroke={1.8} /> : <IconPlus size={20} />}
             >
-              {t(`record.${a.table}`, a.table)}
+              {/* A button's word starts with a capital ("Task", not "task"). */}
+              {t(`record.${a.table}`, a.table).replace(/^\p{Ll}/u, (c) => c.toUpperCase())}
             </Button>
           ))}
         </div>
@@ -464,9 +451,11 @@ function StatCard({ card }) {
             <Text fz={30} fw={700} lh={1.1} style={{ fontVariantNumeric: 'tabular-nums' }}>
               {value === null
                 ? '—'
-                : card.kind === 'int'
-                  ? formatInteger(value)
-                  : formatDecimal(value)}
+                : card.percent
+                  ? `${formatInteger(Math.round(Number(value)))}%`
+                  : card.kind === 'int'
+                    ? formatInteger(value)
+                    : formatDecimal(value)}
             </Text>
           )}
           {delta !== null && <Delta value={delta} />}

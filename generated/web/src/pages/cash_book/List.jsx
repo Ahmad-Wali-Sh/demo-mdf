@@ -9,6 +9,8 @@ import {
   Badge,
   Box,
   Button,
+  Checkbox,
+  Modal,
   Group,
   Menu,
   Pagination,
@@ -24,15 +26,15 @@ import {
 } from '@mantine/core';
 import { useDebouncedValue } from '@mantine/hooks';
 import { IconAlertTriangle, IconArrowsSort, IconCash, IconChevronDown, IconChevronUp, IconFileExport, IconFileSpreadsheet, IconFileTypeCsv, IconFilter, IconPlus, IconPrinter, IconRefresh, IconSearch, IconX } from '@tabler/icons-react';
-import { apiGet, apiPut, apiDownload } from '../../api/client.js';
-import ImportButton from '../../components/ImportButton.jsx';
+import { apiGet, apiPost, apiPut, apiDownload } from '../../api/client.js';
 import { notifications } from '@mantine/notifications';
 import { useListDefaults } from '../../hooks/useFieldDefaults.js';
 import FilterBar from '../../components/FilterBar.jsx';
 import { activeFilterCount, readFilters, resolvePeriods, writeFilters } from '../../api/listParams.js';
 import { formatInteger, formatValue } from '../../format.js';
 import { styleTokens } from '../../theme.js';
-import PageHeader from '../../components/PageHeader.jsx';
+import { IconFileImport as ImportActionIcon } from '@tabler/icons-react';
+import PageHeader, { PageActionsMenu, FilterAction } from '../../components/PageHeader.jsx';
 import EmptyState from '../../components/EmptyState.jsx';
 import { useMediaQuery } from '@mantine/hooks';
 import { useT } from '../../i18n.jsx';
@@ -47,7 +49,6 @@ const SUMMARY = {
     { key: "amount_in", labelKey: "cash_book.amount_in", label: "Amount In", kind: "decimal" },
     { key: "amount_out", labelKey: "cash_book.amount_out", label: "Amount Out", kind: "decimal" },
     { key: "net_amount", labelKey: "cash_book.net_amount", label: "Net Amount", kind: "decimal" },
-    { key: "net_base", labelKey: "cash_book.net_base", label: "Net Base", kind: "decimal" },
   ],
   by: [
     { key: "doc_type", labelKey: "cash_book.doc_type", label: "Doc Type", kind: "enum" },
@@ -148,17 +149,6 @@ const COLUMNS = [
     fit: "nowrap",
   },
   {
-    key: "net_base",
-    // labelKey is what a translation overrides; label is the English
-    // text the schema produced, used when there is no translation.
-    labelKey: "cash_book.net_base",
-    label: "Net Base",
-    kind: "decimal",
-    numeric: true,
-    isLink: false,
-    fit: "nowrap",
-  },
-  {
     key: "net_amount_running",
     // labelKey is what a translation overrides; label is the English
     // text the schema produced, used when there is no translation.
@@ -230,25 +220,12 @@ function humanizeValue(value) {
 // inside the "manage this list" modal: following a route from in there
 // would take the operator out of the form they were in the middle of, so
 // the link column and the New button become callbacks instead.
-// What an imported row may fill, and how each cell is read: the same
-// fields the form offers.
-const IMPORT_FIELDS = [
-  { key: "entry_date", label: "Entry Date", labelKey: "cash_book.entry_date", kind: "date", required: true },
-  { key: "doc_type", label: "Doc Type", labelKey: "cash_book.doc_type", kind: "enum", required: true, values: ["customer_payment", "sale_payment", "worker_settlement", "supplier_payment", "factor_payment", "expense", "salary", "advance", "transfer_in", "transfer_out", "reversal"] },
-  { key: "doc_no", label: "Doc No", labelKey: "cash_book.doc_no", kind: "string", required: false },
-  { key: "description", label: "Description", labelKey: "cash_book.description", kind: "string", required: false },
-  { key: "amount_in", label: "Amount In", labelKey: "cash_book.amount_in", kind: "decimal", required: false },
-  { key: "amount_out", label: "Amount Out", labelKey: "cash_book.amount_out", kind: "decimal", required: false },
-  { key: "base_in", label: "Base In", labelKey: "cash_book.base_in", kind: "decimal", required: false },
-  { key: "base_out", label: "Base Out", labelKey: "cash_book.base_out", kind: "decimal", required: false },
-  { key: "cash_account_id", label: "Cash Account", labelKey: "cash_book.cash_account", kind: "relation", required: false, table: "cash_accounts", targetLabel: "name" },
-];
-
 export default function CashBookList({ embedded = false, onOpen, onNew } = {}) {
   const t = useT();
   const navigate = useNavigate();
   const { user } = useAuth();
-  const canCreate = user?.permissions?.cash_book?.create === 'true';
+  const canCreate = false; // ui.new: false
+  const canUpdate = user?.permissions?.cash_book?.update !== 'false';
   // The URL is the single source of truth for page, size, sort, search,
   // and filters - so a view survives a refresh, works as a shared link,
   // and can be handed straight to export and print.
@@ -258,6 +235,37 @@ export default function CashBookList({ embedded = false, onOpen, onNew } = {}) {
   const perPage = Number(searchParams.get('per_page') ?? DEFAULT_PAGE_SIZE);
   const sortKey = searchParams.get('sort') ?? "entry_date";
   const sortDir = searchParams.get('dir') ?? "asc";
+
+  // Selection exists only where this list does something to several rows
+  // at once. A checkbox column with no use is a column asking to be given
+  // one.
+  const queryClient = useQueryClient();
+  const [bulkAction,setBulkAction] = useState(null);
+  const [bulkBusy,setBulkBusy] = useState(false);
+  const [bulkError,setBulkError] = useState('');
+  async function runBulk() {
+    setBulkBusy(true); setBulkError('');
+    try {
+      const result=await apiPost('/cash_book/bulk',{action:bulkAction,ids:selected});
+      setSelected([]); setBulkAction(null);
+      await queryClient.invalidateQueries();
+      notifications.show({color:'green',message:t('ui.bulk_complete','Updated {count} records',{count:result.affected})});
+    } catch(err) { setBulkError(err.message); }
+    finally { setBulkBusy(false); }
+  }
+  const [selected, setSelected] = useState([]);
+  const selecting = !onOpen;
+
+  // Leaving the archive, changing the page or narrowing the list drops
+  // the selection: ids the reader can no longer see are ids they can no
+  // longer have meant.
+  useEffect(() => {
+    setSelected([]);
+  }, [searchParams]);
+
+  function toggleRow(id) {
+    setSelected((prev) => (prev.includes(id) ? prev.filter((n) => n !== id) : [...prev, id]));
+  }
   const urlQuery = searchParams.get('q') ?? '';
   const filterState = readFilters(searchParams);
   const activeFilters = activeFilterCount(filterState);
@@ -282,7 +290,7 @@ export default function CashBookList({ embedded = false, onOpen, onNew } = {}) {
   // business's (Settings > Defaults) - once, when
   // the URL says nothing else, so a link to a filtered list still means
   // what it says. A date saved as a period (Today) is today's dates.
-  const queryClient = useQueryClient();
+
   const { all: listDefaults, loading: listDefaultsLoading } = useListDefaults();
   const myDefault = listDefaults?.["cash_book"]?.mine ?? null;
   const businessDefault = listDefaults?.["cash_book"]?.business ?? null;
@@ -364,7 +372,7 @@ export default function CashBookList({ embedded = false, onOpen, onNew } = {}) {
   if (!query.get('sort')) query.set('sort', sortKey);
   if (!query.get('dir')) query.set('dir', sortDir);
 
-  const { data, isLoading, error } = useQuery({
+  const { data, isLoading, isFetching, error } = useQuery({
     queryKey: ["cash_book", query.toString()],
     queryFn: () => apiGet(`/cash_book?${query.toString()}`),
     // Not before the default view is known: the rows of an unfiltered
@@ -442,6 +450,12 @@ export default function CashBookList({ embedded = false, onOpen, onNew } = {}) {
 
   return (
     <Stack gap="md">
+      <Modal opened={!!bulkAction} onClose={()=>{if(!bulkBusy)setBulkAction(null);}} title={t('ui.confirm_bulk','Confirm bulk action')} centered>
+        <Stack><Text>{t('ui.bulk_confirmation','Apply {action} to {count} selected records? The entire selection must pass validation.',{action:bulkAction,count:selected.length})}</Text>
+          {bulkError&&<Text c="red" role="alert">{bulkError}</Text>}
+          <Group justify="flex-end"><Button variant="default" disabled={bulkBusy} onClick={()=>setBulkAction(null)}>{t('ui.cancel','Cancel')}</Button><Button color={bulkAction==='delete'?'red':undefined} loading={bulkBusy} onClick={runBulk}>{t('ui.confirm','Confirm')}</Button></Group>
+        </Stack>
+      </Modal>
       <PageHeader
         embedded={embedded}
         title={title}
@@ -451,82 +465,36 @@ export default function CashBookList({ embedded = false, onOpen, onNew } = {}) {
         subtitle={undefined}
         actions={
           <>
+            {selected.length > 0 && <Text size="sm" c="dimmed">{selected.length} {t('ui.selected', 'selected')}</Text>}
             {phone && (
               <ActionIcon variant={searchOpen || search ? 'light' : 'default'} size="lg" onClick={() => setSearchOpen((o) => !o)} aria-label={t('ui.search', 'Search')}>
                 <IconSearch size={18} />
               </ActionIcon>
             )}
-            <Button
-              variant={extraFilters > 0 ? 'light' : 'default'}
-              leftSection={<IconFilter size={16} />}
-              onClick={() => setFiltersOpen((o) => !o)}
-            >
-              {t('ui.filters', 'Filters')}
-              {extraFilters > 0 ? ` (${extraFilters})` : ''}
-            </Button>
-            {!pickerOrTab && (
-              <Menu position="bottom-end">
-                <Menu.Target>
-                  <Button variant={myDefault || businessDefault ? 'light' : 'default'}>{t('ui.default_view', 'Default view')}</Button>
-                </Menu.Target>
-                <Menu.Dropdown>
-                  <Menu.Label>{t('ui.default_view_hint', 'Open this list with these filters and this sort')}</Menu.Label>
-                  <Menu.Item onClick={() => saveListDefault('mine')}>{t('ui.default_view_mine', 'Save as my default')}</Menu.Item>
-                  {manageDefaults && <Menu.Item onClick={() => saveListDefault('business')}>{t('ui.default_view_everyone', 'Save as default for everyone')}</Menu.Item>}
-                  {myDefault && (
-                    <Menu.Item onClick={() => saveListDefault('mine', true)}>
-                      {businessDefault ? t('ui.default_view_reset', 'Back to the business default') : t('ui.default_view_forget', 'Forget my default')}
-                    </Menu.Item>
-                  )}
-                  {manageDefaults && businessDefault && (
-                    <Menu.Item color="red" onClick={() => saveListDefault('business', true)}>
-                      {t('ui.default_view_clear_all', "Clear everyone's default")}
-                    </Menu.Item>
-                  )}
-                </Menu.Dropdown>
-              </Menu>
-            )}
-            <Menu position="bottom-end">
-              <Menu.Target>
-                <Button
-                  variant="default"
-                  leftSection={<IconFileExport size={16} />}
-                  loading={exporting !== null}
-                  disabled={total === 0}
-                >
-                  {t('ui.export', 'Export')}
-                </Button>
-              </Menu.Target>
-              <Menu.Dropdown>
-                <Menu.Label>
-                  {total.toLocaleString()} {total === 1 ? t('ui.row', 'row') : t('ui.rows', 'rows')}
-                  {isFiltered ? ` (${t('ui.filtered', 'filtered')})` : ''}
-                </Menu.Label>
-                <Menu.Item leftSection={<IconFileTypeCsv size={16} />} onClick={() => exportAs('csv')}>
-                  {t('ui.csv', 'CSV')}
-                </Menu.Item>
-                <Menu.Item leftSection={<IconFileSpreadsheet size={16} />} onClick={() => exportAs('xlsx')}>
-                  {t('ui.excel', 'Excel')}
-                </Menu.Item>
-              </Menu.Dropdown>
-            </Menu>
-
-            {/* The current filters go along, so the printed sheet is the
-                view on screen rather than the whole table. */}
-            <Tooltip label={t('ui.print', 'Print')}>
-              <Button
-                component={Link}
-                to={`/cash_book/print?${printParams(searchParams)}`}
-                target="_blank"
-                variant="default"
-                px="sm"
-                disabled={total === 0}
-                aria-label={t('ui.print', 'Print')}
-              >
-                <IconPrinter size={16} />
-              </Button>
-            </Tooltip>
-            {canCreate && !embedded && <ImportButton table="cash_book" fields={IMPORT_FIELDS} />}
+            <FilterAction opened={filtersOpen} count={extraFilters} onClick={() => setFiltersOpen((value) => !value)} />
+            <PageActionsMenu loading={exporting !== null}>
+              {selected.length > 0 && <>
+                <Menu.Label>{selected.length} {t('ui.selected', 'selected')}</Menu.Label>
+                {!onOpen && <>
+                  {user?.permissions?.cash_book?.delete !== 'false' && <Menu.Item color="red" onClick={() => { setBulkError(''); setBulkAction('delete'); }}>{t('ui.delete_selected', 'Delete selected')}</Menu.Item>}
+                </>}
+                <Menu.Item onClick={() => setSelected([])}>{t('ui.clear_selection', 'Clear selection')}</Menu.Item>
+                <Menu.Divider />
+              </>}
+              <Menu.Item leftSection={<IconPrinter size={16} />} component={Link} to={`/cash_book/print?${printParams(searchParams)}`} target="_blank" disabled={total === 0}>{t('ui.print', 'Print')}</Menu.Item>
+              <Menu.Divider />
+              <Menu.Label>{t('ui.export', 'Export')}{exporting ? '…' : ''}</Menu.Label>
+              <Menu.Item leftSection={<IconFileTypeCsv size={16} />} disabled={total === 0 || exporting !== null} onClick={() => exportAs('csv')}>{t('ui.csv', 'CSV')}</Menu.Item>
+              <Menu.Item leftSection={<IconFileSpreadsheet size={16} />} disabled={total === 0 || exporting !== null} onClick={() => exportAs('xlsx')}>{t('ui.excel', 'Excel')}</Menu.Item>
+              {!pickerOrTab && <>
+                <Menu.Divider />
+                <Menu.Label>{t('ui.default_view', 'Default view')}</Menu.Label>
+                <Menu.Item onClick={() => saveListDefault('mine')}>{t('ui.default_view_mine', 'Save as my default')}</Menu.Item>
+                {manageDefaults && <Menu.Item onClick={() => saveListDefault('business')}>{t('ui.default_view_everyone', 'Save as default for everyone')}</Menu.Item>}
+                {myDefault && <Menu.Item onClick={() => saveListDefault('mine', true)}>{businessDefault ? t('ui.default_view_reset', 'Back to the business default') : t('ui.default_view_forget', 'Forget my default')}</Menu.Item>}
+                {manageDefaults && businessDefault && <Menu.Item color="red" onClick={() => saveListDefault('business', true)}>{t('ui.default_view_clear_all', "Clear everyone's default")}</Menu.Item>}
+              </>}
+            </PageActionsMenu>
             {canCreate && (
               <Button
                 {...(onNew ? { onClick: onNew } : { component: Link, to: '/cash_book/new' })}
@@ -572,13 +540,26 @@ export default function CashBookList({ embedded = false, onOpen, onNew } = {}) {
           <Table {...styleTokens.table} className="data-table stack-table" data-head={styleTokens.table.head} stickyHeader>
             <Table.Thead>
               <Table.Tr>
+                {selecting && (
+                  <Table.Th w={40}>
+                    <Checkbox
+                      disabled={isFetching || bulkBusy}
+                      aria-label={t('ui.select_page', 'Select this page')}
+                      checked={rows.length > 0 && selected.length === rows.length}
+                      indeterminate={selected.length > 0 && selected.length < rows.length}
+                      onChange={(e) =>
+                        setSelected(e.currentTarget.checked ? rows.map((r) => r.id) : [])
+                      }
+                    />
+                  </Table.Th>
+                )}
                 {COLUMNS.map((col, i) => (
                   <Table.Th
                     key={col.key}
                     className="sortable-th"
                     ta={col.numeric ? 'end' : undefined}
                     data-fit={col.fit || undefined}
-                    data-pin={(i === 0) || undefined}
+                    data-pin={(i === 0 && !selecting) || undefined}
                     title={t(col.labelKey, col.label)}
                     onClick={() => toggleSort(col.key)}
                   >
@@ -595,7 +576,7 @@ export default function CashBookList({ embedded = false, onOpen, onNew } = {}) {
                 <SkeletonRows />
               ) : rows.length === 0 ? (
                 <Table.Tr>
-                  <Table.Td colSpan={COLUMNS.length} p={0}>
+                  <Table.Td colSpan={COLUMNS.length + (selecting ? 1 : 0)} p={0}>
                     <EmptyState
                       filtered={isFiltered}
                       onClear={isFiltered ? clearAll : undefined}
@@ -634,6 +615,16 @@ export default function CashBookList({ embedded = false, onOpen, onNew } = {}) {
                     className="row-clickable"
                     onClick={() => navigate(`/cash_book/${row.id}`)}
                   >
+                    {selecting && (
+                      <Table.Td onClick={(e) => e.stopPropagation()}>
+                        <Checkbox
+                      disabled={isFetching || bulkBusy}
+                          aria-label={t('ui.select_row', 'Select')}
+                          checked={selected.includes(row.id)}
+                          onChange={() => toggleRow(row.id)}
+                        />
+                      </Table.Td>
+                    )}
                     {COLUMNS.map((col, i) => (
                       <Table.Td
                         key={col.key}
@@ -641,7 +632,7 @@ export default function CashBookList({ embedded = false, onOpen, onNew } = {}) {
                         data-col
                         data-title={i === 0 || undefined}
                         data-fit={col.fit || undefined}
-                        data-pin={(i === 0) || undefined}
+                        data-pin={(i === 0 && !selecting) || undefined}
                         data-label={t(col.labelKey, col.label)}
                       >
                         <Cell row={row} col={col} onOpen={onOpen} />
@@ -736,13 +727,13 @@ function Cell({ row, col, onOpen }) {
   if (col.isLink) {
     if (onOpen) {
       return (
-        <Anchor component="button" type="button" onClick={() => onOpen(row)} fw={500} ta="start">
+        <Anchor component="button" type="button" onClick={event => { event.stopPropagation(); onOpen(row); }} fw={500} ta="start">
           {text || `#${row.id}`}
         </Anchor>
       );
     }
     return (
-      <Anchor component={Link} to={`/cash_book/${row.id}`} fw={500}>
+      <Anchor component={Link} to={`/cash_book/${row.id}`} onClick={event => event.stopPropagation()} fw={500}>
         {text || `#${row.id}`}
       </Anchor>
     );

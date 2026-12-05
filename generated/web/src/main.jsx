@@ -5,6 +5,7 @@ import { createRoot } from 'react-dom/client';
 import { BrowserRouter } from 'react-router-dom';
 import { DirectionProvider, MantineProvider } from '@mantine/core';
 import { Notifications } from '@mantine/notifications';
+import { DatesProvider } from '@mantine/dates';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import '@mantine/core/styles.css';
 import '@mantine/dates/styles.css';
@@ -13,6 +14,7 @@ import '@mantine/notifications/styles.css';
 import './fonts.js';
 import './app.css';
 import App from './App.jsx';
+import { WEEK_START } from './api/listParams.js';
 import { LanguageProvider, useLanguage } from './i18n.jsx';
 import { theme, colorScheme, cssVariablesResolver } from './theme.js';
 import { registerPWA } from './pwa.js';
@@ -34,8 +36,11 @@ function Themed({ children }) {
     // enough that a remount is the honest way to do it.
     <DirectionProvider key={dir} initialDirection={dir} detectDirection={false}>
       <MantineProvider theme={theme} defaultColorScheme={colorScheme} cssVariablesResolver={cssVariablesResolver}>
-        <Notifications position="top-right" />
-        {children}
+        {/* The date pickers' first column: the app's week (i18n.week_start). */}
+        <DatesProvider settings={{ firstDayOfWeek: WEEK_START >= 0 ? WEEK_START : dir === 'rtl' ? 6 : 1 }}>
+          <Notifications position="top-right" />
+          {children}
+        </DatesProvider>
       </MantineProvider>
     </DirectionProvider>
   );

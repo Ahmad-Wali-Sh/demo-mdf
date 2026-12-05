@@ -28,7 +28,7 @@ export const PICKER_LISTS = ['typed', 'open'];
 // The look: one of the whole themes theme.js carries, the schema's own
 // first. A stored style or accent from before looks is ignored rather
 // than migrated - a look moves every one of those at once.
-export const THEMES = ["brand", "clarity", "ocean", "forest", "sunset", "graphite", "ledger", "midnight", "aurora", "royal"];
+export const THEMES = ["brand", "clarity", "ocean", "forest", "sunset", "graphite", "ledger", "harbour", "midnight", "aurora", "royal"];
 export const CALENDARS = ['jalali', 'gregorian'];
 
 const DEFAULTS = {

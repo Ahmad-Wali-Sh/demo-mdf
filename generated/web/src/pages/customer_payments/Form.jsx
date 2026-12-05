@@ -26,7 +26,7 @@ import {
 } from '@mantine/core';
 import DateField from '../../components/DateField.jsx';
 import DateTimeField from '../../components/DateTimeField.jsx';
-import LookupSelect from '../../components/LookupSelect.jsx';
+import LookupSelect, { lookupOption, LookupOptionContent } from '../../components/LookupSelect.jsx';
 import SheetPicker from '../../components/SheetPicker.jsx';
 import { useMediaQuery } from '@mantine/hooks';
 import ChoiceField from '../../components/ChoiceField.jsx';
@@ -35,16 +35,22 @@ import { IconAlertTriangle, IconArrowBackUp, IconCashRegister, IconDeviceFloppy,
 import { apiDelete, apiGet, apiPost, apiPut } from '../../api/client.js';
 import { formatValue } from '../../format.js';
 import { styleTokens } from '../../theme.js';
-import PageHeader from '../../components/PageHeader.jsx';
+import PageHeader, { useBackNavigation } from '../../components/PageHeader.jsx';
 import { useT } from '../../i18n.jsx';
 import { defaultsFor, useFieldDefaults } from '../../hooks/useFieldDefaults.js';
 import { ManageButton, canManage } from '../../managers.jsx';
 import { useAuth } from '../../auth/AuthContext.jsx';
+// ui.show_if: a field drawn - and sent - only while its condition holds.
+const SHOW_IF = {
+  sale_id: (row) => (row.direction === "receive"),
+};
+const shown = (key, row) => !SHOW_IF[key] || Boolean(SHOW_IF[key](row));
 
 // A new record starts at the schema's own defaults, not at blank. A
 // required enum whose column declares `default: open` has to arrive as
 // 'open', or saving it unchanged trips the column's CHECK constraint.
 const DEFAULT_VALUES = {
+  direction: "receive",
   customer_id: null,
   sale_id: null,
   amount: '',
@@ -62,6 +68,13 @@ const DEFAULT_VALUES = {
 // of as a failed request.
 function validate(values, t) {
   const errors = {};
+  // A hidden field is never wrong.
+  const hide = (key) => SHOW_IF[key] && !shown(key, values);
+  if (values.direction === '' || values.direction === null || values.direction === undefined) {
+    errors.direction = t('ui.is_required', '{field} is required', { field: t("customer_payments.direction", "Direction") });
+  }
+  if (!hide("sale_id")) {
+  }
   if (values.amount === '' || values.amount === null || values.amount === undefined) {
     errors.amount = t('ui.is_required', '{field} is required', { field: t("customer_payments.amount", "Amount") });
   }
@@ -164,6 +177,7 @@ export default function CustomerPaymentsForm({ id: idProp, onDone, embedded = fa
   // is a form for a new record; there is nothing else it could be.
   const id = idProp ?? params.id ?? 'new';
   const navigate = useNavigate();
+  const back = useBackNavigation('/customer_payments');
   const queryClient = useQueryClient();
   const isNew = id === 'new';
 
@@ -177,11 +191,12 @@ export default function CustomerPaymentsForm({ id: idProp, onDone, embedded = fa
       onDone?.(row);
       return;
     }
+    if (!row) { navigate('/customer_payments', { replace: true }); return; }
     if (isNew && row?.id && cameFrom && cameFrom[1] !== "customer_payments") {
       navigate(`/${cameFrom[1]}/${cameFrom[2]}`, { replace: true });
       return;
     }
-    navigate('/customer_payments');
+    back();
   };
 
   const { data, isLoading, error } = useQuery({
@@ -253,11 +268,12 @@ export default function CustomerPaymentsForm({ id: idProp, onDone, embedded = fa
       queryClient={queryClient}
       embedded={embedded}
       leave={leave}
+      cancel={() => { if (embedded) onDone?.(null); else back(); }}
     />
   );
 }
 
-function CustomerPaymentsFormInner({ initial, record, isNew, id, navigate, queryClient, embedded, leave }) {
+function CustomerPaymentsFormInner({ initial, record, isNew, id, navigate, queryClient, embedded, leave, cancel }) {
   const t = useT();
   const form = useForm({ initialValues: initial, validate: (values) => validate(values, t) });
   const [saving, setSaving] = useState(false);
@@ -273,7 +289,9 @@ function CustomerPaymentsFormInner({ initial, record, isNew, id, navigate, query
   const andNew = useRef(false);
 
   async function handleSubmit(submitted) {
-    const values = submitted;
+    // A hidden field is not an answer: it goes as it started.
+    const values = { ...submitted };
+    for (const key of Object.keys(SHOW_IF)) if (!shown(key, values)) values[key] = DEFAULT_VALUES[key] ?? null;
     const startNext = andNew.current;
     andNew.current = false;
     setSaving(true);
@@ -352,19 +370,6 @@ function CustomerPaymentsFormInner({ initial, record, isNew, id, navigate, query
           name is the first thing to wrap into nothing. Inside a modal
           there is nowhere to go back TO - the caller's Cancel is the way
           out - so it is not drawn at all. */}
-      {!embedded && (
-        <Button
-          component={Link}
-          to="/customer_payments"
-          variant="subtle"
-          color="gray"
-          size="compact-sm"
-          w="fit-content"
-          leftSection={<IconArrowBackUp size={15} />}
-        >
-          {t("customer_payments", "Customer Payments")}
-        </Button>
-      )}
 
       <PageHeader
         title={heading}
@@ -390,6 +395,13 @@ function CustomerPaymentsFormInner({ initial, record, isNew, id, navigate, query
       <form onSubmit={form.onSubmit(handleSubmit)}>
         <Card {...styleTokens.surface} className="app-form">
           <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="md" verticalSpacing="md">
+            <ChoiceField
+              label={t("customer_payments.direction", "Direction")}
+              required={ true }
+              data={[{ value: "receive", label: t("customer_payments.direction.receive", "receive") }, { value: "send", label: t("customer_payments.direction.send", "send") }]}
+              allowDeselect={ false }
+              {...form.getInputProps("direction")}
+            />
             <RelationSelect
               table="customers"
               labelKey="title"
@@ -402,6 +414,7 @@ function CustomerPaymentsFormInner({ initial, record, isNew, id, navigate, query
               fillDefault={isNew}
               info={[{ key: "balance", labelKey: "customers.balance", label: "Balance", kind: "decimal" }, { key: "credit_limit", labelKey: "customers.credit_limit", label: "Credit Limit", kind: "decimal" }]}
             />
+            {shown("sale_id", form.values) && (<>
             <RelationSelect
               table="sales"
               labelKey="sale_no"
@@ -411,6 +424,7 @@ function CustomerPaymentsFormInner({ initial, record, isNew, id, navigate, query
               error={form.errors.sale_id}
               onChange={(v) => form.setFieldValue("sale_id", v)}
             />
+            </>)}
             <NumberInput
               label={t("customer_payments.amount", "Amount")}
               required={ true }
@@ -512,9 +526,7 @@ function CustomerPaymentsFormInner({ initial, record, isNew, id, navigate, query
                 </Button>
               )}
               <Button
-                {...(embedded
-                  ? { onClick: () => leave(null) }
-                  : { component: Link, to: '/customer_payments' })}
+                onClick={cancel}
                 variant="default"
               >
                 {t('ui.cancel', 'Cancel')}
@@ -605,27 +617,18 @@ function RelationSelect({ table, labelKey, label, required, value, error, onChan
   const rows = data?.data ?? [];
   // What the picked row says about itself under the picker: a customer's
   // balance, the moment the customer is chosen.
-  const picked = info && value != null ? rows.find((r) => String(r.id) === String(value)) : null;
-  const infoLine = picked
-    ? info
-        .filter((c) => picked[c.key] !== null && picked[c.key] !== undefined && picked[c.key] !== '')
-        .map((c) => `${t(c.labelKey, c.label)}: ${formatValue(picked[c.key], c.kind, c.key)}`)
-        .join(' · ') || null
-    : null;
+  const picked = value != null ? rows.find((r) => String(r.id) === String(value)) : null;
+  const pickedOption = picked ? lookupOption(picked, labelKey, info, t) : null;
   // The same wrapper before and after a pick, so picking does not mount
   // the field afresh (and lose the focus the next field takes).
   const withInfo = (node) =>
-    info ? (
+    (
       <Stack gap={2} style={{ alignSelf: 'start', width: '100%', minWidth: 0 }}>
         {node}
-        {infoLine && (
-          <Text size="xs" c="dimmed" className="pick-info">
-            {infoLine}
-          </Text>
+        {pickedOption && (pickedOption.hint || pickedOption.color || pickedOption.photo) && (
+          <LookupOptionContent option={pickedOption} detailsOnly />
         )}
       </Stack>
-    ) : (
-      node
     );
   // A new record starts from the table's default row - the usual cash
   // box, the walk-in customer - once, and only into an empty picker.
@@ -638,11 +641,8 @@ function RelationSelect({ table, labelKey, label, required, value, error, onChan
   }, [data]);
   const options = useMemo(
     () =>
-      rows.map((row) => ({
-        value: String(row.id),
-        label: String(row[labelKey] ?? row.id),
-      })),
-    [rows, labelKey]
+      rows.map((row) => lookupOption(row, labelKey, info, t)),
+    [rows, labelKey, info, t]
   );
   // The button that opens this list for editing, beside the picker
   // rather than inside it: a record you cannot pick because it does not

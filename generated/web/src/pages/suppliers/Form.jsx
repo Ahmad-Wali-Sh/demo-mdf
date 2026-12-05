@@ -26,7 +26,7 @@ import {
 } from '@mantine/core';
 import DateField from '../../components/DateField.jsx';
 import DateTimeField from '../../components/DateTimeField.jsx';
-import LookupSelect from '../../components/LookupSelect.jsx';
+import LookupSelect, { lookupOption, LookupOptionContent } from '../../components/LookupSelect.jsx';
 import SheetPicker from '../../components/SheetPicker.jsx';
 import { useMediaQuery } from '@mantine/hooks';
 import ChoiceField from '../../components/ChoiceField.jsx';
@@ -35,7 +35,7 @@ import { IconAlertTriangle, IconArrowBackUp, IconBuildingFactory2, IconCashBankn
 import { apiDelete, apiGet, apiPost, apiPut } from '../../api/client.js';
 import { formatValue } from '../../format.js';
 import { styleTokens } from '../../theme.js';
-import PageHeader from '../../components/PageHeader.jsx';
+import PageHeader, { useBackNavigation } from '../../components/PageHeader.jsx';
 import { useT } from '../../i18n.jsx';
 import { defaultsFor, useFieldDefaults } from '../../hooks/useFieldDefaults.js';
 import { ManageButton, canManage } from '../../managers.jsx';
@@ -101,6 +101,7 @@ export default function SuppliersForm({ id: idProp, onDone, embedded = false } =
   // is a form for a new record; there is nothing else it could be.
   const id = idProp ?? params.id ?? 'new';
   const navigate = useNavigate();
+  const back = useBackNavigation('/suppliers');
   const queryClient = useQueryClient();
   const isNew = id === 'new';
 
@@ -114,12 +115,13 @@ export default function SuppliersForm({ id: idProp, onDone, embedded = false } =
       onDone?.(row);
       return;
     }
+    if (!row) { navigate('/suppliers', { replace: true }); return; }
     if (isNew && row?.id && cameFrom && cameFrom[1] !== "suppliers") {
       navigate(`/${cameFrom[1]}/${cameFrom[2]}`, { replace: true });
       return;
     }
     // A saved record goes back to its own page; a deleted one to the list.
-    navigate(row?.id ? `/suppliers/${row.id}` : '/suppliers');
+    navigate(row?.id ? `/suppliers/${row.id}` : '/suppliers', { replace: true });
   };
 
   const { data, isLoading, error } = useQuery({
@@ -157,11 +159,12 @@ export default function SuppliersForm({ id: idProp, onDone, embedded = false } =
       queryClient={queryClient}
       embedded={embedded}
       leave={leave}
+      cancel={() => { if (embedded) onDone?.(null); else back(); }}
     />
   );
 }
 
-function SuppliersFormInner({ initial, record, isNew, id, navigate, queryClient, embedded, leave }) {
+function SuppliersFormInner({ initial, record, isNew, id, navigate, queryClient, embedded, leave, cancel }) {
   const t = useT();
   const form = useForm({ initialValues: initial, validate: (values) => validate(values, t) });
   const [saving, setSaving] = useState(false);
@@ -256,19 +259,6 @@ function SuppliersFormInner({ initial, record, isNew, id, navigate, queryClient,
           name is the first thing to wrap into nothing. Inside a modal
           there is nowhere to go back TO - the caller's Cancel is the way
           out - so it is not drawn at all. */}
-      {!embedded && (
-        <Button
-          component={Link}
-          to="/suppliers"
-          variant="subtle"
-          color="gray"
-          size="compact-sm"
-          w="fit-content"
-          leftSection={<IconArrowBackUp size={15} />}
-        >
-          {t("suppliers", "Suppliers")}
-        </Button>
-      )}
 
       <PageHeader
         title={heading}
@@ -415,9 +405,7 @@ function SuppliersFormInner({ initial, record, isNew, id, navigate, queryClient,
                 </Button>
               )}
               <Button
-                {...(embedded
-                  ? { onClick: () => leave(null) }
-                  : { component: Link, to: '/suppliers' })}
+                onClick={cancel}
                 variant="default"
               >
                 {t('ui.cancel', 'Cancel')}
@@ -466,8 +454,6 @@ function SuppliersFormInner({ initial, record, isNew, id, navigate, queryClient,
         </Stack>
       </Modal>
 
-      {!isNew && <LedgerEntriesSection parentId={id} />}
-
       {/* @custom:start(page) */}
       {/* Extra content for this page goes here; preserved on regeneration. */}
       {/* @custom:end */}
@@ -499,27 +485,18 @@ function RelationSelect({ table, labelKey, label, required, value, error, onChan
   const rows = data?.data ?? [];
   // What the picked row says about itself under the picker: a customer's
   // balance, the moment the customer is chosen.
-  const picked = info && value != null ? rows.find((r) => String(r.id) === String(value)) : null;
-  const infoLine = picked
-    ? info
-        .filter((c) => picked[c.key] !== null && picked[c.key] !== undefined && picked[c.key] !== '')
-        .map((c) => `${t(c.labelKey, c.label)}: ${formatValue(picked[c.key], c.kind, c.key)}`)
-        .join(' · ') || null
-    : null;
+  const picked = value != null ? rows.find((r) => String(r.id) === String(value)) : null;
+  const pickedOption = picked ? lookupOption(picked, labelKey, info, t) : null;
   // The same wrapper before and after a pick, so picking does not mount
   // the field afresh (and lose the focus the next field takes).
   const withInfo = (node) =>
-    info ? (
+    (
       <Stack gap={2} style={{ alignSelf: 'start', width: '100%', minWidth: 0 }}>
         {node}
-        {infoLine && (
-          <Text size="xs" c="dimmed" className="pick-info">
-            {infoLine}
-          </Text>
+        {pickedOption && (pickedOption.hint || pickedOption.color || pickedOption.photo) && (
+          <LookupOptionContent option={pickedOption} detailsOnly />
         )}
       </Stack>
-    ) : (
-      node
     );
   // A new record starts from the table's default row - the usual cash
   // box, the walk-in customer - once, and only into an empty picker.
@@ -532,11 +509,8 @@ function RelationSelect({ table, labelKey, label, required, value, error, onChan
   }, [data]);
   const options = useMemo(
     () =>
-      rows.map((row) => ({
-        value: String(row.id),
-        label: String(row[labelKey] ?? row.id),
-      })),
-    [rows, labelKey]
+      rows.map((row) => lookupOption(row, labelKey, info, t)),
+    [rows, labelKey, info, t]
   );
   // The button that opens this list for editing, beside the picker
   // rather than inside it: a record you cannot pick because it does not
@@ -581,182 +555,3 @@ function RelationSelect({ table, labelKey, label, required, value, error, onChan
   );
 }
 
-
-function LedgerEntriesSection({ parentId }) {
-  const t = useT();
-  const queryClient = useQueryClient();
-  const [adding, setAdding] = useState(false);
-  const [rowError, setRowError] = useState(null);
-
-  const { data: rows, isLoading } = useQuery({
-    queryKey: ["suppliers", parentId, "ledger_entries"],
-    queryFn: () => apiGet(`/suppliers/${parentId}/ledger_entries`),
-  });
-
-  const addForm = useForm({
-    initialValues: {
-      entry_date: '',
-      doc_type: '',
-      doc_no: '',
-      memo: '',
-      debit: '',
-      credit: '',
-    },
-  });
-
-  function refresh() {
-    queryClient.invalidateQueries({ queryKey: ["suppliers", parentId, "ledger_entries"] });
-    queryClient.invalidateQueries({ queryKey: ["suppliers"] });
-  }
-
-  async function handleAdd(values) {
-    setAdding(true);
-    setRowError(null);
-    try {
-      await apiPost('/supplier_ledger', { ...values, supplier_id: Number(parentId) });
-      refresh();
-      addForm.reset();
-    } catch (err) {
-      setRowError(err.message);
-      notifications.show({ color: 'red', title: t('ui.could_not_add', 'Could not add'), message: err.message });
-    } finally {
-      setAdding(false);
-    }
-  }
-
-  async function handleRemove(rowId) {
-    setRowError(null);
-    try {
-      await apiDelete(`/supplier_ledger/${rowId}`);
-      refresh();
-    } catch (err) {
-      setRowError(err.message);
-      notifications.show({ color: 'red', title: t('ui.could_not_remove', 'Could not remove'), message: err.message });
-    }
-  }
-
-  return (
-    <Card {...styleTokens.surface}>
-      <Group justify="space-between" mb="sm">
-        <Title order={5}>{t("suppliers.ledger_entries", "Ledger Entries")}</Title>
-        <Text size="sm" c="dimmed">
-          {(rows ?? []).length} {(rows ?? []).length === 1 ? 'row' : 'rows'}
-        </Text>
-      </Group>
-
-      {rowError && (
-        <Alert color="red" mb="sm" withCloseButton onClose={() => setRowError(null)}>
-          {rowError}
-        </Alert>
-      )}
-
-      <Table.ScrollContainer minWidth={560}>
-        <Table {...styleTokens.table}>
-          <Table.Thead>
-            <Table.Tr>
-              <Table.Th ta={ false ? 'end' : undefined}>{t("supplier_ledger.entry_date", "Entry Date")}</Table.Th>
-              <Table.Th ta={ false ? 'end' : undefined}>{t("supplier_ledger.doc_type", "Doc Type")}</Table.Th>
-              <Table.Th ta={ false ? 'end' : undefined}>{t("supplier_ledger.doc_no", "Doc No")}</Table.Th>
-              <Table.Th ta={ false ? 'end' : undefined}>{t("supplier_ledger.memo", "Memo")}</Table.Th>
-              <Table.Th ta={ true ? 'end' : undefined}>{t("supplier_ledger.debit", "Debit")}</Table.Th>
-              <Table.Th ta={ true ? 'end' : undefined}>{t("supplier_ledger.credit", "Credit")}</Table.Th>
-              <Table.Th ta={ true ? 'end' : undefined}>{t("supplier_ledger.net_amount", "Net Amount")}</Table.Th>
-              <Table.Th w={60} />
-            </Table.Tr>
-          </Table.Thead>
-          <Table.Tbody>
-            {isLoading ? (
-              <Table.Tr>
-                <Table.Td colSpan={ 7 + 1}>
-                  <Text size="sm" c="dimmed">{t('ui.loading', 'Loading')}</Text>
-                </Table.Td>
-              </Table.Tr>
-            ) : (rows ?? []).length === 0 ? (
-              <Table.Tr>
-                <Table.Td colSpan={ 7 + 1}>
-                  <Text size="sm" c="dimmed">{t('ui.nothing_yet', 'Nothing here yet')}</Text>
-                </Table.Td>
-              </Table.Tr>
-            ) : (
-              (rows ?? []).map((row) => (
-                <Table.Tr key={row.id}>
-                  <Table.Td className={ false ? 'numeric-cell' : undefined}>
-                    {formatValue(row["entry_date"], "date", "entry_date")}
-                  </Table.Td>
-                  <Table.Td className={ false ? 'numeric-cell' : undefined}>
-                    {formatValue(row["doc_type"], "enum", "doc_type")}
-                  </Table.Td>
-                  <Table.Td className={ false ? 'numeric-cell' : undefined}>
-                    {formatValue(row["doc_no"], "string", "doc_no")}
-                  </Table.Td>
-                  <Table.Td className={ false ? 'numeric-cell' : undefined}>
-                    {formatValue(row["memo"], "string", "memo")}
-                  </Table.Td>
-                  <Table.Td className={ true ? 'numeric-cell' : undefined}>
-                    {formatValue(row["debit"], "decimal", "debit")}
-                  </Table.Td>
-                  <Table.Td className={ true ? 'numeric-cell' : undefined}>
-                    {formatValue(row["credit"], "decimal", "credit")}
-                  </Table.Td>
-                  <Table.Td className={ true ? 'numeric-cell' : undefined}>
-                    {formatValue(row["net_amount"], "decimal", "net_amount")}
-                  </Table.Td>
-                  <Table.Td>
-                    <Button
-                      size="compact-xs"
-                      color="red"
-                      variant="subtle"
-                      onClick={() => handleRemove(row.id)}
-                    >
-                      <IconX size={14} />
-                    </Button>
-                  </Table.Td>
-                </Table.Tr>
-              ))
-            )}
-          </Table.Tbody>
-        </Table>
-      </Table.ScrollContainer>
-
-      <Divider my="sm" />
-
-      <form onSubmit={addForm.onSubmit(handleAdd)}>
-        <Group align="flex-end" gap="sm" wrap="wrap">
-          <DateField
-            label={t("supplier_ledger.entry_date", "Entry Date")}
-            required={ true }
-            value={addForm.values.entry_date}
-            onChange={(v) => addForm.setFieldValue("entry_date", v)}
-          />
-          <Select
-            label={t("supplier_ledger.doc_type", "Doc Type")}
-            required={ true }
-            data={[{ value: "purchase", label: t("supplier_ledger.doc_type.purchase", "purchase") }, { value: "purchase_unposted", label: t("supplier_ledger.doc_type.purchase_unposted", "purchase_unposted") }, { value: "purchase_return", label: t("supplier_ledger.doc_type.purchase_return", "purchase_return") }, { value: "purchase_return_unposted", label: t("supplier_ledger.doc_type.purchase_return_unposted", "purchase_return_unposted") }, { value: "payment", label: t("supplier_ledger.doc_type.payment", "payment") }, { value: "payment_reversal", label: t("supplier_ledger.doc_type.payment_reversal", "payment_reversal") }, { value: "adjustment", label: t("supplier_ledger.doc_type.adjustment", "adjustment") }]}
-            {...addForm.getInputProps("doc_type")}
-          />
-          <TextInput label={t("supplier_ledger.doc_no", "Doc No")} required={ false } {...addForm.getInputProps("doc_no")} />
-          <TextInput label={t("supplier_ledger.memo", "Memo")} required={ false } {...addForm.getInputProps("memo")} />
-          <NumberInput
-            label={t("supplier_ledger.debit", "Debit")}
-            required={ false }
-            decimalScale={2}
-            fixedDecimalScale
-            w={130}
-            {...addForm.getInputProps("debit")}
-          />
-          <NumberInput
-            label={t("supplier_ledger.credit", "Credit")}
-            required={ false }
-            decimalScale={2}
-            fixedDecimalScale
-            w={130}
-            {...addForm.getInputProps("credit")}
-          />
-          <Button type="submit" loading={adding} leftSection={<IconPlus size={16} />}>
-            {t('ui.add', 'Add')}
-          </Button>
-        </Group>
-      </form>
-    </Card>
-  );
-}

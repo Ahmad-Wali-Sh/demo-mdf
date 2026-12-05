@@ -33,7 +33,7 @@ import {
   Title,
 } from '@mantine/core';
 import DateField from '../../components/DateField.jsx';
-import LookupSelect from '../../components/LookupSelect.jsx';
+import LookupSelect, { lookupOption, LookupOptionContent } from '../../components/LookupSelect.jsx';
 import DateTimeField from '../../components/DateTimeField.jsx';
 import { useMediaQuery } from '@mantine/hooks';
 import { notifications } from '@mantine/notifications';
@@ -45,7 +45,7 @@ import { autoPrint, chooseSheets, chosenSheets, defaultSheets, printSheets } fro
 import { defaultsFor, useFieldDefaults } from '../../hooks/useFieldDefaults.js';
 import { ManageButton, canManage } from '../../managers.jsx';
 import { styleTokens } from '../../theme.js';
-import PageHeader from '../../components/PageHeader.jsx';
+import PageHeader, { useBackNavigation } from '../../components/PageHeader.jsx';
 import TransitionBar, { humanizeValue } from '../../components/TransitionBar.jsx';
 import StatusSteps from '../../components/StatusSteps.jsx';
 import { useAuth } from '../../auth/AuthContext.jsx';
@@ -79,6 +79,11 @@ const PRINT_SHEETS = [
 const LINE_KEYS = ["stock_item_id", "quantity", "cost_price", "memo"];
 const LINE_REQUIRED = [true, true, false, false];
 const isBlankValue = (v) => v === null || v === undefined || v === '';
+// What a line's picker shows beside each row and under the cell (info:),
+// held here so the grid's memoized cells keep one array each.
+const LINE_INFO = {
+  stock_item_id: [{ key: "quantity", labelKey: "stock_items.quantity", label: "Quantity", kind: "decimal" }],
+};
 
 // Two lines are the same line when all of these agree - the item, and
 // whatever else tells two of it apart (a batch, in or out). The same
@@ -92,7 +97,7 @@ const MERGE_TRIGGER = ["stock_item_id"];
 const MERGE_ADD = ["quantity"];
 const MERGE_ADD_CELL = 1;
 
-const isItem = (line) => MERGE_ITEM.every((k) => line[k] !== undefined && line[k] !== null && line[k] !== '');
+const isItem = (line) => MERGE_ITEM.every((k) => (line[k] !== undefined && line[k] !== null && line[k] !== ''));
 const mergeKey = (line) => MERGE_BY.map((k) => String(line[k] ?? '')).join('\u0001');
 
 // sumInto is `into` with `from`'s quantities added. A line with no
@@ -261,6 +266,7 @@ export default function StockEntriesDocument() {
 
 function StockEntriesDocumentInner({ record, isNew, id, navigate, queryClient, headerDefaults }) {
   const t = useT();
+  const back = useBackNavigation('/stock_entries');
   const [header, setHeader] = useState(() =>
     isNew ? { ...EMPTY_HEADER, ...(headerDefaults ?? {}) } : { ...EMPTY_HEADER, ...record }
   );
@@ -479,6 +485,7 @@ function StockEntriesDocumentInner({ record, isNew, id, navigate, queryClient, h
       }
 
       if (field < LINE_FIELD_COUNT - 1) {
+
         // Tab already moves to the next cell on its own, and letting it
         // keeps the browser's focus order authoritative.
         if (isTab) return;
@@ -578,6 +585,8 @@ function StockEntriesDocumentInner({ record, isNew, id, navigate, queryClient, h
         ? await apiPost('/stock_entries', payload)
         : await apiPut(`/stock_entries/${id}`, payload);
       queryClient.invalidateQueries({ queryKey: ["stock_entries"] });
+      // The lines' pickers show what this save changed (a card's stock).
+      queryClient.invalidateQueries({ queryKey: ["stock_items", 'options'] });
       if (isNew) runPrintAfter(saved?.id, 'create');
       notifications.show({
         color: 'teal',
@@ -626,6 +635,7 @@ function StockEntriesDocumentInner({ record, isNew, id, navigate, queryClient, h
     try {
       await apiDelete(`/stock_entries/${id}`);
       queryClient.invalidateQueries({ queryKey: ["stock_entries"] });
+      queryClient.invalidateQueries({ queryKey: ["stock_items", 'options'] });
       notifications.show({ color: 'teal', message: 'Stock Entry deleted' });
       navigate('/stock_entries');
     } catch (err) {
@@ -645,21 +655,30 @@ function StockEntriesDocumentInner({ record, isNew, id, navigate, queryClient, h
     id,
   });
   const heading = isNew ? newHeading : String(record?.entry_no ?? numberedHeading);
-
+  const [previewOpen, setPreviewOpen] = useState(false);
   return (
-    <Stack gap="md" className="has-action-bar">
-      <Button
-        component={Link}
-        to="/stock_entries"
-        variant="subtle"
-        color="gray"
-        size="compact-sm"
-        w="fit-content"
-        leftSection={<IconArrowBackUp size={15} />}
-      >
-        {t("stock_entries", "Stock Entries")}
+    <Stack gap="md" className="has-action-bar transaction-sheet">
+      <Group justify="flex-end">
+      <Button variant="default" size="xs" onClick={() => setPreviewOpen(true)}>
+        {t('ui.document_preview', 'Preview document')}
       </Button>
-
+      </Group>
+      <Modal opened={previewOpen} onClose={() => setPreviewOpen(false)} size="xl" title={t('ui.document_preview', 'Preview document')}>
+        <article className="transaction-preview">
+          <h2>{heading}</h2>
+          <dl>
+            <div><dt>{t("stock_entries.entry_date", "Entry Date")}</dt><dd>{String(header["entry_date"] ?? '—')}</dd></div>
+            <div><dt>{t("stock_entries.direction", "Direction")}</dt><dd>{String(header["direction"] ?? '—')}</dd></div>
+            <div><dt>{t("stock_entries.reason", "Reason")}</dt><dd>{String(header["reason"] ?? '—')}</dd></div>
+            <div><dt>{t("stock_entries.note", "Note")}</dt><dd>{String(header["note"] ?? '—')}</dd></div>
+          </dl>
+          <ol>{lines.filter(isFilledLine).map((line) => <li key={line._key}>
+            <span>{String(line.description || line.item_label || line.item_id || t('ui.lines', 'Lines'))}</span>
+            <b>{formatDecimal(lineAmount(line))}</b>
+          </li>)}</ol>
+          <div className="preview-total"><span>{t("stock_entries.item_count", "Item Count")}</span><b>{formatValue(liveTotals.item_count, "int", "item_count")}</b></div><div className="preview-total"><span>{t("stock_entries.total_qty", "Total Qty")}</span><b>{formatValue(liveTotals.total_qty, "decimal", "total_qty")}</b></div><div className="preview-total"><span>{t("stock_entries.total_value", "Total Value")}</span><b>{formatValue(liveTotals.total_value, "decimal", "total_value")}</b></div>
+        </article>
+      </Modal>
       <PageHeader
         title={heading}
         color={"lime"}
@@ -732,7 +751,7 @@ function StockEntriesDocumentInner({ record, isNew, id, navigate, queryClient, h
           charges, a note - folds away behind Details the moment there is
           a line to look at. Which fields those are was decided at
           generate time; this page draws two lists. */}
-      <Card {...styleTokens.surface}>
+      <Card {...styleTokens.surface} className="transaction-header">
         <SimpleGrid cols={{ base: 1, sm: 2, lg: 3 }} spacing="md">
           <DateField
             label={t("stock_entries.entry_date", "Entry Date")}
@@ -762,14 +781,14 @@ function StockEntriesDocumentInner({ record, isNew, id, navigate, queryClient, h
             autosize
             minRows={2}
             value={header.note ?? ''}
-            onChange={(e) => setHeader((h) => ({ ...h, note: e.currentTarget.value }))}
+            onChange={(e) => { const value = e.currentTarget.value; setHeader((h) => ({ ...h, note: value })); }}
           />
         </SimpleGrid>
       </Card>
 
-      <Card {...styleTokens.surface}>
+      <Card {...styleTokens.surface} className="transaction-lines">
         <Group justify="space-between" mb="sm">
-          <Title order={5}>{t('ui.lines', 'Lines')}</Title>
+          <Group gap="sm"><Title order={5}>{t('ui.lines', 'Lines')}</Title></Group>
           <Text size="sm" c="dimmed">
             {lines.filter(isFilledLine).length === 1
               ? t('ui.line_count_one', '1 line')
@@ -924,7 +943,7 @@ function StockEntriesDocumentInner({ record, isNew, id, navigate, queryClient, h
             {/* A phone has the back link at the top for this, and a
                 third row of buttons over the lines being typed. */}
             {!phone && (
-              <Button component={Link} to="/stock_entries" variant="default">
+              <Button onClick={back} variant="default">
                 {isNew ? t('ui.cancel', 'Cancel') : t('ui.close', 'Close')}
               </Button>
             )}
@@ -943,7 +962,10 @@ function StockEntriesDocumentInner({ record, isNew, id, navigate, queryClient, h
               </Button>
             )}
             {/* Printing by itself when the Stock Entry is done, and which
-                sheets: ticked here, remembered on this device. */}
+                sheets: ticked here, remembered on this device. Offered only
+                while that can still happen - a paid invoice is past its
+                Approve, so "Print after Approve" on it promised nothing. */}
+            {(isNew || TRANSITIONS.some((tr) => tr.to === PRINT_AFTER && tr.from === String(header.status))) && (
             <Menu position="top-start" closeOnItemClick={false} withinPortal>
               <Menu.Target>
                 <Button
@@ -969,6 +991,7 @@ function StockEntriesDocumentInner({ record, isNew, id, navigate, queryClient, h
                 ))}
               </Menu.Dropdown>
             </Menu>
+            )}
           </Group>
 
           {!isNew && canDelete && (!locked) && (
@@ -1034,6 +1057,8 @@ const LineRow = memo(function LineRow({ line, index, setLine, removeLine, onKeyD
           value={line.stock_item_id}
           onChange={(v, row) => setLine(index, applyAutoFill(line, "stock_item_id", v, row, queryClient))}
           onKeyDown={(e) => onKeyDown(e, index, 0)}
+          info={LINE_INFO.stock_item_id}
+          ariaLabel={t("stock_entry_lines.stock_item", "Stock Item")}
           compact
         />
         {need(0) && (
@@ -1191,10 +1216,19 @@ function applyAutoFill(line, relationKey, value, row, queryClient) {
   // untouched as an empty one: a commission column that starts at 0 is
   // not a figure anybody typed.
   const blank = line.id == null ? emptyLine() : null;
+  // A DIFFERENT row picked over one already there is a new item on the
+  // line, the way QuickBooks treats it: its price, description and tax
+  // code come from the new row, not the one it replaced (a line that
+  // changed from a 4.00 bolt to a 900.00 motor kept 4.00). Picking the same
+  // row again is not a change, and a value typed after the pick of the new
+  // row is still the one kept.
+  const previous = line[relationKey];
+  const replaced = previous !== '' && previous !== null && previous !== undefined && String(previous) !== String(value);
   const fillFrom = (key, picked, depth) => {
     for (const [field, from, always] of AUTO_FILL[key] ?? []) {
       const current = field in patch ? patch[field] : line[field];
       const isEmpty =
+        (replaced && !(field in patch)) ||
         current === '' ||
         current === null ||
         current === undefined ||
@@ -1230,32 +1264,7 @@ function applyAutoFill(line, relationKey, value, row, queryClient) {
 }
 
 // A picked row's info: fields as one line: "Can sell: 12 · Cost: 1,500.00".
-function infoText(t, info, row) {
-  return info.map((c) => `${t(c.labelKey, c.label)}: ${formatValue(row[c.key], c.kind, c.key)}`).join(' · ');
-}
-
-// Whether an info figure has gone below zero - stock sold before it was
-// bought in - which the picker draws in red.
-function infoBelowZero(info, row) {
-  return info.some((c) => (c.kind === 'int' || c.kind === 'decimal') && Number(row?.[c.key]) < 0);
-}
-
-// Beside the name where the list is wide enough, on a line of its own
-// under it where it is not (a phone's grid cell is as narrow as its list).
-function renderInfoOption({ option }) {
-  return (
-    <Group gap={4} columnGap="md" wrap="wrap" justify="space-between" w="100%">
-      <Text size="sm">{option.label}</Text>
-      {option.hint && (
-        <Text size="xs" c={option.low ? 'red' : 'dimmed'} fw={option.low ? 600 : undefined} className="pick-hint">
-          {option.hint}
-        </Text>
-      )}
-    </Group>
-  );
-}
-
-function RelationSelect({ table, labelKey, label, required, value, onChange, onKeyDown, compact, defaultFlag, fillDefault, only = '', info }) {
+function RelationSelect({ table, labelKey, label, required, value, onChange, onKeyDown, compact, ariaLabel, defaultFlag, fillDefault, only = '', info }) {
   const t = useT();
   const { user } = useAuth();
   // `only` narrows the picker to the rows a relation's only: selects -
@@ -1268,23 +1277,19 @@ function RelationSelect({ table, labelKey, label, required, value, onChange, onK
   const rows = data?.data ?? [];
   // What the picked row says about itself under the picker: a customer's
   // balance, the moment the customer is chosen.
-  const picked = info && value != null ? rows.find((r) => String(r.id) === String(value)) : null;
-  const infoLine = picked ? infoText(t, info, picked) : null;
+  const picked = value != null ? rows.find((r) => String(r.id) === String(value)) : null;
+  const pickedOption = picked ? lookupOption(picked, labelKey, info, t) : null;
   // The same wrapper before and after a pick: a picker whose tree changed
   // shape on picking would be mounted afresh, losing the focus the grid
   // moves on from (Tab to the quantity) and its full width.
   const withInfo = (node) =>
-    info ? (
+    (
       <Stack gap={2} style={{ alignSelf: 'start', width: '100%', minWidth: 0 }}>
         {node}
-        {infoLine && (
-          <Text size="xs" c={infoBelowZero(info, picked) ? 'red' : 'dimmed'} fw={infoBelowZero(info, picked) ? 600 : undefined} className="pick-info">
-            {infoLine}
-          </Text>
+        {pickedOption && (pickedOption.hint || pickedOption.color || pickedOption.photo) && (
+          <LookupOptionContent option={pickedOption} detailsOnly />
         )}
       </Stack>
-    ) : (
-      node
     );
   // A new record starts from the table's default row - the usual cash
   // box, the walk-in customer - once, and only into an empty picker.
@@ -1307,17 +1312,14 @@ function RelationSelect({ table, labelKey, label, required, value, onChange, onK
   // choice is made seeing it. The label alone is what a search matches.
   const options = useMemo(
     () =>
-      rows.map((row) => ({
-        value: String(row.id),
-        label: String(row[labelKey] ?? row.id),
-        ...(info ? { hint: infoText(t, info, row), low: infoBelowZero(info, row) } : {}),
-      })),
+      rows.map((row) => lookupOption(row, labelKey, info, t)),
     [rows, labelKey, info, t]
   );
 
   const picker = (
     <LookupSelect
       label={label}
+      aria-label={ariaLabel}
       required={required}
       data={options}
       value={value != null ? String(value) : null}
@@ -1329,7 +1331,6 @@ function RelationSelect({ table, labelKey, label, required, value, onChange, onK
       clearable={!required}
       size={compact ? 'xs' : undefined}
       nothingFoundMessage={t('ui.no_matches_short', 'No matches')}
-      renderOption={info ? renderInfoOption : undefined}
       style={{ flex: 1, minWidth: 0 }}
     />
   );

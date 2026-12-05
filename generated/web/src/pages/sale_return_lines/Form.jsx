@@ -26,7 +26,7 @@ import {
 } from '@mantine/core';
 import DateField from '../../components/DateField.jsx';
 import DateTimeField from '../../components/DateTimeField.jsx';
-import LookupSelect from '../../components/LookupSelect.jsx';
+import LookupSelect, { lookupOption, LookupOptionContent } from '../../components/LookupSelect.jsx';
 import SheetPicker from '../../components/SheetPicker.jsx';
 import { useMediaQuery } from '@mantine/hooks';
 import ChoiceField from '../../components/ChoiceField.jsx';
@@ -35,7 +35,7 @@ import { IconAlertTriangle, IconArrowBackUp, IconDeviceFloppy, IconListDetails, 
 import { apiDelete, apiGet, apiPost, apiPut } from '../../api/client.js';
 import { formatValue } from '../../format.js';
 import { styleTokens } from '../../theme.js';
-import PageHeader from '../../components/PageHeader.jsx';
+import PageHeader, { useBackNavigation } from '../../components/PageHeader.jsx';
 import { useT } from '../../i18n.jsx';
 import { defaultsFor, useFieldDefaults } from '../../hooks/useFieldDefaults.js';
 import { ManageButton, canManage } from '../../managers.jsx';
@@ -118,6 +118,7 @@ export default function SaleReturnLinesForm({ id: idProp, onDone, embedded = fal
   // is a form for a new record; there is nothing else it could be.
   const id = idProp ?? params.id ?? 'new';
   const navigate = useNavigate();
+  const back = useBackNavigation('/sale_return_lines');
   const queryClient = useQueryClient();
   const isNew = id === 'new';
 
@@ -131,11 +132,12 @@ export default function SaleReturnLinesForm({ id: idProp, onDone, embedded = fal
       onDone?.(row);
       return;
     }
+    if (!row) { navigate('/sale_return_lines', { replace: true }); return; }
     if (isNew && row?.id && cameFrom && cameFrom[1] !== "sale_return_lines") {
       navigate(`/${cameFrom[1]}/${cameFrom[2]}`, { replace: true });
       return;
     }
-    navigate('/sale_return_lines');
+    back();
   };
 
   const { data, isLoading, error } = useQuery({
@@ -173,11 +175,12 @@ export default function SaleReturnLinesForm({ id: idProp, onDone, embedded = fal
       queryClient={queryClient}
       embedded={embedded}
       leave={leave}
+      cancel={() => { if (embedded) onDone?.(null); else back(); }}
     />
   );
 }
 
-function SaleReturnLinesFormInner({ initial, record, isNew, id, navigate, queryClient, embedded, leave }) {
+function SaleReturnLinesFormInner({ initial, record, isNew, id, navigate, queryClient, embedded, leave, cancel }) {
   const t = useT();
   const form = useForm({ initialValues: initial, validate: (values) => validate(values, t) });
   const [saving, setSaving] = useState(false);
@@ -272,19 +275,6 @@ function SaleReturnLinesFormInner({ initial, record, isNew, id, navigate, queryC
           name is the first thing to wrap into nothing. Inside a modal
           there is nowhere to go back TO - the caller's Cancel is the way
           out - so it is not drawn at all. */}
-      {!embedded && (
-        <Button
-          component={Link}
-          to="/sale_return_lines"
-          variant="subtle"
-          color="gray"
-          size="compact-sm"
-          w="fit-content"
-          leftSection={<IconArrowBackUp size={15} />}
-        >
-          {t("sale_return_lines", "Sale Return Lines")}
-        </Button>
-      )}
 
       <PageHeader
         title={heading}
@@ -352,6 +342,7 @@ function SaleReturnLinesFormInner({ initial, record, isNew, id, navigate, queryC
               error={form.errors.stock_item_id}
               onChange={(v) => form.setFieldValue("stock_item_id", v)}
               only="&f[is_service]=false"
+              info={[{ key: "quantity", labelKey: "stock_items.quantity", label: "Quantity", kind: "decimal" }]}
             />
           </SimpleGrid>
         </Card>
@@ -392,9 +383,7 @@ function SaleReturnLinesFormInner({ initial, record, isNew, id, navigate, queryC
                 </Button>
               )}
               <Button
-                {...(embedded
-                  ? { onClick: () => leave(null) }
-                  : { component: Link, to: '/sale_return_lines' })}
+                onClick={cancel}
                 variant="default"
               >
                 {t('ui.cancel', 'Cancel')}
@@ -474,27 +463,18 @@ function RelationSelect({ table, labelKey, label, required, value, error, onChan
   const rows = data?.data ?? [];
   // What the picked row says about itself under the picker: a customer's
   // balance, the moment the customer is chosen.
-  const picked = info && value != null ? rows.find((r) => String(r.id) === String(value)) : null;
-  const infoLine = picked
-    ? info
-        .filter((c) => picked[c.key] !== null && picked[c.key] !== undefined && picked[c.key] !== '')
-        .map((c) => `${t(c.labelKey, c.label)}: ${formatValue(picked[c.key], c.kind, c.key)}`)
-        .join(' · ') || null
-    : null;
+  const picked = value != null ? rows.find((r) => String(r.id) === String(value)) : null;
+  const pickedOption = picked ? lookupOption(picked, labelKey, info, t) : null;
   // The same wrapper before and after a pick, so picking does not mount
   // the field afresh (and lose the focus the next field takes).
   const withInfo = (node) =>
-    info ? (
+    (
       <Stack gap={2} style={{ alignSelf: 'start', width: '100%', minWidth: 0 }}>
         {node}
-        {infoLine && (
-          <Text size="xs" c="dimmed" className="pick-info">
-            {infoLine}
-          </Text>
+        {pickedOption && (pickedOption.hint || pickedOption.color || pickedOption.photo) && (
+          <LookupOptionContent option={pickedOption} detailsOnly />
         )}
       </Stack>
-    ) : (
-      node
     );
   // A new record starts from the table's default row - the usual cash
   // box, the walk-in customer - once, and only into an empty picker.
@@ -507,11 +487,8 @@ function RelationSelect({ table, labelKey, label, required, value, error, onChan
   }, [data]);
   const options = useMemo(
     () =>
-      rows.map((row) => ({
-        value: String(row.id),
-        label: String(row[labelKey] ?? row.id),
-      })),
-    [rows, labelKey]
+      rows.map((row) => lookupOption(row, labelKey, info, t)),
+    [rows, labelKey, info, t]
   );
   // The button that opens this list for editing, beside the picker
   // rather than inside it: a record you cannot pick because it does not

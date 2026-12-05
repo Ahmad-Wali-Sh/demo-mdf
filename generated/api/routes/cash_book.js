@@ -260,7 +260,6 @@ const EXPORT_COLUMNS = [
   { key: "amount_in", label: "Amount In", kind: "decimal" },
   { key: "amount_out", label: "Amount Out", kind: "decimal" },
   { key: "net_amount", label: "Net Amount", kind: "decimal" },
-  { key: "net_base", label: "Net Base", kind: "decimal" },
   { key: "net_amount_running", label: "Balance", kind: "decimal" },
 ];
 
@@ -318,7 +317,7 @@ router.get('/export.xlsx', (req, res, next) => handleExport(req, res, 'xlsx').ca
 // the list selects - every page of them, not the one on screen - and a
 // role that sees only its own rows sees only their totals. Sort and paging
 // are ignored: a total does not depend on either.
-const SUMMARY_TOTALS = 'COUNT(*) AS count, COALESCE(SUM(amount_in), 0) AS amount_in, COALESCE(SUM(amount_out), 0) AS amount_out, COALESCE(SUM(net_amount), 0) AS net_amount, COALESCE(SUM(net_base), 0) AS net_base';
+const SUMMARY_TOTALS = 'COUNT(*) AS count, COALESCE(SUM(amount_in), 0) AS amount_in, COALESCE(SUM(amount_out), 0) AS amount_out, COALESCE(SUM(net_amount), 0) AS net_amount';
 const SUMMARY_BY = [
   { key: "doc_type", group: "doc_type", label: "doc_type" },
 ];
@@ -485,6 +484,29 @@ router.put('/:id', async (req, res) => {
     res.status(400).json({ error: dbErrorMessage(err, 'write') });
 
   }
+});
+
+// Bulk operations use the individual routes inside one transaction, preserving
+// workflow guards, company scope, permissions, audit and ledger effects.
+router.post('/bulk', async (req, res) => {
+  const { action, ids } = req.body || {};
+  if (!Array.isArray(ids) || !ids.length || ids.length > 200 ||
+      ids.some(id => !Number.isSafeInteger(id) || id <= 0) || new Set(ids).size !== ids.length ||
+      !['delete', 'activate', 'deactivate'].includes(action))
+    return res.status(400).json({error:'Choose 1–200 distinct records and a supported action.'});
+  if (action !== 'delete' && !WRITABLE_COLUMNS.includes('active'))
+    return res.status(400).json({error:'This list does not support activation.'});
+  try {
+    await db.tx(async () => {
+      for (const id of [...ids].sort((a,b) => a-b)) {
+        const result = await require('../import.js').dispatch(router, req,
+          action === 'delete' ? {} : {active: action === 'activate' ? 1 : 0},
+          action === 'delete' ? 'DELETE' : 'PUT', '/' + id);
+        if (result.status >= 300) throw Object.assign(new Error('Record '+id+' · '+(result.body?.error || 'Operation failed')),{status:result.status});
+      }
+    });
+    res.json({affected:ids.length});
+  } catch(err) { res.status(err.status || 400).json({error:err.message}); }
 });
 
 router.delete('/:id', async (req, res) => {

@@ -128,6 +128,17 @@ router.get('/', async (req, res) => {
   });
 });
 
+// A document opened in All Companies uses the issuer on the record.
+router.get('/:id/issuer', async (req, res) => {
+  const id = Number(req.params.id);
+  if (!Number.isSafeInteger(id) || (!req.company.all && req.company.id !== id)) {
+    return res.status(404).json({ error: 'company not found' });
+  }
+  const issuer = await db.get(`SELECT name FROM companies WHERE id = ?`, [id]);
+  if (!issuer) return res.status(404).json({ error: 'company not found' });
+  res.json(issuer);
+});
+
 // PUT /companies/active { "company": 3 } or { "company": "all" }
 router.put('/active', async (req, res) => {
   const asked = (req.body ?? {}).company;
@@ -212,7 +223,9 @@ async function numbered(id) {
   if (await db.get(`SELECT 1 FROM expense_lines WHERE company_id = ? LIMIT 1`, [id])) return true;
   if (await db.get(`SELECT 1 FROM expenses WHERE company_id = ? LIMIT 1`, [id])) return true;
   if (await db.get(`SELECT 1 FROM factor_payments WHERE company_id = ? LIMIT 1`, [id])) return true;
+  if (await db.get(`SELECT 1 FROM payroll_events WHERE company_id = ? LIMIT 1`, [id])) return true;
   if (await db.get(`SELECT 1 FROM payroll_lines WHERE company_id = ? LIMIT 1`, [id])) return true;
+  if (await db.get(`SELECT 1 FROM payroll_terms WHERE company_id = ? LIMIT 1`, [id])) return true;
   if (await db.get(`SELECT 1 FROM payrolls WHERE company_id = ? LIMIT 1`, [id])) return true;
   if (await db.get(`SELECT 1 FROM products WHERE company_id = ? LIMIT 1`, [id])) return true;
   if (await db.get(`SELECT 1 FROM purchase_lines WHERE company_id = ? LIMIT 1`, [id])) return true;
@@ -333,8 +346,16 @@ async function holds(id) {
     if (n > 0) return `${n} row(s) in factor_payments`;
   }
   {
+    const n = (await db.get(`SELECT COUNT(*) AS n FROM payroll_events WHERE company_id = ?`, [id])).n;
+    if (n > 0) return `${n} row(s) in payroll_events`;
+  }
+  {
     const n = (await db.get(`SELECT COUNT(*) AS n FROM payroll_lines WHERE company_id = ?`, [id])).n;
     if (n > 0) return `${n} row(s) in payroll_lines`;
+  }
+  {
+    const n = (await db.get(`SELECT COUNT(*) AS n FROM payroll_terms WHERE company_id = ?`, [id])).n;
+    if (n > 0) return `${n} row(s) in payroll_terms`;
   }
   {
     const n = (await db.get(`SELECT COUNT(*) AS n FROM payrolls WHERE company_id = ?`, [id])).n;

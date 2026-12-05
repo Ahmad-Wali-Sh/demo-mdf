@@ -24,7 +24,7 @@ const { levelFor } = require('../permissions.js');
 
 const router = express.Router();
 
-const SELECT_COLUMNS = ["id", "doc_no", "doc_type", "entry_date", "in_qty", "memo", "out_qty", "rate", "company_id", "product_id", "stock_item_id", "warehouse_id", "created_at", "updated_at", "(stock_moves.in_qty - stock_moves.out_qty) AS movement", "((stock_moves.in_qty - stock_moves.out_qty) * stock_moves.rate) AS value", "(SELECT products.name FROM products WHERE products.id = stock_moves.product_id) AS product_label", "(SELECT ((CASE WHEN (((SELECT products.is_service FROM products WHERE products.id = stock_items.product_id)) <> 0) THEN (SELECT products.name FROM products WHERE products.id = stock_items.product_id) ELSE (COALESCE(CAST((SELECT products.name FROM products WHERE products.id = stock_items.product_id) AS TEXT), '') || COALESCE(CAST(' - ' AS TEXT), '') || COALESCE(CAST((SELECT warehouses.name FROM warehouses WHERE warehouses.id = stock_items.warehouse_id) AS TEXT), '')) END)) FROM stock_items WHERE stock_items.id = stock_moves.stock_item_id) AS stock_item_label", "(SELECT warehouses.name FROM warehouses WHERE warehouses.id = stock_moves.warehouse_id) AS warehouse_label"];
+const SELECT_COLUMNS = ["id", "doc_no", "doc_type", "entry_date", "in_qty", "memo", "out_qty", "rate", "company_id", "product_id", "stock_item_id", "warehouse_id", "created_at", "updated_at", "(stock_moves.in_qty - stock_moves.out_qty) AS movement", "((stock_moves.in_qty - stock_moves.out_qty) * stock_moves.rate) AS value", "(SELECT ((CASE WHEN (((CASE ((((CASE (COALESCE((SELECT products_sheet.color FROM products AS products_sheet WHERE products_sheet.id = products.sheet_id), products.color) IS NOT NULL) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) AND (((CASE (COALESCE((SELECT products_sheet.color FROM products AS products_sheet WHERE products_sheet.id = products.sheet_id), products.color) <> '') WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0)) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) THEN (COALESCE(CAST(products.name AS TEXT), '') || COALESCE(CAST(' · ' AS TEXT), '') || COALESCE(CAST(COALESCE((SELECT products_sheet.color FROM products AS products_sheet WHERE products_sheet.id = products.sheet_id), products.color) AS TEXT), '')) ELSE products.name END)) FROM products WHERE products.id = stock_moves.product_id) AS product_label", "(SELECT ((CASE WHEN (((SELECT products.is_service FROM products WHERE products.id = stock_items.product_id)) <> 0) THEN (SELECT products.name FROM products WHERE products.id = stock_items.product_id) ELSE (COALESCE(CAST((SELECT products.name FROM products WHERE products.id = stock_items.product_id) AS TEXT), '') || COALESCE(CAST((CASE WHEN (((CASE ((((CASE (COALESCE((SELECT products.color FROM products WHERE products.id = stock_items.sheet_product_id), (SELECT products.color FROM products WHERE products.id = stock_items.product_id)) IS NOT NULL) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) AND (((CASE (COALESCE((SELECT products.color FROM products WHERE products.id = stock_items.sheet_product_id), (SELECT products.color FROM products WHERE products.id = stock_items.product_id)) <> '') WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0)) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) THEN (COALESCE(CAST(' · ' AS TEXT), '') || COALESCE(CAST(COALESCE((SELECT products.color FROM products WHERE products.id = stock_items.sheet_product_id), (SELECT products.color FROM products WHERE products.id = stock_items.product_id)) AS TEXT), '')) ELSE '' END) AS TEXT), '') || COALESCE(CAST(' - ' AS TEXT), '') || COALESCE(CAST((SELECT warehouses.name FROM warehouses WHERE warehouses.id = stock_items.warehouse_id) AS TEXT), '')) END)) FROM stock_items WHERE stock_items.id = stock_moves.stock_item_id) AS stock_item_label", "(SELECT warehouses.name FROM warehouses WHERE warehouses.id = stock_moves.warehouse_id) AS warehouse_label"];
 const WRITABLE_COLUMNS = ["doc_no", "doc_type", "entry_date", "in_qty", "memo", "out_qty", "rate", "product_id", "stock_item_id", "warehouse_id"];
 
 // Optional text an untouched input sent as "" is stored as NULL: "" is a
@@ -504,6 +504,29 @@ router.put('/:id', async (req, res) => {
     res.status(400).json({ error: dbErrorMessage(err, 'write') });
 
   }
+});
+
+// Bulk operations use the individual routes inside one transaction, preserving
+// workflow guards, company scope, permissions, audit and ledger effects.
+router.post('/bulk', async (req, res) => {
+  const { action, ids } = req.body || {};
+  if (!Array.isArray(ids) || !ids.length || ids.length > 200 ||
+      ids.some(id => !Number.isSafeInteger(id) || id <= 0) || new Set(ids).size !== ids.length ||
+      !['delete', 'activate', 'deactivate'].includes(action))
+    return res.status(400).json({error:'Choose 1–200 distinct records and a supported action.'});
+  if (action !== 'delete' && !WRITABLE_COLUMNS.includes('active'))
+    return res.status(400).json({error:'This list does not support activation.'});
+  try {
+    await db.tx(async () => {
+      for (const id of [...ids].sort((a,b) => a-b)) {
+        const result = await require('../import.js').dispatch(router, req,
+          action === 'delete' ? {} : {active: action === 'activate' ? 1 : 0},
+          action === 'delete' ? 'DELETE' : 'PUT', '/' + id);
+        if (result.status >= 300) throw Object.assign(new Error('Record '+id+' · '+(result.body?.error || 'Operation failed')),{status:result.status});
+      }
+    });
+    res.json({affected:ids.length});
+  } catch(err) { res.status(err.status || 400).json({error:err.message}); }
 });
 
 router.delete('/:id', async (req, res) => {

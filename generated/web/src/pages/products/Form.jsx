@@ -26,7 +26,7 @@ import {
 } from '@mantine/core';
 import DateField from '../../components/DateField.jsx';
 import DateTimeField from '../../components/DateTimeField.jsx';
-import LookupSelect from '../../components/LookupSelect.jsx';
+import LookupSelect, { lookupOption, LookupOptionContent } from '../../components/LookupSelect.jsx';
 import SheetPicker from '../../components/SheetPicker.jsx';
 import { useMediaQuery } from '@mantine/hooks';
 import ChoiceField from '../../components/ChoiceField.jsx';
@@ -36,7 +36,7 @@ import { apiDelete, apiGet, apiPost, apiPut, apiUpload } from '../../api/client.
 import FileField from '../../components/FileField.jsx';
 import { formatValue } from '../../format.js';
 import { styleTokens } from '../../theme.js';
-import PageHeader from '../../components/PageHeader.jsx';
+import PageHeader, { useBackNavigation } from '../../components/PageHeader.jsx';
 import { useT } from '../../i18n.jsx';
 import { defaultsFor, useFieldDefaults } from '../../hooks/useFieldDefaults.js';
 import { ManageButton, canManage } from '../../managers.jsx';
@@ -94,6 +94,9 @@ function validate(values, t) {
   const hide = (key) => SHOW_IF[key] && !shown(key, values);
   if (values.name === '' || values.name === null || values.name === undefined) {
     errors.name = t('ui.is_required', '{field} is required', { field: t("products.name", "Name") });
+  }
+  if (values.category_id === '' || values.category_id === null || values.category_id === undefined) {
+    errors.category_id = t('ui.is_required', '{field} is required', { field: t("products.category", "Category") });
   }
   if (values.sale_price !== '' && values.sale_price !== null && values.sale_price !== undefined) {
     const n = Number(values.sale_price);
@@ -209,6 +212,7 @@ export default function ProductsForm({ id: idProp, onDone, embedded = false } = 
   // is a form for a new record; there is nothing else it could be.
   const id = idProp ?? params.id ?? 'new';
   const navigate = useNavigate();
+  const back = useBackNavigation('/products');
   const queryClient = useQueryClient();
   const isNew = id === 'new';
 
@@ -222,11 +226,12 @@ export default function ProductsForm({ id: idProp, onDone, embedded = false } = 
       onDone?.(row);
       return;
     }
+    if (!row) { navigate('/products', { replace: true }); return; }
     if (isNew && row?.id && cameFrom && cameFrom[1] !== "products") {
       navigate(`/${cameFrom[1]}/${cameFrom[2]}`, { replace: true });
       return;
     }
-    navigate('/products');
+    back();
   };
 
   const { data, isLoading, error } = useQuery({
@@ -264,11 +269,12 @@ export default function ProductsForm({ id: idProp, onDone, embedded = false } = 
       queryClient={queryClient}
       embedded={embedded}
       leave={leave}
+      cancel={() => { if (embedded) onDone?.(null); else back(); }}
     />
   );
 }
 
-function ProductsFormInner({ initial, record, isNew, id, navigate, queryClient, embedded, leave }) {
+function ProductsFormInner({ initial, record, isNew, id, navigate, queryClient, embedded, leave, cancel }) {
   const t = useT();
   const form = useForm({ initialValues: initial, validate: (values) => validate(values, t) });
   const [saving, setSaving] = useState(false);
@@ -379,7 +385,7 @@ function ProductsFormInner({ initial, record, isNew, id, navigate, queryClient, 
     record: t("record.products", "Product"),
     id,
   });
-  const heading = isNew ? newHeading : String(record?.name ?? numberedHeading);
+  const heading = isNew ? newHeading : String(record?.display_name ?? numberedHeading);
 
   return (
     <Stack gap="md">
@@ -388,19 +394,6 @@ function ProductsFormInner({ initial, record, isNew, id, navigate, queryClient, 
           name is the first thing to wrap into nothing. Inside a modal
           there is nowhere to go back TO - the caller's Cancel is the way
           out - so it is not drawn at all. */}
-      {!embedded && (
-        <Button
-          component={Link}
-          to="/products"
-          variant="subtle"
-          color="gray"
-          size="compact-sm"
-          w="fit-content"
-          leftSection={<IconArrowBackUp size={15} />}
-        >
-          {t("products", "Products")}
-        </Button>
-      )}
 
       <PageHeader
         title={heading}
@@ -440,7 +433,7 @@ function ProductsFormInner({ initial, record, isNew, id, navigate, queryClient, 
               table="product_categories"
               labelKey="name"
               label={t("products.category", "Category")}
-              required={ false }
+              required={ true }
               value={form.values.category_id}
               error={form.errors.category_id}
               onChange={(v) => form.setFieldValue("category_id", v)}
@@ -613,7 +606,7 @@ function ProductsFormInner({ initial, record, isNew, id, navigate, queryClient, 
             />
             <RelationSelect
               table="products"
-              labelKey="name"
+              labelKey="display_name"
               label={t("products.sheet", "Sheet")}
               required={ false }
               value={form.values.sheet_id}
@@ -622,7 +615,7 @@ function ProductsFormInner({ initial, record, isNew, id, navigate, queryClient, 
             />
             <RelationSelect
               table="products"
-              labelKey="name"
+              labelKey="display_name"
               label={t("products.half_product", "Half Product")}
               required={ false }
               value={form.values.half_product_id}
@@ -631,7 +624,7 @@ function ProductsFormInner({ initial, record, isNew, id, navigate, queryClient, 
             />
             <RelationSelect
               table="products"
-              labelKey="name"
+              labelKey="display_name"
               label={t("products.third_product", "Third Product")}
               required={ false }
               value={form.values.third_product_id}
@@ -686,9 +679,7 @@ function ProductsFormInner({ initial, record, isNew, id, navigate, queryClient, 
                 </Button>
               )}
               <Button
-                {...(embedded
-                  ? { onClick: () => leave(null) }
-                  : { component: Link, to: '/products' })}
+                onClick={cancel}
                 variant="default"
               >
                 {t('ui.cancel', 'Cancel')}
@@ -737,10 +728,6 @@ function ProductsFormInner({ initial, record, isNew, id, navigate, queryClient, 
         </Stack>
       </Modal>
 
-      {!isNew && <BoardCardsSection parentId={id} />}
-
-      {!isNew && <StockItemsSection parentId={id} />}
-
       {/* @custom:start(page) */}
       {/* Extra content for this page goes here; preserved on regeneration. */}
       {/* @custom:end */}
@@ -772,27 +759,18 @@ function RelationSelect({ table, labelKey, label, required, value, error, onChan
   const rows = data?.data ?? [];
   // What the picked row says about itself under the picker: a customer's
   // balance, the moment the customer is chosen.
-  const picked = info && value != null ? rows.find((r) => String(r.id) === String(value)) : null;
-  const infoLine = picked
-    ? info
-        .filter((c) => picked[c.key] !== null && picked[c.key] !== undefined && picked[c.key] !== '')
-        .map((c) => `${t(c.labelKey, c.label)}: ${formatValue(picked[c.key], c.kind, c.key)}`)
-        .join(' · ') || null
-    : null;
+  const picked = value != null ? rows.find((r) => String(r.id) === String(value)) : null;
+  const pickedOption = picked ? lookupOption(picked, labelKey, info, t) : null;
   // The same wrapper before and after a pick, so picking does not mount
   // the field afresh (and lose the focus the next field takes).
   const withInfo = (node) =>
-    info ? (
+    (
       <Stack gap={2} style={{ alignSelf: 'start', width: '100%', minWidth: 0 }}>
         {node}
-        {infoLine && (
-          <Text size="xs" c="dimmed" className="pick-info">
-            {infoLine}
-          </Text>
+        {pickedOption && (pickedOption.hint || pickedOption.color || pickedOption.photo) && (
+          <LookupOptionContent option={pickedOption} detailsOnly />
         )}
       </Stack>
-    ) : (
-      node
     );
   // A new record starts from the table's default row - the usual cash
   // box, the walk-in customer - once, and only into an empty picker.
@@ -805,11 +783,8 @@ function RelationSelect({ table, labelKey, label, required, value, error, onChan
   }, [data]);
   const options = useMemo(
     () =>
-      rows.map((row) => ({
-        value: String(row.id),
-        label: String(row[labelKey] ?? row.id),
-      })),
-    [rows, labelKey]
+      rows.map((row) => lookupOption(row, labelKey, info, t)),
+    [rows, labelKey, info, t]
   );
   // The button that opens this list for editing, beside the picker
   // rather than inside it: a record you cannot pick because it does not
@@ -854,403 +829,3 @@ function RelationSelect({ table, labelKey, label, required, value, error, onChan
   );
 }
 
-
-function BoardCardsSection({ parentId }) {
-  const t = useT();
-  const queryClient = useQueryClient();
-  const [adding, setAdding] = useState(false);
-  const [rowError, setRowError] = useState(null);
-
-  const { data: rows, isLoading } = useQuery({
-    queryKey: ["products", parentId, "board_cards"],
-    queryFn: () => apiGet(`/products/${parentId}/board_cards`),
-  });
-
-  const addForm = useForm({
-    initialValues: {
-      product_id: null,
-      warehouse_id: null,
-      sheet_item_id: null,
-      quantity: '',
-      cost_price: '',
-      pieces: '',
-    },
-  });
-
-  function refresh() {
-    queryClient.invalidateQueries({ queryKey: ["products", parentId, "board_cards"] });
-    queryClient.invalidateQueries({ queryKey: ["products"] });
-  }
-
-  async function handleAdd(values) {
-    setAdding(true);
-    setRowError(null);
-    try {
-      await apiPost('/stock_items', { ...values, sheet_product_id: Number(parentId) });
-      refresh();
-      addForm.reset();
-    } catch (err) {
-      setRowError(err.message);
-      notifications.show({ color: 'red', title: t('ui.could_not_add', 'Could not add'), message: err.message });
-    } finally {
-      setAdding(false);
-    }
-  }
-
-  async function handleRemove(rowId) {
-    setRowError(null);
-    try {
-      await apiDelete(`/stock_items/${rowId}`);
-      refresh();
-    } catch (err) {
-      setRowError(err.message);
-      notifications.show({ color: 'red', title: t('ui.could_not_remove', 'Could not remove'), message: err.message });
-    }
-  }
-
-  return (
-    <Card {...styleTokens.surface}>
-      <Group justify="space-between" mb="sm">
-        <Title order={5}>{t("products.board_cards", "Board Cards")}</Title>
-        <Text size="sm" c="dimmed">
-          {(rows ?? []).length} {(rows ?? []).length === 1 ? 'row' : 'rows'}
-        </Text>
-      </Group>
-
-      {rowError && (
-        <Alert color="red" mb="sm" withCloseButton onClose={() => setRowError(null)}>
-          {rowError}
-        </Alert>
-      )}
-
-      <Table.ScrollContainer minWidth={560}>
-        <Table {...styleTokens.table}>
-          <Table.Thead>
-            <Table.Tr>
-              <Table.Th ta={ false ? 'end' : undefined}>{t("stock_items.title", "Title")}</Table.Th>
-              <Table.Th ta={ false ? 'end' : undefined}>{t("stock_items.product", "Product")}</Table.Th>
-              <Table.Th ta={ false ? 'end' : undefined}>{t("stock_items.warehouse", "Warehouse")}</Table.Th>
-              <Table.Th ta={ true ? 'end' : undefined}>{t("stock_items.quantity", "Quantity")}</Table.Th>
-              <Table.Th ta={ true ? 'end' : undefined}>{t("stock_items.sheet_stock", "Sheet Stock")}</Table.Th>
-              <Table.Th ta={ true ? 'end' : undefined}>{t("stock_items.available", "Available")}</Table.Th>
-              <Table.Th ta={ true ? 'end' : undefined}>{t("stock_items.unit_cost", "Unit Cost")}</Table.Th>
-              <Table.Th ta={ true ? 'end' : undefined}>{t("stock_items.stock_value", "Stock Value")}</Table.Th>
-              <Table.Th w={60} />
-            </Table.Tr>
-          </Table.Thead>
-          <Table.Tbody>
-            {isLoading ? (
-              <Table.Tr>
-                <Table.Td colSpan={ 8 + 1}>
-                  <Text size="sm" c="dimmed">{t('ui.loading', 'Loading')}</Text>
-                </Table.Td>
-              </Table.Tr>
-            ) : (rows ?? []).length === 0 ? (
-              <Table.Tr>
-                <Table.Td colSpan={ 8 + 1}>
-                  <Text size="sm" c="dimmed">{t('ui.nothing_yet', 'Nothing here yet')}</Text>
-                </Table.Td>
-              </Table.Tr>
-            ) : (
-              (rows ?? []).map((row) => (
-                <Table.Tr key={row.id}>
-                  <Table.Td className={ false ? 'numeric-cell' : undefined}>
-                    {formatValue(row["title"], "string", "title")}
-                  </Table.Td>
-                  <Table.Td className={ false ? 'numeric-cell' : undefined}>
-                    {formatValue(row["product_label"], "string", "product_label")}
-                  </Table.Td>
-                  <Table.Td className={ false ? 'numeric-cell' : undefined}>
-                    {formatValue(row["warehouse_label"], "string", "warehouse_label")}
-                  </Table.Td>
-                  <Table.Td className={ true ? 'numeric-cell' : undefined}>
-                    {formatValue(row["quantity"], "decimal", "quantity")}
-                  </Table.Td>
-                  <Table.Td className={ true ? 'numeric-cell' : undefined}>
-                    {formatValue(row["sheet_stock"], "decimal", "sheet_stock")}
-                  </Table.Td>
-                  <Table.Td className={ true ? 'numeric-cell' : undefined}>
-                    {formatValue(row["available"], "decimal", "available")}
-                  </Table.Td>
-                  <Table.Td className={ true ? 'numeric-cell' : undefined}>
-                    {formatValue(row["unit_cost"], "decimal", "unit_cost")}
-                  </Table.Td>
-                  <Table.Td className={ true ? 'numeric-cell' : undefined}>
-                    {formatValue(row["stock_value"], "decimal", "stock_value")}
-                  </Table.Td>
-                  <Table.Td>
-                    <Button
-                      size="compact-xs"
-                      color="red"
-                      variant="subtle"
-                      onClick={() => handleRemove(row.id)}
-                    >
-                      <IconX size={14} />
-                    </Button>
-                  </Table.Td>
-                </Table.Tr>
-              ))
-            )}
-          </Table.Tbody>
-        </Table>
-      </Table.ScrollContainer>
-
-      <Divider my="sm" />
-
-      <form onSubmit={addForm.onSubmit(handleAdd)}>
-        <Group align="flex-end" gap="sm" wrap="wrap">
-          <RelationSelect
-            table="products"
-            labelKey="name"
-            label={t("stock_items.product", "Product")}
-            required={ false }
-            value={addForm.values.product_id}
-            onChange={(v) => addForm.setFieldValue("product_id", v)}
-          />
-          <RelationSelect
-            table="warehouses"
-            labelKey="name"
-            label={t("stock_items.warehouse", "Warehouse")}
-            required={ false }
-            value={addForm.values.warehouse_id}
-            onChange={(v) => addForm.setFieldValue("warehouse_id", v)}
-          />
-          <RelationSelect
-            table="stock_items"
-            labelKey="title"
-            label={t("stock_items.sheet_item", "Sheet Item")}
-            required={ false }
-            value={addForm.values.sheet_item_id}
-            onChange={(v) => addForm.setFieldValue("sheet_item_id", v)}
-          />
-          <NumberInput
-            label={t("stock_items.quantity", "Quantity")}
-            required={ false }
-            decimalScale={2}
-            fixedDecimalScale
-            w={130}
-            {...addForm.getInputProps("quantity")}
-          />
-          <NumberInput
-            label={t("stock_items.cost_price", "Cost Price")}
-            required={ false }
-            decimalScale={2}
-            fixedDecimalScale
-            min={ 0 }
-            w={130}
-            {...addForm.getInputProps("cost_price")}
-          />
-          <NumberInput
-            label={t("stock_items.pieces", "Pieces")}
-            required={ false }
-            allowDecimal={false}
-            min={ 1 }
-            w={120}
-            {...addForm.getInputProps("pieces")}
-          />
-          <Button type="submit" loading={adding} leftSection={<IconPlus size={16} />}>
-            {t('ui.add', 'Add')}
-          </Button>
-        </Group>
-      </form>
-    </Card>
-  );
-}
-
-function StockItemsSection({ parentId }) {
-  const t = useT();
-  const queryClient = useQueryClient();
-  const [adding, setAdding] = useState(false);
-  const [rowError, setRowError] = useState(null);
-
-  const { data: rows, isLoading } = useQuery({
-    queryKey: ["products", parentId, "stock_items"],
-    queryFn: () => apiGet(`/products/${parentId}/stock_items`),
-  });
-
-  const addForm = useForm({
-    initialValues: {
-      warehouse_id: null,
-      sheet_item_id: null,
-      quantity: '',
-      cost_price: '',
-      pieces: '',
-      sheet_product_id: null,
-    },
-  });
-
-  function refresh() {
-    queryClient.invalidateQueries({ queryKey: ["products", parentId, "stock_items"] });
-    queryClient.invalidateQueries({ queryKey: ["products"] });
-  }
-
-  async function handleAdd(values) {
-    setAdding(true);
-    setRowError(null);
-    try {
-      await apiPost('/stock_items', { ...values, product_id: Number(parentId) });
-      refresh();
-      addForm.reset();
-    } catch (err) {
-      setRowError(err.message);
-      notifications.show({ color: 'red', title: t('ui.could_not_add', 'Could not add'), message: err.message });
-    } finally {
-      setAdding(false);
-    }
-  }
-
-  async function handleRemove(rowId) {
-    setRowError(null);
-    try {
-      await apiDelete(`/stock_items/${rowId}`);
-      refresh();
-    } catch (err) {
-      setRowError(err.message);
-      notifications.show({ color: 'red', title: t('ui.could_not_remove', 'Could not remove'), message: err.message });
-    }
-  }
-
-  return (
-    <Card {...styleTokens.surface}>
-      <Group justify="space-between" mb="sm">
-        <Title order={5}>{t("products.stock_items", "Stock Items")}</Title>
-        <Text size="sm" c="dimmed">
-          {(rows ?? []).length} {(rows ?? []).length === 1 ? 'row' : 'rows'}
-        </Text>
-      </Group>
-
-      {rowError && (
-        <Alert color="red" mb="sm" withCloseButton onClose={() => setRowError(null)}>
-          {rowError}
-        </Alert>
-      )}
-
-      <Table.ScrollContainer minWidth={560}>
-        <Table {...styleTokens.table}>
-          <Table.Thead>
-            <Table.Tr>
-              <Table.Th ta={ false ? 'end' : undefined}>{t("stock_items.title", "Title")}</Table.Th>
-              <Table.Th ta={ false ? 'end' : undefined}>{t("stock_items.warehouse", "Warehouse")}</Table.Th>
-              <Table.Th ta={ true ? 'end' : undefined}>{t("stock_items.quantity", "Quantity")}</Table.Th>
-              <Table.Th ta={ true ? 'end' : undefined}>{t("stock_items.sheet_stock", "Sheet Stock")}</Table.Th>
-              <Table.Th ta={ true ? 'end' : undefined}>{t("stock_items.available", "Available")}</Table.Th>
-              <Table.Th ta={ true ? 'end' : undefined}>{t("stock_items.unit_cost", "Unit Cost")}</Table.Th>
-              <Table.Th ta={ true ? 'end' : undefined}>{t("stock_items.stock_value", "Stock Value")}</Table.Th>
-              <Table.Th w={60} />
-            </Table.Tr>
-          </Table.Thead>
-          <Table.Tbody>
-            {isLoading ? (
-              <Table.Tr>
-                <Table.Td colSpan={ 7 + 1}>
-                  <Text size="sm" c="dimmed">{t('ui.loading', 'Loading')}</Text>
-                </Table.Td>
-              </Table.Tr>
-            ) : (rows ?? []).length === 0 ? (
-              <Table.Tr>
-                <Table.Td colSpan={ 7 + 1}>
-                  <Text size="sm" c="dimmed">{t('ui.nothing_yet', 'Nothing here yet')}</Text>
-                </Table.Td>
-              </Table.Tr>
-            ) : (
-              (rows ?? []).map((row) => (
-                <Table.Tr key={row.id}>
-                  <Table.Td className={ false ? 'numeric-cell' : undefined}>
-                    {formatValue(row["title"], "string", "title")}
-                  </Table.Td>
-                  <Table.Td className={ false ? 'numeric-cell' : undefined}>
-                    {formatValue(row["warehouse_label"], "string", "warehouse_label")}
-                  </Table.Td>
-                  <Table.Td className={ true ? 'numeric-cell' : undefined}>
-                    {formatValue(row["quantity"], "decimal", "quantity")}
-                  </Table.Td>
-                  <Table.Td className={ true ? 'numeric-cell' : undefined}>
-                    {formatValue(row["sheet_stock"], "decimal", "sheet_stock")}
-                  </Table.Td>
-                  <Table.Td className={ true ? 'numeric-cell' : undefined}>
-                    {formatValue(row["available"], "decimal", "available")}
-                  </Table.Td>
-                  <Table.Td className={ true ? 'numeric-cell' : undefined}>
-                    {formatValue(row["unit_cost"], "decimal", "unit_cost")}
-                  </Table.Td>
-                  <Table.Td className={ true ? 'numeric-cell' : undefined}>
-                    {formatValue(row["stock_value"], "decimal", "stock_value")}
-                  </Table.Td>
-                  <Table.Td>
-                    <Button
-                      size="compact-xs"
-                      color="red"
-                      variant="subtle"
-                      onClick={() => handleRemove(row.id)}
-                    >
-                      <IconX size={14} />
-                    </Button>
-                  </Table.Td>
-                </Table.Tr>
-              ))
-            )}
-          </Table.Tbody>
-        </Table>
-      </Table.ScrollContainer>
-
-      <Divider my="sm" />
-
-      <form onSubmit={addForm.onSubmit(handleAdd)}>
-        <Group align="flex-end" gap="sm" wrap="wrap">
-          <RelationSelect
-            table="warehouses"
-            labelKey="name"
-            label={t("stock_items.warehouse", "Warehouse")}
-            required={ false }
-            value={addForm.values.warehouse_id}
-            onChange={(v) => addForm.setFieldValue("warehouse_id", v)}
-          />
-          <RelationSelect
-            table="stock_items"
-            labelKey="title"
-            label={t("stock_items.sheet_item", "Sheet Item")}
-            required={ false }
-            value={addForm.values.sheet_item_id}
-            onChange={(v) => addForm.setFieldValue("sheet_item_id", v)}
-          />
-          <NumberInput
-            label={t("stock_items.quantity", "Quantity")}
-            required={ false }
-            decimalScale={2}
-            fixedDecimalScale
-            w={130}
-            {...addForm.getInputProps("quantity")}
-          />
-          <NumberInput
-            label={t("stock_items.cost_price", "Cost Price")}
-            required={ false }
-            decimalScale={2}
-            fixedDecimalScale
-            min={ 0 }
-            w={130}
-            {...addForm.getInputProps("cost_price")}
-          />
-          <NumberInput
-            label={t("stock_items.pieces", "Pieces")}
-            required={ false }
-            allowDecimal={false}
-            min={ 1 }
-            w={120}
-            {...addForm.getInputProps("pieces")}
-          />
-          <RelationSelect
-            table="products"
-            labelKey="name"
-            label={t("stock_items.sheet_product", "Sheet Product")}
-            required={ false }
-            value={addForm.values.sheet_product_id}
-            onChange={(v) => addForm.setFieldValue("sheet_product_id", v)}
-          />
-          <Button type="submit" loading={adding} leftSection={<IconPlus size={16} />}>
-            {t('ui.add', 'Add')}
-          </Button>
-        </Group>
-      </form>
-    </Card>
-  );
-}

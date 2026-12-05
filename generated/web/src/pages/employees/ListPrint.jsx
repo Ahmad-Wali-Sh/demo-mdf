@@ -14,41 +14,21 @@ import { apiGet } from '../../api/client.js';
 import { useT } from '../../i18n.jsx';
 import { formatValue } from '../../format.js';
 import PrintFrame from '../../components/PrintFrame.jsx';
-import ListSummary from '../../components/ListSummary.jsx';
 import { readFilters, describeFilter } from '../../api/listParams.js';
 
 const PRINT_LIMIT = 2000;
-
-// ui.summary: what the rows the filters select add up to.
-const SUMMARY = {
-  totals: [
-    { key: "salary_owed", labelKey: "employees.salary_owed", label: "Salary Owed", kind: "decimal" },
-    { key: "commission_due", labelKey: "employees.commission_due", label: "Commission Due", kind: "decimal" },
-    { key: "unpaid_sheets", labelKey: "employees.unpaid_sheets", label: "Unpaid Sheets", kind: "decimal" },
-    { key: "advance_balance", labelKey: "employees.advance_balance", label: "Advance Balance", kind: "decimal" },
-  ],
-  by: [
-  ],
-  balance: false,
-  opening: false,
-};
 
 const COLUMNS = [
   { key: "name", labelKey: "employees.name", label: "Name", kind: "string", numeric: false },
   { key: "position", labelKey: "employees.position", label: "Position", kind: "string", numeric: false },
   { key: "pay_basis", labelKey: "employees.pay_basis", label: "Pay Basis", kind: "enum", numeric: false },
   { key: "pay_rate", labelKey: "employees.pay_rate", label: "Pay Rate", kind: "decimal", numeric: true },
-  { key: "salary_owed", labelKey: "employees.salary_owed", label: "Salary Owed", kind: "decimal", numeric: true },
-  { key: "commission_due", labelKey: "employees.commission_due", label: "Commission Due", kind: "decimal", numeric: true },
-  { key: "unpaid_sheets", labelKey: "employees.unpaid_sheets", label: "Unpaid Sheets", kind: "decimal", numeric: true },
-  { key: "advance_balance", labelKey: "employees.advance_balance", label: "Advance Balance", kind: "decimal", numeric: true },
   { key: "is_delivery_worker", labelKey: "employees.is_delivery_worker", label: "Is Delivery Worker", kind: "boolean", numeric: false },
   { key: "active", labelKey: "employees.active", label: "Active", kind: "boolean", numeric: false },
 ];
 
 const FILTERS = [
   { field: "pay_basis", labelKey: "employees.pay_basis", label: "Pay Basis", type: "select" },
-  { field: "owes_salary", labelKey: "employees.owes_salary", label: "Owes Salary", type: "boolean" },
   { field: "is_delivery_worker", labelKey: "employees.is_delivery_worker", label: "Is Delivery Worker", type: "boolean" },
   { field: "active", labelKey: "employees.active", label: "Active", type: "boolean" },
 ];
@@ -82,14 +62,6 @@ export default function EmployeesListPrint() {
   const rows = data?.data ?? [];
   const total = data?.total ?? 0;
 
-  // The sheet ends with what it adds up to, over the same filters.
-  const summaryParams = new URLSearchParams(searchParams);
-  for (const k of ['page', 'per_page', 'sort', 'dir', 'columns']) summaryParams.delete(k);
-  const { data: summary, isLoading: summaryLoading } = useQuery({
-    queryKey: ["employees", 'summary', summaryParams.toString()],
-    queryFn: () => apiGet(`/employees/summary?${summaryParams.toString()}`),
-  });
-
   // What was filtered, in words. A printed subset that does not say what
   // it excluded is worse than useless - someone will read it as the whole
   // table.
@@ -108,7 +80,7 @@ export default function EmployeesListPrint() {
     <PrintFrame
       title={t("employees", "Employees")}
       subtitle={subtitle}
-      ready={!isLoading && !summaryLoading}
+      ready={!isLoading}
       meta={
         <Text size="xs" c="dimmed" mb="sm">
           {total.toLocaleString()} {total === 1 ? 'record' : 'records'}
@@ -138,7 +110,6 @@ export default function EmployeesListPrint() {
           ))}
         </Table.Tbody>
       </Table>
-      <ListSummary spec={SUMMARY} data={summary} print />
     </PrintFrame>
   );
 }

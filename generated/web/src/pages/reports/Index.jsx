@@ -18,7 +18,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { Box, Button, Card, Group, Loader, Stack, Text, Title } from '@mantine/core';
-import { IconAlertCircle, IconAlertTriangle, IconArrowLeft, IconArrowRight, IconArrowsExchange, IconBookmark, IconBuildingFactory2, IconBuildingWarehouse, IconCalendarStats, IconCash, IconCashBanknote, IconCashRegister, IconChartBar, IconChartLine, IconCoins, IconFileExport, IconFileSpreadsheet, IconFileTypeCsv, IconFilter, IconLayoutColumns, IconPrinter, IconReceipt, IconReceipt2, IconReportMoney, IconScale, IconSearch, IconStack2, IconTable, IconTools, IconTruck, IconTruckDelivery, IconTruckLoading, IconUsers, IconWallet, IconX } from '@tabler/icons-react';
+import { IconAlertCircle, IconAlertTriangle, IconArrowLeft, IconArrowRight, IconArrowsExchange, IconBookmark, IconBuildingFactory2, IconBuildingWarehouse, IconCalendarStats, IconCash, IconCashBanknote, IconCashRegister, IconChartBar, IconChartLine, IconCoins, IconFileExport, IconFileSpreadsheet, IconFileTypeCsv, IconFilter, IconLayoutColumns, IconListDetails, IconPrinter, IconReceipt, IconReceipt2, IconReportMoney, IconScale, IconSearch, IconStack2, IconTable, IconTools, IconTruck, IconTruckDelivery, IconTruckLoading, IconUsers, IconWallet, IconX } from '@tabler/icons-react';
 import { apiGet } from '../../api/client.js';
 import { styleTokens, accentVars } from '../../theme.js';
 import PageHeader from '../../components/PageHeader.jsx';
@@ -111,6 +111,12 @@ const CHROME = {
     type: "bar",
     series: ["collected"],
   },
+  items_and_services: {
+    name: "items_and_services",
+    title: "Items Sold and Services Done",
+    Icon: IconListDetails,
+    color: "brand",
+  },
   low_stock: {
     name: "low_stock",
     title: "Products Below Minimum",
@@ -153,26 +159,6 @@ const CHROME = {
     name: "purchases_by_supplier",
     title: "Purchases by Supplier",
     Icon: IconBuildingFactory2,
-    color: "brand",
-  },
-  salaries_by_month: {
-    name: "salaries_by_month",
-    title: "Salaries by Month",
-    Icon: IconUsers,
-    color: "brand",
-    type: "bar",
-    series: ["salary", "paid"],
-  },
-  salaries_owed: {
-    name: "salaries_owed",
-    title: "Salaries Owed",
-    Icon: IconCashBanknote,
-    color: "brand",
-  },
-  salary_payments_report: {
-    name: "salary_payments_report",
-    title: "Salary Payments",
-    Icon: IconCash,
     color: "brand",
   },
   sales_by_customer: {

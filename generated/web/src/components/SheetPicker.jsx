@@ -9,6 +9,7 @@ import { useState } from 'react';
 import { CloseButton, Drawer, Input, Loader, Stack, Text, TextInput, UnstyledButton } from '@mantine/core';
 import { IconChevronDown, IconPlus, IconSearch } from '@tabler/icons-react';
 import { useT } from '../i18n.jsx';
+import { LookupOptionContent } from './LookupSelect.jsx';
 
 export default function SheetPicker({ label, required, options, value, onChange, error, placeholder, onCreate, createLabel, loading, clearable }) {
   const t = useT();
@@ -78,7 +79,7 @@ export default function SheetPicker({ label, required, options, value, onChange,
                 setQ('');
               }}
             >
-              <Text fw={o.value === value ? 700 : 500}>{o.label}</Text>
+              <LookupOptionContent option={o} selected={o.value === value} />
             </UnstyledButton>
           ))}
           {shown.length === 0 && !onCreate && (

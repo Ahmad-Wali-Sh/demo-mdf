@@ -25,7 +25,6 @@ const SUMMARY = {
     { key: "amount_in", labelKey: "cash_book.amount_in", label: "Amount In", kind: "decimal" },
     { key: "amount_out", labelKey: "cash_book.amount_out", label: "Amount Out", kind: "decimal" },
     { key: "net_amount", labelKey: "cash_book.net_amount", label: "Net Amount", kind: "decimal" },
-    { key: "net_base", labelKey: "cash_book.net_base", label: "Net Base", kind: "decimal" },
   ],
   by: [
     { key: "doc_type", labelKey: "cash_book.doc_type", label: "Doc Type", kind: "enum" },
@@ -43,7 +42,6 @@ const COLUMNS = [
   { key: "amount_in", labelKey: "cash_book.amount_in", label: "Amount In", kind: "decimal", numeric: true },
   { key: "amount_out", labelKey: "cash_book.amount_out", label: "Amount Out", kind: "decimal", numeric: true },
   { key: "net_amount", labelKey: "cash_book.net_amount", label: "Net Amount", kind: "decimal", numeric: true },
-  { key: "net_base", labelKey: "cash_book.net_base", label: "Net Base", kind: "decimal", numeric: true },
   { key: "net_amount_running", labelKey: "ui.running_balance", label: "Balance", kind: "decimal", numeric: true },
 ];
 

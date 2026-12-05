@@ -84,7 +84,7 @@ export default function SalesPrintDeliveryNote({ embedded = false, onReady } = {
   const settings = useSettings();
   const logo = logoUrl(settings);
 
-  const { data, isLoading: loadingRecord } = useQuery({
+  const { data, isLoading: loadingRecord, isError: recordError } = useQuery({
     queryKey: ["sales", id],
     queryFn: () => apiGet(`/sales/${id}`),
   });
@@ -95,6 +95,7 @@ export default function SalesPrintDeliveryNote({ embedded = false, onReady } = {
     queryFn: () => apiGet('/print-layouts'),
   });
   const isLoading = loadingRecord || loadingLayout;
+  const unavailable = recordError || (!isLoading && !data);
   // Settings > Printing shows this sheet in a frame while a layout is
   // being edited: `preview` stops the print dialog, and `layout` carries
   // the unsaved choice so every tick is visible before it is saved.
@@ -126,7 +127,7 @@ export default function SalesPrintDeliveryNote({ embedded = false, onReady } = {
   // loads produces a sheet of skeletons, which is worse than a moment's
   // wait.
   useEffect(() => {
-    if (isLoading || preview) return;
+    if (isLoading || unavailable || preview) return;
     // One of several sheets printed together: the set opens the dialog.
     if (embedded) {
       onReady?.();
@@ -134,10 +135,13 @@ export default function SalesPrintDeliveryNote({ embedded = false, onReady } = {
     }
     const timer = setTimeout(() => window.print(), 400);
     return () => clearTimeout(timer);
-  }, [isLoading, preview]);
+  }, [embedded, isLoading, unavailable, preview, onReady]);
 
   const title = layout.title || t("sales.print.delivery_note", "Delivery Note");
   const reference = data?.sale_no ? String(data.sale_no) : `#${id}`;
+
+  if (unavailable) return <Text p="lg" role="alert">{t('ui.print_unavailable', 'This document could not be loaded.')}</Text>;
+  if (isLoading) return null;
 
   const sheet = (copy) => (
     <Box className="print-sheet" key={copy?.key ?? 'single'} style={{ maxWidth: paper.width, marginInline: 'auto' }}>
@@ -156,7 +160,7 @@ export default function SalesPrintDeliveryNote({ embedded = false, onReady } = {
           {logo && <Image src={logo} h={44} w="auto" fit="contain" alt="" />}
           <Stack gap={2}>
             <Text fw={700} fz="lg" lh={1.2}>
-              {settings.app_name || 'Mdf Trading'}
+              { settings.app_name || 'Mdf Trading' }
             </Text>
             {settings.address && (
               <Text size="xs" c="dimmed" style={{ whiteSpace: 'pre-line' }}>
@@ -167,7 +171,7 @@ export default function SalesPrintDeliveryNote({ embedded = false, onReady } = {
           </Stack>
         </Group>
         <Stack gap={2} align="flex-end">
-          <Title order={3} lh={1.2}>{title}</Title>
+          <Title order={ 3 } lh={1.2}>{title}</Title>
           <Text size="xs" c="dimmed">{reference}</Text>
         </Stack>
       </Group>
@@ -177,7 +181,7 @@ export default function SalesPrintDeliveryNote({ embedded = false, onReady } = {
 
       {shown(1) && (
         <>
-      <Group gap="xl" wrap="wrap" mb="md">
+      <Group  gap="xl" wrap="wrap" mb="md">
         {visible(1, META_1).map((field) => (
           <Stack key={field.key} gap={0}>
             <Text size="xs" c="dimmed" tt="uppercase" fw={600}>

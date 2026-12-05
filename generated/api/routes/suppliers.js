@@ -506,6 +506,29 @@ router.put('/:id', async (req, res) => {
   }
 });
 
+// Bulk operations use the individual routes inside one transaction, preserving
+// workflow guards, company scope, permissions, audit and ledger effects.
+router.post('/bulk', async (req, res) => {
+  const { action, ids } = req.body || {};
+  if (!Array.isArray(ids) || !ids.length || ids.length > 200 ||
+      ids.some(id => !Number.isSafeInteger(id) || id <= 0) || new Set(ids).size !== ids.length ||
+      !['delete', 'activate', 'deactivate'].includes(action))
+    return res.status(400).json({error:'Choose 1–200 distinct records and a supported action.'});
+  if (action !== 'delete' && !WRITABLE_COLUMNS.includes('active'))
+    return res.status(400).json({error:'This list does not support activation.'});
+  try {
+    await db.tx(async () => {
+      for (const id of [...ids].sort((a,b) => a-b)) {
+        const result = await require('../import.js').dispatch(router, req,
+          action === 'delete' ? {} : {active: action === 'activate' ? 1 : 0},
+          action === 'delete' ? 'DELETE' : 'PUT', '/' + id);
+        if (result.status >= 300) throw Object.assign(new Error('Record '+id+' · '+(result.body?.error || 'Operation failed')),{status:result.status});
+      }
+    });
+    res.json({affected:ids.length});
+  } catch(err) { res.status(err.status || 400).json({error:err.message}); }
+});
+
 router.delete('/:id', async (req, res) => {
   const level = permissionLevel('delete', req.user.role);
   if (level === 'false') return res.status(403).json({ error: 'forbidden' });
@@ -547,7 +570,8 @@ router.get('/:id/ledger_entries', async (req, res) => {
   // Gated by the parent table's own read permission: this endpoint only
   // ever lists a specific parent's children, so "can this role read
   // this parent" is the relevant check, not the child table's own rules.
-  if (permissionLevel('read', req.user.role) === 'false') {
+  const level = permissionLevel('read', req.user.role);
+  if (level === 'false') {
     return res.status(403).json({ error: 'forbidden' });
   }
   const rows = await db.all(`SELECT ${ledgerEntriesColumns.join(', ')} FROM supplier_ledger WHERE supplier_id = ? ORDER BY id`, [req.params.id]);

@@ -26,7 +26,7 @@ import {
 } from '@mantine/core';
 import DateField from '../../components/DateField.jsx';
 import DateTimeField from '../../components/DateTimeField.jsx';
-import LookupSelect from '../../components/LookupSelect.jsx';
+import LookupSelect, { lookupOption, LookupOptionContent } from '../../components/LookupSelect.jsx';
 import SheetPicker from '../../components/SheetPicker.jsx';
 import { useMediaQuery } from '@mantine/hooks';
 import ChoiceField from '../../components/ChoiceField.jsx';
@@ -35,7 +35,7 @@ import { IconAlertTriangle, IconArrowBackUp, IconCash, IconDeviceFloppy, IconPlu
 import { apiDelete, apiGet, apiPost, apiPut } from '../../api/client.js';
 import { formatValue } from '../../format.js';
 import { styleTokens } from '../../theme.js';
-import PageHeader from '../../components/PageHeader.jsx';
+import PageHeader, { useBackNavigation } from '../../components/PageHeader.jsx';
 import { useT } from '../../i18n.jsx';
 import { defaultsFor, useFieldDefaults } from '../../hooks/useFieldDefaults.js';
 import { ManageButton, canManage } from '../../managers.jsx';
@@ -163,6 +163,7 @@ export default function PayrollLinesForm({ id: idProp, onDone, embedded = false 
   // is a form for a new record; there is nothing else it could be.
   const id = idProp ?? params.id ?? 'new';
   const navigate = useNavigate();
+  const back = useBackNavigation('/payroll_lines');
   const queryClient = useQueryClient();
   const isNew = id === 'new';
 
@@ -176,11 +177,12 @@ export default function PayrollLinesForm({ id: idProp, onDone, embedded = false 
       onDone?.(row);
       return;
     }
+    if (!row) { navigate('/payroll_lines', { replace: true }); return; }
     if (isNew && row?.id && cameFrom && cameFrom[1] !== "payroll_lines") {
       navigate(`/${cameFrom[1]}/${cameFrom[2]}`, { replace: true });
       return;
     }
-    navigate('/payroll_lines');
+    back();
   };
 
   const { data, isLoading, error } = useQuery({
@@ -218,11 +220,12 @@ export default function PayrollLinesForm({ id: idProp, onDone, embedded = false 
       queryClient={queryClient}
       embedded={embedded}
       leave={leave}
+      cancel={() => { if (embedded) onDone?.(null); else back(); }}
     />
   );
 }
 
-function PayrollLinesFormInner({ initial, record, isNew, id, navigate, queryClient, embedded, leave }) {
+function PayrollLinesFormInner({ initial, record, isNew, id, navigate, queryClient, embedded, leave, cancel }) {
   const t = useT();
   const form = useForm({ initialValues: initial, validate: (values) => validate(values, t) });
   const [saving, setSaving] = useState(false);
@@ -317,19 +320,6 @@ function PayrollLinesFormInner({ initial, record, isNew, id, navigate, queryClie
           name is the first thing to wrap into nothing. Inside a modal
           there is nowhere to go back TO - the caller's Cancel is the way
           out - so it is not drawn at all. */}
-      {!embedded && (
-        <Button
-          component={Link}
-          to="/payroll_lines"
-          variant="subtle"
-          color="gray"
-          size="compact-sm"
-          w="fit-content"
-          leftSection={<IconArrowBackUp size={15} />}
-        >
-          {t("payroll_lines", "Payroll Lines")}
-        </Button>
-      )}
 
       <PageHeader
         title={heading}
@@ -495,9 +485,7 @@ function PayrollLinesFormInner({ initial, record, isNew, id, navigate, queryClie
                 </Button>
               )}
               <Button
-                {...(embedded
-                  ? { onClick: () => leave(null) }
-                  : { component: Link, to: '/payroll_lines' })}
+                onClick={cancel}
                 variant="default"
               >
                 {t('ui.cancel', 'Cancel')}
@@ -546,10 +534,6 @@ function PayrollLinesFormInner({ initial, record, isNew, id, navigate, queryClie
         </Stack>
       </Modal>
 
-      {!isNew && <CommissionsSection parentId={id} />}
-
-      {!isNew && <PaymentsSection parentId={id} />}
-
       {/* @custom:start(page) */}
       {/* Extra content for this page goes here; preserved on regeneration. */}
       {/* @custom:end */}
@@ -581,27 +565,18 @@ function RelationSelect({ table, labelKey, label, required, value, error, onChan
   const rows = data?.data ?? [];
   // What the picked row says about itself under the picker: a customer's
   // balance, the moment the customer is chosen.
-  const picked = info && value != null ? rows.find((r) => String(r.id) === String(value)) : null;
-  const infoLine = picked
-    ? info
-        .filter((c) => picked[c.key] !== null && picked[c.key] !== undefined && picked[c.key] !== '')
-        .map((c) => `${t(c.labelKey, c.label)}: ${formatValue(picked[c.key], c.kind, c.key)}`)
-        .join(' · ') || null
-    : null;
+  const picked = value != null ? rows.find((r) => String(r.id) === String(value)) : null;
+  const pickedOption = picked ? lookupOption(picked, labelKey, info, t) : null;
   // The same wrapper before and after a pick, so picking does not mount
   // the field afresh (and lose the focus the next field takes).
   const withInfo = (node) =>
-    info ? (
+    (
       <Stack gap={2} style={{ alignSelf: 'start', width: '100%', minWidth: 0 }}>
         {node}
-        {infoLine && (
-          <Text size="xs" c="dimmed" className="pick-info">
-            {infoLine}
-          </Text>
+        {pickedOption && (pickedOption.hint || pickedOption.color || pickedOption.photo) && (
+          <LookupOptionContent option={pickedOption} detailsOnly />
         )}
       </Stack>
-    ) : (
-      node
     );
   // A new record starts from the table's default row - the usual cash
   // box, the walk-in customer - once, and only into an empty picker.
@@ -614,11 +589,8 @@ function RelationSelect({ table, labelKey, label, required, value, error, onChan
   }, [data]);
   const options = useMemo(
     () =>
-      rows.map((row) => ({
-        value: String(row.id),
-        label: String(row[labelKey] ?? row.id),
-      })),
-    [rows, labelKey]
+      rows.map((row) => lookupOption(row, labelKey, info, t)),
+    [rows, labelKey, info, t]
   );
   // The button that opens this list for editing, beside the picker
   // rather than inside it: a record you cannot pick because it does not
@@ -663,403 +635,3 @@ function RelationSelect({ table, labelKey, label, required, value, error, onChan
   );
 }
 
-
-function CommissionsSection({ parentId }) {
-  const t = useT();
-  const queryClient = useQueryClient();
-  const [adding, setAdding] = useState(false);
-  const [rowError, setRowError] = useState(null);
-
-  const { data: rows, isLoading } = useQuery({
-    queryKey: ["payroll_lines", parentId, "commissions"],
-    queryFn: () => apiGet(`/payroll_lines/${parentId}/commissions`),
-  });
-
-  const addForm = useForm({
-    initialValues: {
-      entry_date: '',
-      doc_no: '',
-      quantity: '',
-      amount: '',
-      percent: '',
-      commission: '',
-      employee_id: null,
-      sale_id: null,
-      sale_line_id: null,
-      product_id: null,
-    },
-  });
-
-  function refresh() {
-    queryClient.invalidateQueries({ queryKey: ["payroll_lines", parentId, "commissions"] });
-    queryClient.invalidateQueries({ queryKey: ["payroll_lines"] });
-  }
-
-  async function handleAdd(values) {
-    setAdding(true);
-    setRowError(null);
-    try {
-      await apiPost('/worker_commissions', { ...values, payroll_line_id: Number(parentId) });
-      refresh();
-      addForm.reset();
-    } catch (err) {
-      setRowError(err.message);
-      notifications.show({ color: 'red', title: t('ui.could_not_add', 'Could not add'), message: err.message });
-    } finally {
-      setAdding(false);
-    }
-  }
-
-  async function handleRemove(rowId) {
-    setRowError(null);
-    try {
-      await apiDelete(`/worker_commissions/${rowId}`);
-      refresh();
-    } catch (err) {
-      setRowError(err.message);
-      notifications.show({ color: 'red', title: t('ui.could_not_remove', 'Could not remove'), message: err.message });
-    }
-  }
-
-  return (
-    <Card {...styleTokens.surface}>
-      <Group justify="space-between" mb="sm">
-        <Title order={5}>{t("payroll_lines.commissions", "Commissions")}</Title>
-        <Text size="sm" c="dimmed">
-          {(rows ?? []).length} {(rows ?? []).length === 1 ? 'row' : 'rows'}
-        </Text>
-      </Group>
-
-      {rowError && (
-        <Alert color="red" mb="sm" withCloseButton onClose={() => setRowError(null)}>
-          {rowError}
-        </Alert>
-      )}
-
-      <Table.ScrollContainer minWidth={560}>
-        <Table {...styleTokens.table}>
-          <Table.Thead>
-            <Table.Tr>
-              <Table.Th ta={ false ? 'end' : undefined}>{t("worker_commissions.entry_date", "Entry Date")}</Table.Th>
-              <Table.Th ta={ false ? 'end' : undefined}>{t("worker_commissions.product", "Product")}</Table.Th>
-              <Table.Th ta={ true ? 'end' : undefined}>{t("worker_commissions.quantity", "Quantity")}</Table.Th>
-              <Table.Th ta={ true ? 'end' : undefined}>{t("worker_commissions.commission", "Commission")}</Table.Th>
-              <Table.Th ta={ true ? 'end' : undefined}>{t("worker_commissions.amount", "Amount")}</Table.Th>
-              <Table.Th ta={ true ? 'end' : undefined}>{t("worker_commissions.percent", "Percent")}</Table.Th>
-              <Table.Th ta={ false ? 'end' : undefined}>{t("worker_commissions.employee", "Employee")}</Table.Th>
-              <Table.Th ta={ false ? 'end' : undefined}>{t("worker_commissions.doc_no", "Doc No")}</Table.Th>
-              <Table.Th w={60} />
-            </Table.Tr>
-          </Table.Thead>
-          <Table.Tbody>
-            {isLoading ? (
-              <Table.Tr>
-                <Table.Td colSpan={ 8 + 1}>
-                  <Text size="sm" c="dimmed">{t('ui.loading', 'Loading')}</Text>
-                </Table.Td>
-              </Table.Tr>
-            ) : (rows ?? []).length === 0 ? (
-              <Table.Tr>
-                <Table.Td colSpan={ 8 + 1}>
-                  <Text size="sm" c="dimmed">{t('ui.nothing_yet', 'Nothing here yet')}</Text>
-                </Table.Td>
-              </Table.Tr>
-            ) : (
-              (rows ?? []).map((row) => (
-                <Table.Tr key={row.id}>
-                  <Table.Td className={ false ? 'numeric-cell' : undefined}>
-                    {formatValue(row["entry_date"], "date", "entry_date")}
-                  </Table.Td>
-                  <Table.Td className={ false ? 'numeric-cell' : undefined}>
-                    {formatValue(row["product_label"], "string", "product_label")}
-                  </Table.Td>
-                  <Table.Td className={ true ? 'numeric-cell' : undefined}>
-                    {formatValue(row["quantity"], "decimal", "quantity")}
-                  </Table.Td>
-                  <Table.Td className={ true ? 'numeric-cell' : undefined}>
-                    {formatValue(row["commission"], "decimal", "commission")}
-                  </Table.Td>
-                  <Table.Td className={ true ? 'numeric-cell' : undefined}>
-                    {formatValue(row["amount"], "decimal", "amount")}
-                  </Table.Td>
-                  <Table.Td className={ true ? 'numeric-cell' : undefined}>
-                    {formatValue(row["percent"], "decimal", "percent")}
-                  </Table.Td>
-                  <Table.Td className={ false ? 'numeric-cell' : undefined}>
-                    {formatValue(row["employee_label"], "string", "employee_label")}
-                  </Table.Td>
-                  <Table.Td className={ false ? 'numeric-cell' : undefined}>
-                    {formatValue(row["doc_no"], "string", "doc_no")}
-                  </Table.Td>
-                  <Table.Td>
-                    <Button
-                      size="compact-xs"
-                      color="red"
-                      variant="subtle"
-                      onClick={() => handleRemove(row.id)}
-                    >
-                      <IconX size={14} />
-                    </Button>
-                  </Table.Td>
-                </Table.Tr>
-              ))
-            )}
-          </Table.Tbody>
-        </Table>
-      </Table.ScrollContainer>
-
-      <Divider my="sm" />
-
-      <form onSubmit={addForm.onSubmit(handleAdd)}>
-        <Group align="flex-end" gap="sm" wrap="wrap">
-          <DateField
-            label={t("worker_commissions.entry_date", "Entry Date")}
-            required={ true }
-            value={addForm.values.entry_date}
-            onChange={(v) => addForm.setFieldValue("entry_date", v)}
-          />
-          <TextInput label={t("worker_commissions.doc_no", "Doc No")} required={ false } {...addForm.getInputProps("doc_no")} />
-          <NumberInput
-            label={t("worker_commissions.quantity", "Quantity")}
-            required={ false }
-            decimalScale={2}
-            fixedDecimalScale
-            w={130}
-            {...addForm.getInputProps("quantity")}
-          />
-          <NumberInput
-            label={t("worker_commissions.amount", "Amount")}
-            required={ false }
-            decimalScale={2}
-            fixedDecimalScale
-            w={130}
-            {...addForm.getInputProps("amount")}
-          />
-          <NumberInput
-            label={t("worker_commissions.percent", "Percent")}
-            required={ false }
-            decimalScale={2}
-            fixedDecimalScale
-            w={130}
-            {...addForm.getInputProps("percent")}
-          />
-          <NumberInput
-            label={t("worker_commissions.commission", "Commission")}
-            required={ false }
-            decimalScale={2}
-            fixedDecimalScale
-            w={130}
-            {...addForm.getInputProps("commission")}
-          />
-          <RelationSelect
-            table="employees"
-            labelKey="name"
-            label={t("worker_commissions.employee", "Employee")}
-            required={ false }
-            value={addForm.values.employee_id}
-            onChange={(v) => addForm.setFieldValue("employee_id", v)}
-          />
-          <RelationSelect
-            table="sales"
-            labelKey="sale_no"
-            label={t("worker_commissions.sale", "Sale")}
-            required={ false }
-            value={addForm.values.sale_id}
-            onChange={(v) => addForm.setFieldValue("sale_id", v)}
-          />
-          <RelationSelect
-            table="sale_lines"
-            labelKey="id"
-            label={t("worker_commissions.sale_line", "Sale Line")}
-            required={ false }
-            value={addForm.values.sale_line_id}
-            onChange={(v) => addForm.setFieldValue("sale_line_id", v)}
-          />
-          <RelationSelect
-            table="products"
-            labelKey="name"
-            label={t("worker_commissions.product", "Product")}
-            required={ false }
-            value={addForm.values.product_id}
-            onChange={(v) => addForm.setFieldValue("product_id", v)}
-          />
-          <Button type="submit" loading={adding} leftSection={<IconPlus size={16} />}>
-            {t('ui.add', 'Add')}
-          </Button>
-        </Group>
-      </form>
-    </Card>
-  );
-}
-
-function PaymentsSection({ parentId }) {
-  const t = useT();
-  const queryClient = useQueryClient();
-  const [adding, setAdding] = useState(false);
-  const [rowError, setRowError] = useState(null);
-
-  const { data: rows, isLoading } = useQuery({
-    queryKey: ["payroll_lines", parentId, "payments"],
-    queryFn: () => apiGet(`/payroll_lines/${parentId}/payments`),
-  });
-
-  const addForm = useForm({
-    initialValues: {
-      amount: '',
-      cash_account_id: null,
-      payment_date: '',
-      note: '',
-      employee_id: null,
-    },
-  });
-
-  function refresh() {
-    queryClient.invalidateQueries({ queryKey: ["payroll_lines", parentId, "payments"] });
-    queryClient.invalidateQueries({ queryKey: ["payroll_lines"] });
-  }
-
-  async function handleAdd(values) {
-    setAdding(true);
-    setRowError(null);
-    try {
-      await apiPost('/salary_payments', { ...values, payroll_line_id: Number(parentId) });
-      refresh();
-      addForm.reset();
-    } catch (err) {
-      setRowError(err.message);
-      notifications.show({ color: 'red', title: t('ui.could_not_add', 'Could not add'), message: err.message });
-    } finally {
-      setAdding(false);
-    }
-  }
-
-  async function handleRemove(rowId) {
-    setRowError(null);
-    try {
-      await apiDelete(`/salary_payments/${rowId}`);
-      refresh();
-    } catch (err) {
-      setRowError(err.message);
-      notifications.show({ color: 'red', title: t('ui.could_not_remove', 'Could not remove'), message: err.message });
-    }
-  }
-
-  return (
-    <Card {...styleTokens.surface}>
-      <Group justify="space-between" mb="sm">
-        <Title order={5}>{t("payroll_lines.payments", "Payments")}</Title>
-        <Text size="sm" c="dimmed">
-          {(rows ?? []).length} {(rows ?? []).length === 1 ? 'row' : 'rows'}
-        </Text>
-      </Group>
-
-      {rowError && (
-        <Alert color="red" mb="sm" withCloseButton onClose={() => setRowError(null)}>
-          {rowError}
-        </Alert>
-      )}
-
-      <Table.ScrollContainer minWidth={560}>
-        <Table {...styleTokens.table}>
-          <Table.Thead>
-            <Table.Tr>
-              <Table.Th ta={ false ? 'end' : undefined}>{t("salary_payments.payment_no", "Payment No")}</Table.Th>
-              <Table.Th ta={ false ? 'end' : undefined}>{t("salary_payments.payment_date", "Payment Date")}</Table.Th>
-              <Table.Th ta={ false ? 'end' : undefined}>{t("salary_payments.employee", "Employee")}</Table.Th>
-              <Table.Th ta={ false ? 'end' : undefined}>{t("salary_payments.cash_account", "Cash Account")}</Table.Th>
-              <Table.Th ta={ true ? 'end' : undefined}>{t("salary_payments.amount", "Amount")}</Table.Th>
-              <Table.Th w={60} />
-            </Table.Tr>
-          </Table.Thead>
-          <Table.Tbody>
-            {isLoading ? (
-              <Table.Tr>
-                <Table.Td colSpan={ 5 + 1}>
-                  <Text size="sm" c="dimmed">{t('ui.loading', 'Loading')}</Text>
-                </Table.Td>
-              </Table.Tr>
-            ) : (rows ?? []).length === 0 ? (
-              <Table.Tr>
-                <Table.Td colSpan={ 5 + 1}>
-                  <Text size="sm" c="dimmed">{t('ui.nothing_yet', 'Nothing here yet')}</Text>
-                </Table.Td>
-              </Table.Tr>
-            ) : (
-              (rows ?? []).map((row) => (
-                <Table.Tr key={row.id}>
-                  <Table.Td className={ false ? 'numeric-cell' : undefined}>
-                    {formatValue(row["payment_no"], "sequence", "payment_no")}
-                  </Table.Td>
-                  <Table.Td className={ false ? 'numeric-cell' : undefined}>
-                    {formatValue(row["payment_date"], "date", "payment_date")}
-                  </Table.Td>
-                  <Table.Td className={ false ? 'numeric-cell' : undefined}>
-                    {formatValue(row["employee_label"], "string", "employee_label")}
-                  </Table.Td>
-                  <Table.Td className={ false ? 'numeric-cell' : undefined}>
-                    {formatValue(row["cash_account_label"], "string", "cash_account_label")}
-                  </Table.Td>
-                  <Table.Td className={ true ? 'numeric-cell' : undefined}>
-                    {formatValue(row["amount"], "decimal", "amount")}
-                  </Table.Td>
-                  <Table.Td>
-                    <Button
-                      size="compact-xs"
-                      color="red"
-                      variant="subtle"
-                      onClick={() => handleRemove(row.id)}
-                    >
-                      <IconX size={14} />
-                    </Button>
-                  </Table.Td>
-                </Table.Tr>
-              ))
-            )}
-          </Table.Tbody>
-        </Table>
-      </Table.ScrollContainer>
-
-      <Divider my="sm" />
-
-      <form onSubmit={addForm.onSubmit(handleAdd)}>
-        <Group align="flex-end" gap="sm" wrap="wrap">
-          <NumberInput
-            label={t("salary_payments.amount", "Amount")}
-            required={ true }
-            decimalScale={2}
-            fixedDecimalScale
-            min={ 0 }
-            w={130}
-            {...addForm.getInputProps("amount")}
-          />
-          <RelationSelect
-            table="cash_accounts"
-            labelKey="name"
-            label={t("salary_payments.cash_account", "Cash Account")}
-            required={ false }
-            value={addForm.values.cash_account_id}
-            onChange={(v) => addForm.setFieldValue("cash_account_id", v)}
-          />
-          <DateField
-            label={t("salary_payments.payment_date", "Payment Date")}
-            required={ true }
-            value={addForm.values.payment_date}
-            onChange={(v) => addForm.setFieldValue("payment_date", v)}
-          />
-          <TextInput label={t("salary_payments.note", "Note")} required={ false } {...addForm.getInputProps("note")} />
-          <RelationSelect
-            table="employees"
-            labelKey="name"
-            label={t("salary_payments.employee", "Employee")}
-            required={ false }
-            value={addForm.values.employee_id}
-            onChange={(v) => addForm.setFieldValue("employee_id", v)}
-          />
-          <Button type="submit" loading={adding} leftSection={<IconPlus size={16} />}>
-            {t('ui.add', 'Add')}
-          </Button>
-        </Group>
-      </form>
-    </Card>
-  );
-}

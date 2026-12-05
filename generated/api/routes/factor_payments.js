@@ -37,13 +37,13 @@ function need(row, table, relation) {
 
 const router = express.Router();
 
-const SELECT_COLUMNS = ["id", "amount", "amount_base", "currency", "customer_name", "customer_phone", "exchange_rate", "factor_date", "factor_no", "method", "note", "payment_date", "receipt_no", "ref_no", "company_id", "cash_account_id", "created_at", "updated_at", "(SELECT cash_accounts.name FROM cash_accounts WHERE cash_accounts.id = factor_payments.cash_account_id) AS cash_account_label"];
-const WRITABLE_COLUMNS = ["amount", "currency", "customer_name", "customer_phone", "exchange_rate", "factor_date", "factor_no", "method", "note", "payment_date", "ref_no", "cash_account_id"];
+const SELECT_COLUMNS = ["id", "amount", "amount_base", "currency", "customer_name", "customer_phone", "exchange_rate", "factor_date", "factor_no", "method", "note", "payment_date", "receipt_no", "ref_no", "company_id", "cash_account_id", "sale_id", "created_at", "updated_at", "(SELECT cash_accounts.name FROM cash_accounts WHERE cash_accounts.id = factor_payments.cash_account_id) AS cash_account_label", "(SELECT sales.sale_no FROM sales WHERE sales.id = factor_payments.sale_id) AS sale_label"];
+const WRITABLE_COLUMNS = ["amount", "currency", "customer_name", "customer_phone", "exchange_rate", "factor_date", "factor_no", "method", "note", "payment_date", "ref_no", "cash_account_id", "sale_id"];
 
 // Optional text an untouched input sent as "" is stored as NULL: "" is a
 // value, and two records without a phone would otherwise collide on a
 // unique phone column.
-const BLANK_IS_NULL = ["customer_name", "customer_phone", "factor_date", "note", "ref_no"];
+const BLANK_IS_NULL = ["customer_name", "customer_phone", "factor_date", "factor_no", "note", "ref_no"];
 function blanksToNull(body) {
   for (const c of BLANK_IS_NULL) {
     if (typeof body[c] === 'string' && body[c].trim() === '') body[c] = null;
@@ -100,7 +100,7 @@ const SEQUENCE_COLUMNS = ["receipt_no"];
 // Every name a row in the list response can be keyed by: real columns,
 // computed aliases, and joined <relation>_label columns alike. This is
 // the only set ?sort= is allowed to name.
-const SORTABLE_KEYS = new Set(["id", "amount", "amount_base", "currency", "customer_name", "customer_phone", "exchange_rate", "factor_date", "factor_no", "method", "note", "payment_date", "receipt_no", "ref_no", "company_id", "cash_account_id", "created_at", "updated_at", "cash_account_label"]);
+const SORTABLE_KEYS = new Set(["id", "amount", "amount_base", "currency", "customer_name", "customer_phone", "exchange_rate", "factor_date", "factor_no", "method", "note", "payment_date", "receipt_no", "ref_no", "company_id", "cash_account_id", "sale_id", "created_at", "updated_at", "cash_account_label", "sale_label"]);
 const SEARCH_COLUMNS = ["receipt_no", "factor_no", "customer_name", "customer_phone", "ref_no"];
 const DEFAULT_SORT = "payment_date";
 const DEFAULT_DIR = "desc";
@@ -139,6 +139,13 @@ async function crossCompany(body, companyId) {
     if (!row) return 'that Cash Account no longer exists';
     if (row.company_id !== companyId) {
       return 'that Cash Account belongs to another company and cannot be used here';
+    }
+  }
+  if (body.sale_id !== undefined && body.sale_id !== null) {
+    const row = await db.get('SELECT company_id FROM sales WHERE id = ?', [body.sale_id]);
+    if (!row) return 'that Sale no longer exists';
+    if (row.company_id !== companyId) {
+      return 'that Sale belongs to another company and cannot be used here';
     }
   }
   return null;
@@ -472,11 +479,18 @@ router.post('/', async (req, res) => {
     applyDefaults(body);
     const newRow = body;
     const cash_account = newRow?.cash_account_id == null ? null : await db.get('SELECT * FROM cash_accounts WHERE id = ?', [newRow.cash_account_id]);
+    const sale = newRow?.sale_id == null ? null : await db.get('SELECT * FROM sales WHERE id = ?', [newRow.sale_id]);
     if (!((newRow.amount > 0))) {
       throw new Error("A payment has to carry an amount.");
     }
     if (!((newRow.currency === need(cash_account, "factor_payments", "cash_account").currency))) {
       throw new Error("The payment currency has to be the cash account's currency.");
+    }
+    if (!(((newRow.sale_id != null) || ((newRow.factor_no != null) && (newRow.factor_no !== ""))))) {
+      throw new Error("Select an MDF sale factor or enter the external factor number.");
+    }
+    if (!(((newRow.sale_id == null) || (need(sale, "factor_payments", "sale").status === "posted")))) {
+      throw new Error("Only a posted factor can receive a payment.");
     }
     const txn = async () => {
     return db.tx(async () => {
@@ -501,9 +515,16 @@ router.post('/', async (req, res) => {
       // `new.id` is undefined and the write it feeds silently addresses
       // no row at all.
       newRow.id = info.lastInsertRowid;
-      await db.run("INSERT INTO cash_book (amount_in, base_in, cash_account_id, description, doc_no, doc_type, entry_date, company_id) VALUES (CAST(? AS DOUBLE PRECISION), CAST(? AS DOUBLE PRECISION), CAST(? AS INTEGER), (COALESCE(CAST('Factor ' AS TEXT), '') || COALESCE(CAST(CAST(? AS TEXT) AS TEXT), '') || COALESCE(CAST(COALESCE((COALESCE(CAST(' - ' AS TEXT), '') || COALESCE(CAST(CAST(? AS TEXT) AS TEXT), '')), '') AS TEXT), '')), CAST(? AS TEXT), 'factor_payment', CAST(? AS TEXT), ?)", [newRow.amount, newRow.amount_base, newRow.cash_account_id, newRow.factor_no, newRow.customer_name, newRow.receipt_no, newRow.payment_date, newRow.company_id]);
+      // `do: lookup` - the first row that matches, kept whole so the
+      // steps below can read it. Nothing found is an empty object, so
+      // every field of it reads as null rather than throwing.
+      const linked = (await db.get("SELECT * FROM sales WHERE ((((CASE ((((CASE (status = 'posted') WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) AND (((CASE ((((CASE (id = CAST(? AS INTEGER)) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) OR (((CASE ((((CASE (CAST(? AS INTEGER) IS NULL) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) AND (((CASE (sale_no = CAST(? AS TEXT)) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0)) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0)) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0)) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0)) AND company_id IS NOT DISTINCT FROM ? ORDER BY id LIMIT 1", [newRow.sale_id, newRow.sale_id, newRow.factor_no, newRow.company_id])) ?? {};
+      await db.run("UPDATE factor_payments SET factor_no = COALESCE(CAST(? AS TEXT), CAST(? AS TEXT)), sale_id = CAST(? AS INTEGER) WHERE (((CASE (id = CAST(? AS INTEGER)) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0)", [linked.sale_no, newRow.factor_no, linked.id, newRow.id]);
+      if (((linked.id != null) && (linked.customer_id != null))) await db.run("INSERT INTO customer_ledger (credit, customer_id, doc_no, doc_type, entry_date, memo, company_id) VALUES (CAST(? AS DOUBLE PRECISION), CAST(? AS INTEGER), CAST(? AS TEXT), 'payment', CAST(? AS TEXT), (COALESCE(CAST('Payment for ' AS TEXT), '') || COALESCE(CAST(CAST(? AS TEXT) AS TEXT), '')), ?)", [newRow.amount_base, linked.customer_id, newRow.receipt_no, newRow.payment_date, linked.sale_no, newRow.company_id]);
+      await db.run("INSERT INTO cash_book (amount_in, base_in, cash_account_id, description, doc_no, doc_type, entry_date, company_id) VALUES (CAST(? AS DOUBLE PRECISION), CAST(? AS DOUBLE PRECISION), CAST(? AS INTEGER), (COALESCE(CAST('Factor ' AS TEXT), '') || COALESCE(CAST(COALESCE(CAST(? AS TEXT), CAST(? AS TEXT)) AS TEXT), '') || COALESCE(CAST(COALESCE((COALESCE(CAST(' - ' AS TEXT), '') || COALESCE(CAST(CAST(? AS TEXT) AS TEXT), '')), '') AS TEXT), '')), CAST(? AS TEXT), 'factor_payment', CAST(? AS TEXT), ?)", [newRow.amount, newRow.amount_base, newRow.cash_account_id, linked.sale_no, newRow.factor_no, newRow.customer_name, newRow.receipt_no, newRow.payment_date, newRow.company_id]);
       await postEntry({
-        memo: ["Factor ", newRow.factor_no, " payment ", newRow.receipt_no].join(''),
+        date: newRow.payment_date,
+        memo: ["Factor ", (linked.sale_no ?? newRow.factor_no), " payment ", newRow.receipt_no].join(''),
         sourceTable: "factor_payments",
         sourceId: info.lastInsertRowid,
         sourceLabel: newRow.receipt_no ?? null,
@@ -519,7 +540,7 @@ router.post('/', async (req, res) => {
         // balance, which rolls back the write that triggered it.
         lines: [
           { account: need(cash_account, "factor_payments", "cash_account").account_code, debit: newRow.amount_base },
-          { account: "4100", credit: newRow.amount_base },
+          { account: ((linked.id != null) ? "1200" : "4100"), credit: newRow.amount_base },
         ],
       });
       // Inside the transaction, so a rollback below takes the log entry
@@ -585,12 +606,14 @@ router.put('/:id', async (req, res) => {
     if (!oldRow) return res.status(404).json({ error: 'factor_payments not found' });
     let newRow = { ...oldRow, ...body };
     const cash_account = newRow?.cash_account_id == null ? null : await db.get('SELECT * FROM cash_accounts WHERE id = ?', [newRow.cash_account_id]);
-    if (!(((newRow.cash_account_id === oldRow.cash_account_id) && (newRow.currency === oldRow.currency)))) {
-      throw new Error("To change the account or the currency, delete this payment and enter it again.");
+    const sale = newRow?.sale_id == null ? null : await db.get('SELECT * FROM sales WHERE id = ?', [newRow.sale_id]);
+    if (!(((((((newRow.cash_account_id === oldRow.cash_account_id) && (newRow.currency === oldRow.currency)) && (newRow.sale_id === oldRow.sale_id)) && (newRow.factor_no === oldRow.factor_no)) && (newRow.payment_date === oldRow.payment_date)) && (newRow.amount > 0)))) {
+      throw new Error("To change the factor, date, account or currency, delete this payment and enter it again.");
     }
     const txn = async () => {
     return db.tx(async () => {
       const info = await db.run(`UPDATE factor_payments SET ${assignments} WHERE id = ?`, [...values, req.params.id]);
+      if (((oldRow.sale_id != null) && (need(sale, "factor_payments", "sale").customer_id != null))) await db.run("INSERT INTO customer_ledger (credit, customer_id, debit, doc_no, doc_type, entry_date, company_id) VALUES (CAST(? AS DOUBLE PRECISION), CAST(? AS INTEGER), CAST(? AS DOUBLE PRECISION), CAST(? AS TEXT), 'adjustment', to_char(CURRENT_DATE, 'YYYY-MM-DD'), ?)", [newRow.amount_base, need(sale, "factor_payments", "sale").customer_id, oldRow.amount_base, newRow.receipt_no, newRow.company_id]);
       await db.run("INSERT INTO cash_book (amount_in, amount_out, base_in, base_out, cash_account_id, description, doc_no, doc_type, entry_date, company_id) VALUES (CAST(? AS DOUBLE PRECISION), CAST(? AS DOUBLE PRECISION), CAST(? AS DOUBLE PRECISION), CAST(? AS DOUBLE PRECISION), CAST(? AS INTEGER), (COALESCE(CAST('Factor ' AS TEXT), '') || COALESCE(CAST(CAST(? AS TEXT) AS TEXT), '') || COALESCE(CAST(' payment corrected' AS TEXT), '')), CAST(? AS TEXT), 'reversal', to_char(CURRENT_DATE, 'YYYY-MM-DD'), ?)", [newRow.amount, oldRow.amount, newRow.amount_base, oldRow.amount_base, newRow.cash_account_id, newRow.factor_no, newRow.receipt_no, newRow.company_id]);
       await postEntry({
         memo: ["Correction of factor payment ", newRow.receipt_no].join(''),
@@ -608,10 +631,10 @@ router.put('/:id', async (req, res) => {
         // strings - and post() refuses the whole entry if they do not
         // balance, which rolls back the write that triggered it.
         lines: [
-          { account: "4100", debit: oldRow.amount_base },
+          { account: ((oldRow.sale_id != null) ? "1200" : "4100"), debit: oldRow.amount_base },
           { account: need(cash_account, "factor_payments", "cash_account").account_code, credit: oldRow.amount_base },
           { account: need(cash_account, "factor_payments", "cash_account").account_code, debit: newRow.amount_base },
-          { account: "4100", credit: newRow.amount_base },
+          { account: ((oldRow.sale_id != null) ? "1200" : "4100"), credit: newRow.amount_base },
         ],
       });
       await recordAudit('factor_payments', oldRow.id, 'update', req.user, diffFields(oldRow, body));
@@ -627,6 +650,29 @@ router.put('/:id', async (req, res) => {
     res.status(400).json({ error: dbErrorMessage(err, 'write') });
 
   }
+});
+
+// Bulk operations use the individual routes inside one transaction, preserving
+// workflow guards, company scope, permissions, audit and ledger effects.
+router.post('/bulk', async (req, res) => {
+  const { action, ids } = req.body || {};
+  if (!Array.isArray(ids) || !ids.length || ids.length > 200 ||
+      ids.some(id => !Number.isSafeInteger(id) || id <= 0) || new Set(ids).size !== ids.length ||
+      !['delete', 'activate', 'deactivate'].includes(action))
+    return res.status(400).json({error:'Choose 1–200 distinct records and a supported action.'});
+  if (action !== 'delete' && !WRITABLE_COLUMNS.includes('active'))
+    return res.status(400).json({error:'This list does not support activation.'});
+  try {
+    await db.tx(async () => {
+      for (const id of [...ids].sort((a,b) => a-b)) {
+        const result = await require('../import.js').dispatch(router, req,
+          action === 'delete' ? {} : {active: action === 'activate' ? 1 : 0},
+          action === 'delete' ? 'DELETE' : 'PUT', '/' + id);
+        if (result.status >= 300) throw Object.assign(new Error('Record '+id+' · '+(result.body?.error || 'Operation failed')),{status:result.status});
+      }
+    });
+    res.json({affected:ids.length});
+  } catch(err) { res.status(err.status || 400).json({error:err.message}); }
 });
 
 router.delete('/:id', async (req, res) => {
@@ -647,9 +693,11 @@ router.delete('/:id', async (req, res) => {
     const oldRow = await db.get(fetchSql, fetchParams);
     if (!oldRow) return res.status(404).json({ error: 'factor_payments not found' });
     const cash_account = oldRow?.cash_account_id == null ? null : await db.get('SELECT * FROM cash_accounts WHERE id = ?', [oldRow.cash_account_id]);
+    const sale = oldRow?.sale_id == null ? null : await db.get('SELECT * FROM sales WHERE id = ?', [oldRow.sale_id]);
     const txn = async () => {
     return db.tx(async () => {
       const info = await db.run(DELETE_SQL, deleteParams(req.params.id));
+      if (((oldRow.sale_id != null) && (need(sale, "factor_payments", "sale").customer_id != null))) await db.run("INSERT INTO customer_ledger (customer_id, debit, doc_no, doc_type, entry_date, company_id) VALUES (CAST(? AS INTEGER), CAST(? AS DOUBLE PRECISION), CAST(? AS TEXT), 'payment_reversal', to_char(CURRENT_DATE, 'YYYY-MM-DD'), ?)", [need(sale, "factor_payments", "sale").customer_id, oldRow.amount_base, oldRow.receipt_no, oldRow.company_id]);
       await db.run("INSERT INTO cash_book (amount_out, base_out, cash_account_id, description, doc_no, doc_type, entry_date, company_id) VALUES (CAST(? AS DOUBLE PRECISION), CAST(? AS DOUBLE PRECISION), CAST(? AS INTEGER), (COALESCE(CAST('Factor ' AS TEXT), '') || COALESCE(CAST(CAST(? AS TEXT) AS TEXT), '') || COALESCE(CAST(' payment deleted' AS TEXT), '')), CAST(? AS TEXT), 'reversal', to_char(CURRENT_DATE, 'YYYY-MM-DD'), ?)", [oldRow.amount, oldRow.amount_base, oldRow.cash_account_id, oldRow.factor_no, oldRow.receipt_no, oldRow.company_id]);
       await postEntry({
         memo: ["Reversal of factor payment ", oldRow.receipt_no].join(''),
@@ -667,7 +715,7 @@ router.delete('/:id', async (req, res) => {
         // strings - and post() refuses the whole entry if they do not
         // balance, which rolls back the write that triggered it.
         lines: [
-          { account: "4100", debit: oldRow.amount_base },
+          { account: ((oldRow.sale_id != null) ? "1200" : "4100"), debit: oldRow.amount_base },
           { account: need(cash_account, "factor_payments", "cash_account").account_code, credit: oldRow.amount_base },
         ],
       });

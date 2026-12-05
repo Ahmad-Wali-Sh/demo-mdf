@@ -160,17 +160,6 @@ export default function SuppliersDetail() {
 
   return (
     <Stack gap="md">
-      <Button
-        component={Link}
-        to="/suppliers"
-        variant="subtle"
-        color="gray"
-        size="compact-sm"
-        w="fit-content"
-        leftSection={<IconArrowBackUp size={15} />}
-      >
-        {t("suppliers", "Suppliers")}
-      </Button>
 
       <PageHeader
         title={heading}

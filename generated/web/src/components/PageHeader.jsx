@@ -8,7 +8,11 @@
 // templates because the shape is a style-preset decision - `plain`,
 // `tile` or `banner` - and a preset that had to be applied in six places
 // is a preset that will end up applied in five.
-import { Badge, Box, Group, Stack, Text, Title } from '@mantine/core';
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useLocation, useNavigate, useNavigationType } from 'react-router-dom';
+import { ActionIcon, Badge, Box, Group, Indicator, Menu, Stack, Text, Title, Tooltip, UnstyledButton } from '@mantine/core';
+import { IconArrowLeft, IconChevronRight, IconDotsVertical, IconFilter } from '@tabler/icons-react';
+import { useT } from '../i18n.jsx';
 import { accentVars, styleTokens } from '../theme.js';
 
 export default function PageHeader({
@@ -26,6 +30,11 @@ export default function PageHeader({
   embedded = false,
   variant = styleTokens.pageHeader,
 }) {
+  const journey = useContext(NavigationContext);
+  const location = useLocation();
+  useEffect(() => {
+    if (!embedded && typeof title === 'string') journey?.setTitle(location.key, title);
+  }, [journey?.setTitle, location.key, title, count, embedded]);
   const resolved = embedded ? 'plain' : variant;
   // `plain` draws no tile. The other two do, and the tile is the only
   // place a table's accent color appears above the fold.
@@ -64,5 +73,196 @@ export default function PageHeader({
         </Group>
       )}
     </Box>
+  );
+}
+
+export function PageActionsMenu({ children, loading = false }) {
+  const t = useT();
+  const label = t('ui.more_actions', 'More actions');
+  return (
+    <Menu position="bottom-end" width={272} shadow="lg" radius="md" offset={6} withinPortal
+      styles={{ item: { minHeight: 38, borderRadius: 6 }, label: { fontWeight: 600 } }}>
+      <Menu.Target>
+        <ActionIcon className="no-print" variant="default" size={36} radius="md" aria-label={label} title={label} loading={loading} aria-busy={loading}>
+          <IconDotsVertical size={19} stroke={1.7} />
+        </ActionIcon>
+      </Menu.Target>
+      <Menu.Dropdown className="no-print" p={6} style={{ maxWidth: 'calc(100vw - 24px)', maxHeight: 'min(640px, calc(100dvh - 32px))', overflowY: 'auto' }}>{children}</Menu.Dropdown>
+    </Menu>
+  );
+}
+
+export function FilterAction({ opened, count = 0, onClick }) {
+  const t = useT();
+  const label = t('ui.filters', 'Filters') + (count > 0 ? ` (${count})` : '');
+  return (
+    <Tooltip label={label}>
+      <Indicator disabled={count <= 0} size={6} offset={3}>
+        <ActionIcon variant={opened || count > 0 ? 'light' : 'default'} size={36} radius="md"
+          aria-label={label} aria-expanded={opened} onClick={onClick}>
+          <IconFilter size={18} stroke={1.7} />
+        </ActionIcon>
+      </Indicator>
+    </Tooltip>
+  );
+}
+
+const NavigationContext = createContext(null);
+const pathOf = (location) => location.pathname + location.search + location.hash;
+
+function readNavigation(storageKey, entry) {
+  try {
+    const stored = JSON.parse(sessionStorage.getItem(storageKey));
+    if (Array.isArray(stored?.entries) && stored.entries.length <= 80 &&
+        stored.entries.every(item => typeof item.key === 'string' && typeof item.path === 'string' && item.path.startsWith('/') && !item.path.startsWith('//') && typeof item.label === 'string')) {
+      const index = stored.entries.findIndex(item => item.key === entry.key && item.path === entry.path);
+      if (index >= 0) return { entries: stored.entries, index };
+    }
+  } catch { /* A fresh journey also works when tab storage is unavailable. */ }
+  return { entries: [entry], index: 0 };
+}
+
+export function NavigationProvider({ children, items, scope, product }) {
+  const t = useT();
+  const location = useLocation();
+  const action = useNavigationType();
+  const navigate = useNavigate();
+  const [storageKey] = useState(() => {
+    let workspace = 'default';
+    try { workspace = sessionStorage.getItem('maple-workspace') || workspace; } catch {}
+    return 'appgen-navigation:' + scope + ':' + workspace;
+  });
+  const matching = items.filter(item => location.pathname === item.path || location.pathname.startsWith(item.path + '/'))
+    .sort((a, b) => b.path.length - a.path.length)[0];
+  const baseLabel = matching ? t(matching.labelKey, matching.label) : t('ui.home', 'Home');
+  const suffix = location.pathname.slice(matching?.path.length || 0).split('/').filter(Boolean).join(' / ');
+  const label = baseLabel + (suffix ? ' / ' + suffix : '');
+  const entry = { key: location.key, path: pathOf(location), label, scroll: 0, browserIndex: window.history.state?.idx };
+  const [history, setHistory] = useState(() => readNavigation(storageKey, entry));
+  const pendingScroll = useRef(null);
+  const pendingFocus = useRef(null);
+  const departure = useRef(null);
+  const lastScroll = useRef(window.scrollY);
+  useEffect(() => {
+    const rememberScroll = () => { lastScroll.current = window.scrollY; };
+    window.addEventListener('scroll', rememberScroll, { passive: true });
+    return () => window.removeEventListener('scroll', rememberScroll);
+  }, []);
+
+  useEffect(() => {
+    const rememberDeparture = (event) => {
+      const target = event.target.closest?.('a,button,[role="button"]');
+      if (!target) return;
+      departure.current = { key: location.key, scroll: window.scrollY, focusHref: target.getAttribute('href') };
+    };
+    document.addEventListener('click', rememberDeparture, true);
+    return () => document.removeEventListener('click', rememberDeparture, true);
+  }, [location.key]);
+
+  useLayoutEffect(() => {
+    const snapshot = departure.current;
+    departure.current = null;
+    setHistory(current => {
+      if (current.entries[current.index]?.key === location.key) return current;
+      const entries = current.entries.map((item, index) => index === current.index ? { ...item, scroll: snapshot?.key === item.key ? snapshot.scroll : lastScroll.current, focusHref: snapshot?.key === item.key ? snapshot.focusHref : item.focusHref } : item);
+      const found = entries.findIndex(item => item.key === location.key && item.path === pathOf(location));
+      if (action === 'POP' && found >= 0) {
+        pendingScroll.current = entries[found].scroll || 0;
+        pendingFocus.current = entries[found].focusHref;
+        return { entries, index: found };
+      }
+      if (action === 'POP' && Number.isInteger(entry.browserIndex)) {
+        const known = entries.filter(item => item.browserIndex !== entry.browserIndex);
+        const next = [...known, entry].sort((a, b) => a.browserIndex - b.browserIndex).slice(-80);
+        return { entries: next, index: next.findIndex(item => item.key === entry.key) };
+      }
+      pendingScroll.current = null;
+      window.scrollTo(0, 0);
+      if (action === 'REPLACE') {
+        entries[current.index] = entry;
+        return { entries, index: current.index };
+      }
+      const next = [...entries.slice(0, current.index + 1), entry].slice(-80);
+      return { entries: next, index: next.length - 1 };
+    });
+  }, [location.key, location.pathname, location.search, location.hash, action]);
+
+  useEffect(() => {
+    try { sessionStorage.setItem(storageKey, JSON.stringify(history)); } catch { /* Navigation remains available without persistence. */ }
+  }, [history, storageKey]);
+
+  const setTitle = useCallback((key, title) => {
+    setHistory(current => {
+      const index = current.entries.findIndex(item => item.key === key);
+      if (index < 0 || current.entries[index].label === title) return current;
+      return { ...current, entries: current.entries.map((item, position) => position === index ? { ...item, label: title } : item) };
+    });
+    requestAnimationFrame(() => {
+      if (pendingScroll.current !== null && document.documentElement.scrollHeight - window.innerHeight >= pendingScroll.current) {
+        window.scrollTo(0, pendingScroll.current);
+        pendingScroll.current = null;
+        if (pendingFocus.current) {
+          const link = Array.from(document.querySelectorAll('a[href]')).find(item => item.getAttribute('href') === pendingFocus.current);
+          link?.focus({ preventScroll: true });
+          pendingFocus.current = null;
+        }
+      }
+    });
+  }, []);
+
+  const current = history.entries[history.index];
+  useEffect(() => { document.title = (current?.label || label) + ' · ' + product; }, [current?.label, label, product]);
+  const previous = history.entries.slice(0, history.index).map(item => item.path.split('?')[0].split('#')[0] !== location.pathname).lastIndexOf(true);
+  const fallback = matching && matching.path !== location.pathname ? matching.path : '/';
+  const back = useCallback((target = fallback) => {
+    const entry = history.entries[previous];
+    const delta = entry?.browserIndex - window.history.state?.idx;
+    if (previous >= 0 && Number.isInteger(delta) && delta < 0) navigate(delta);
+    else navigate(entry?.path || target, { replace: true });
+  }, [previous, history.entries, navigate, fallback]);
+  const jump = (index) => {
+    if (index === history.index) return;
+    const entry = history.entries[index];
+    const delta = entry.browserIndex - window.history.state?.idx;
+    if (Number.isInteger(delta) && delta < 0) navigate(delta);
+    else navigate(entry.path, { replace: true });
+  };
+  return <NavigationContext.Provider value={{ history, previous, back, jump, setTitle, fallback }}>{children}</NavigationContext.Provider>;
+}
+
+export function useBackNavigation(fallback) {
+  const journey = useContext(NavigationContext);
+  const navigate = useNavigate();
+  return () => journey ? journey.back(fallback) : navigate(fallback);
+}
+
+export function NavigationTrail() {
+  const t = useT();
+  const journey = useContext(NavigationContext);
+  if (!journey) return null;
+  const { history, previous, back, jump, fallback } = journey;
+  const visited = history.entries.slice(0, history.index + 1).map((entry, index) => ({ ...entry, index }))
+    .filter((entry, index, entries) => index === entries.length - 1 || entry.path.split('?')[0] !== entries[index + 1].path.split('?')[0]);
+  if (history.index === 0 && history.entries[0]?.path === '/') return null;
+  const shown = visited.length > 3 ? [visited[0], ...visited.slice(-2)] : visited;
+  return (
+    <nav className="navigation-trail no-print" aria-label={t('ui.navigation_path', 'Navigation path')}>
+      <Tooltip label={previous >= 0 ? history.entries[previous].label : t('ui.home', 'Home')}>
+        <ActionIcon variant="default" size={30} onClick={() => back()} disabled={previous < 0 && fallback === history.entries[history.index]?.path} aria-label={t('ui.back', 'Back')}>
+          <IconArrowLeft size={16} />
+        </ActionIcon>
+      </Tooltip>
+      <ol>
+        {shown.map((entry, index) => <li key={entry.key}>
+          {index > 0 && <IconChevronRight size={13} aria-hidden="true" />}
+          {index === 1 && visited.length > 3 && <Menu position="bottom-start" width={280}>
+            <Menu.Target><ActionIcon variant="subtle" size="sm" aria-label={t('ui.navigation_history', 'Navigation history')}><IconDotsVertical size={15} /></ActionIcon></Menu.Target>
+            <Menu.Dropdown className="navigation-history-menu no-print">{visited.slice(1, -2).map(item => <Menu.Item key={item.key} onClick={() => jump(item.index)}>{item.label}</Menu.Item>)}</Menu.Dropdown>
+          </Menu>}
+          {entry.index === history.index ? <Text size="sm" fw={600} aria-current="page" title={entry.label}>{entry.label}</Text> :
+            <UnstyledButton onClick={() => jump(entry.index)} title={entry.label}>{entry.label}</UnstyledButton>}
+        </li>)}
+      </ol>
+    </nav>
   );
 }

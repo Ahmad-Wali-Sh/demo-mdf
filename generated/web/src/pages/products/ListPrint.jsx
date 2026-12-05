@@ -32,11 +32,13 @@ const SUMMARY = {
 };
 
 const COLUMNS = [
+  { key: "picker_photo", labelKey: "products.picker_photo", label: "Picker Photo", kind: "image", numeric: false },
   { key: "code", labelKey: "products.code", label: "Code", kind: "sequence", numeric: false },
   { key: "name", labelKey: "products.name", label: "Name", kind: "string", numeric: false },
   { key: "category_label", labelKey: "products.category", label: "Category", kind: "string", numeric: false },
   { key: "thickness_mm", labelKey: "products.thickness_mm", label: "Thickness Mm", kind: "decimal", numeric: true },
   { key: "size", labelKey: "products.size", label: "Size", kind: "string", numeric: false },
+  { key: "picker_color", labelKey: "products.picker_color", label: "Picker Color", kind: "string", numeric: false },
   { key: "stock", labelKey: "products.stock", label: "Stock", kind: "decimal", numeric: true },
   { key: "loose_halves", labelKey: "products.loose_halves", label: "Loose Halves", kind: "decimal", numeric: true },
   { key: "loose_thirds", labelKey: "products.loose_thirds", label: "Loose Thirds", kind: "decimal", numeric: true },

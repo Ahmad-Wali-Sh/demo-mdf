@@ -47,7 +47,9 @@ const expenseHeadsRouter = require('./routes/expense_heads.js');
 const expenseLinesRouter = require('./routes/expense_lines.js');
 const expensesRouter = require('./routes/expenses.js');
 const factorPaymentsRouter = require('./routes/factor_payments.js');
+const payrollEventsRouter = require('./routes/payroll_events.js');
 const payrollLinesRouter = require('./routes/payroll_lines.js');
+const payrollTermsRouter = require('./routes/payroll_terms.js');
 const payrollsRouter = require('./routes/payrolls.js');
 const productCategoriesRouter = require('./routes/product_categories.js');
 const productsRouter = require('./routes/products.js');
@@ -153,6 +155,9 @@ api.use(demo.guard);
 // route that ran without it would be a route with no partition at all.
 api.use(withCompany);
 api.use('/companies', companyRoutes);
+const payroll = require('./simple-payroll.js');
+api.use('/payroll', payroll.router);
+api.use(payroll.protectRecords);
 
 // Uploaded files are served from this app's own origin, and only to
 // signed-in users - the mount sits after requireAuth for exactly that
@@ -197,7 +202,7 @@ api.use('/backup', backupRoutes);
 api.use('/print-layouts', printLayoutRoutes);
 api.use('/field-defaults', fieldDefaultRoutes);
 // Spreadsheet rows, each handed to its table's own router below.
-api.use('/import', importRoutes({ account_transfers: accountTransfersRouter, brands: brandsRouter, cash_accounts: cashAccountsRouter, cash_book: cashBookRouter, cities: citiesRouter, customer_ledger: customerLedgerRouter, customer_payments: customerPaymentsRouter, customers: customersRouter, employees: employeesRouter, expense_heads: expenseHeadsRouter, expense_lines: expenseLinesRouter, factor_payments: factorPaymentsRouter, payroll_lines: payrollLinesRouter, product_categories: productCategoriesRouter, products: productsRouter, purchase_lines: purchaseLinesRouter, purchase_return_lines: purchaseReturnLinesRouter, salary_advances: salaryAdvancesRouter, salary_payments: salaryPaymentsRouter, sale_delivery_lines: saleDeliveryLinesRouter, sale_lines: saleLinesRouter, sale_return_lines: saleReturnLinesRouter, stock_entry_lines: stockEntryLinesRouter, stock_items: stockItemsRouter, stock_moves: stockMovesRouter, stock_transfer_lines: stockTransferLinesRouter, supplier_ledger: supplierLedgerRouter, supplier_payments: supplierPaymentsRouter, suppliers: suppliersRouter, units: unitsRouter, warehouses: warehousesRouter, worker_commissions: workerCommissionsRouter, worker_settlement_lines: workerSettlementLinesRouter, }));
+api.use('/import', importRoutes({ account_transfers: accountTransfersRouter, brands: brandsRouter, cash_accounts: cashAccountsRouter, cities: citiesRouter, customer_ledger: customerLedgerRouter, customer_payments: customerPaymentsRouter, customers: customersRouter, employees: employeesRouter, expense_heads: expenseHeadsRouter, factor_payments: factorPaymentsRouter, product_categories: productCategoriesRouter, products: productsRouter, stock_moves: stockMovesRouter, supplier_ledger: supplierLedgerRouter, supplier_payments: supplierPaymentsRouter, suppliers: suppliersRouter, units: unitsRouter, warehouses: warehousesRouter, }));
 api.use('/notifications', notificationRoutes);
 
 api.use('/account_transfers', accountTransfersRouter);
@@ -213,7 +218,9 @@ api.use('/expense_heads', expenseHeadsRouter);
 api.use('/expense_lines', expenseLinesRouter);
 api.use('/expenses', expensesRouter);
 api.use('/factor_payments', factorPaymentsRouter);
+api.use('/payroll_events', payrollEventsRouter);
 api.use('/payroll_lines', payrollLinesRouter);
+api.use('/payroll_terms', payrollTermsRouter);
 api.use('/payrolls', payrollsRouter);
 api.use('/product_categories', productCategoriesRouter);
 api.use('/products', productsRouter);
@@ -262,7 +269,8 @@ if (fs.existsSync(WEB_ROOT)) {
   // A regular expression rather than '*', which Express 5's router no
   // longer accepts as a path.
   app.get(/.*/, (req, res) => {
-    res.sendFile(path.join(WEB_ROOT, 'index.html'));
+    if (req.path.startsWith('/assets/')) return res.status(404).end();
+    res.sendFile('index.html', { root: WEB_ROOT });
   });
 } else {
   console.log(`No built web app at ${WEB_ROOT} - serving the API only. Run "npm run build" in web/ to serve both from here.`);
@@ -288,6 +296,7 @@ const HOST = process.env.HOST || undefined;
 })().then(
   () => app.listen(PORT, HOST, () => {
   console.log(`listening on http://${HOST || 'localhost'}:${PORT}`);
+  payroll.start();
   // After listening rather than before: a watch that raises four hundred
   // notifications on a cold start should not delay the port opening.
   // Each period also runs once here, because a restart is exactly when

@@ -49,7 +49,8 @@ function Value({ row, col }) {
   // side are a puzzle. The short heading keeps it to a word.
   return (
     <Text span size="xs" c="dimmed">
-      {t(`${col.labelKey}.short`, t(col.labelKey, col.label))} {formatValue(value, col.kind, col.key)}
+      {t(`${col.labelKey}.short`, t(col.labelKey, col.label))}{' '}
+      {col.percent ? `${Math.round(Number(value))}%` : formatValue(value, col.kind, col.key)}
     </Text>
   );
 }
@@ -73,14 +74,20 @@ function CardButton({ row, button }) {
       onClick={async () => {
         setBusy(true);
         try {
-          await apiPut(`/${button.table}/${row.id}`, button.set);
+          await apiPut(`/${button.table}/${row.id}`, button.set(row));
           await queryClient.invalidateQueries({ queryKey: [button.table] });
         } finally {
           setBusy(false);
         }
       }}
     >
-      <IconCheck size={20} />
+      {button.text ? (
+        <Text fw={800} size="sm" lh={1}>
+          {t(button.labelKey, button.text)}
+        </Text>
+      ) : (
+        <IconCheck size={20} />
+      )}
     </ActionIcon>
   );
 }

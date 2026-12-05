@@ -26,7 +26,7 @@ import {
 } from '@mantine/core';
 import DateField from '../../components/DateField.jsx';
 import DateTimeField from '../../components/DateTimeField.jsx';
-import LookupSelect from '../../components/LookupSelect.jsx';
+import LookupSelect, { lookupOption, LookupOptionContent } from '../../components/LookupSelect.jsx';
 import SheetPicker from '../../components/SheetPicker.jsx';
 import { useMediaQuery } from '@mantine/hooks';
 import ChoiceField from '../../components/ChoiceField.jsx';
@@ -35,7 +35,7 @@ import { IconAlertTriangle, IconArrowBackUp, IconDeviceFloppy, IconPlus, IconPri
 import { apiDelete, apiGet, apiPost, apiPut } from '../../api/client.js';
 import { formatValue } from '../../format.js';
 import { styleTokens } from '../../theme.js';
-import PageHeader from '../../components/PageHeader.jsx';
+import PageHeader, { useBackNavigation } from '../../components/PageHeader.jsx';
 import { useT } from '../../i18n.jsx';
 import { defaultsFor, useFieldDefaults } from '../../hooks/useFieldDefaults.js';
 import { ManageButton, canManage } from '../../managers.jsx';
@@ -45,18 +45,19 @@ import { useAuth } from '../../auth/AuthContext.jsx';
 // required enum whose column declares `default: open` has to arrive as
 // 'open', or saving it unchanged trips the column's CHECK constraint.
 const DEFAULT_VALUES = {
-  payment_date: new Date().toLocaleDateString('en-CA'),
+  sale_id: null,
   factor_no: '',
+  amount: '',
+  cash_account_id: null,
+  payment_date: new Date().toLocaleDateString('en-CA'),
+  currency: "AFN",
+  exchange_rate: 1,
   factor_date: null,
   customer_name: '',
   customer_phone: '',
   method: "cash",
-  currency: "AFN",
-  exchange_rate: 1,
-  amount: '',
   ref_no: '',
   note: '',
-  cash_account_id: null,
 };
 
 // Validation mirrors the schema's own constraints, so the form refuses
@@ -64,14 +65,19 @@ const DEFAULT_VALUES = {
 // of as a failed request.
 function validate(values, t) {
   const errors = {};
+  if (values.amount === '' || values.amount === null || values.amount === undefined) {
+    errors.amount = t('ui.is_required', '{field} is required', { field: t("factor_payments.amount", "Amount") });
+  }
+  if (values.amount !== '' && values.amount !== null && values.amount !== undefined) {
+    const n = Number(values.amount);
+    if (!Number.isFinite(n)) {
+      errors.amount = t('ui.must_be_number', '{field} must be a number', { field: t("factor_payments.amount", "Amount") });
+    } else if (n < 0) {
+      errors.amount = t('ui.must_be_at_least', '{field} must be at least {min}', { field: t("factor_payments.amount", "Amount"), min: 0 });
+    }
+  }
   if (values.payment_date === '' || values.payment_date === null || values.payment_date === undefined) {
     errors.payment_date = t('ui.is_required', '{field} is required', { field: t("factor_payments.payment_date", "Payment Date") });
-  }
-  if (values.factor_no === '' || values.factor_no === null || values.factor_no === undefined) {
-    errors.factor_no = t('ui.is_required', '{field} is required', { field: t("factor_payments.factor_no", "Factor No") });
-  }
-  if (values.method === '' || values.method === null || values.method === undefined) {
-    errors.method = t('ui.is_required', '{field} is required', { field: t("factor_payments.method", "Method") });
   }
   if (values.currency === '' || values.currency === null || values.currency === undefined) {
     errors.currency = t('ui.is_required', '{field} is required', { field: t("factor_payments.currency", "Currency") });
@@ -84,16 +90,8 @@ function validate(values, t) {
       errors.exchange_rate = t('ui.must_be_at_least', '{field} must be at least {min}', { field: t("factor_payments.exchange_rate", "Exchange Rate"), min: 0 });
     }
   }
-  if (values.amount === '' || values.amount === null || values.amount === undefined) {
-    errors.amount = t('ui.is_required', '{field} is required', { field: t("factor_payments.amount", "Amount") });
-  }
-  if (values.amount !== '' && values.amount !== null && values.amount !== undefined) {
-    const n = Number(values.amount);
-    if (!Number.isFinite(n)) {
-      errors.amount = t('ui.must_be_number', '{field} must be a number', { field: t("factor_payments.amount", "Amount") });
-    } else if (n < 0) {
-      errors.amount = t('ui.must_be_at_least', '{field} must be at least {min}', { field: t("factor_payments.amount", "Amount"), min: 0 });
-    }
+  if (values.method === '' || values.method === null || values.method === undefined) {
+    errors.method = t('ui.is_required', '{field} is required', { field: t("factor_payments.method", "Method") });
   }
   return errors;
 }
@@ -126,6 +124,7 @@ export default function FactorPaymentsForm({ id: idProp, onDone, embedded = fals
   // is a form for a new record; there is nothing else it could be.
   const id = idProp ?? params.id ?? 'new';
   const navigate = useNavigate();
+  const back = useBackNavigation('/factor_payments');
   const queryClient = useQueryClient();
   const isNew = id === 'new';
 
@@ -139,11 +138,12 @@ export default function FactorPaymentsForm({ id: idProp, onDone, embedded = fals
       onDone?.(row);
       return;
     }
+    if (!row) { navigate('/factor_payments', { replace: true }); return; }
     if (isNew && row?.id && cameFrom && cameFrom[1] !== "factor_payments") {
       navigate(`/${cameFrom[1]}/${cameFrom[2]}`, { replace: true });
       return;
     }
-    navigate('/factor_payments');
+    back();
   };
 
   const { data, isLoading, error } = useQuery({
@@ -181,11 +181,12 @@ export default function FactorPaymentsForm({ id: idProp, onDone, embedded = fals
       queryClient={queryClient}
       embedded={embedded}
       leave={leave}
+      cancel={() => { if (embedded) onDone?.(null); else back(); }}
     />
   );
 }
 
-function FactorPaymentsFormInner({ initial, record, isNew, id, navigate, queryClient, embedded, leave }) {
+function FactorPaymentsFormInner({ initial, record, isNew, id, navigate, queryClient, embedded, leave, cancel }) {
   const t = useT();
   const form = useForm({ initialValues: initial, validate: (values) => validate(values, t) });
   const [saving, setSaving] = useState(false);
@@ -280,19 +281,6 @@ function FactorPaymentsFormInner({ initial, record, isNew, id, navigate, queryCl
           name is the first thing to wrap into nothing. Inside a modal
           there is nowhere to go back TO - the caller's Cancel is the way
           out - so it is not drawn at all. */}
-      {!embedded && (
-        <Button
-          component={Link}
-          to="/factor_payments"
-          variant="subtle"
-          color="gray"
-          size="compact-sm"
-          w="fit-content"
-          leftSection={<IconArrowBackUp size={15} />}
-        >
-          {t("factor_payments", "Factor Payments")}
-        </Button>
-      )}
 
       <PageHeader
         title={heading}
@@ -318,6 +306,41 @@ function FactorPaymentsFormInner({ initial, record, isNew, id, navigate, queryCl
       <form onSubmit={form.onSubmit(handleSubmit)}>
         <Card {...styleTokens.surface} className="app-form">
           <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="md" verticalSpacing="md">
+            <RelationSelect
+              table="sales"
+              labelKey="sale_no"
+              label={t("factor_payments.sale", "Sale")}
+              required={ false }
+              value={form.values.sale_id}
+              error={form.errors.sale_id}
+              onChange={(v) => form.setFieldValue("sale_id", v)}
+              info={[{ key: "worker_pending", labelKey: "sales.worker_pending", label: "Worker Pending", kind: "decimal" }, { key: "balance_due", labelKey: "sales.balance_due", label: "Balance Due", kind: "decimal" }]}
+            />
+            <TextInput
+              label={t("factor_payments.factor_no", "Factor No")}
+              required={ false }
+              {...form.getInputProps("factor_no")}
+            />
+            <NumberInput
+              label={t("factor_payments.amount", "Amount")}
+              required={ true }
+              decimalScale={2}
+              fixedDecimalScale
+              min={ 0 }
+              {...form.getInputProps("amount")}
+            />
+            <RelationSelect
+              table="cash_accounts"
+              labelKey="name"
+              label={t("factor_payments.cash_account", "Cash Account")}
+              required={ false }
+              value={form.values.cash_account_id}
+              error={form.errors.cash_account_id}
+              onChange={(v) => form.setFieldValue("cash_account_id", v)}
+              defaultFlag="is_default"
+              fillDefault={isNew}
+              info={[{ key: "balance", labelKey: "cash_accounts.balance", label: "Balance", kind: "decimal" }]}
+            />
             <DateField
               label={t("factor_payments.payment_date", "Payment Date")}
               required={ true }
@@ -325,10 +348,20 @@ function FactorPaymentsFormInner({ initial, record, isNew, id, navigate, queryCl
               onChange={(v) => form.setFieldValue("payment_date", v)}
               error={form.errors.payment_date}
               />
-            <TextInput
-              label={t("factor_payments.factor_no", "Factor No")}
+            <ChoiceField
+              label={t("factor_payments.currency", "Currency")}
               required={ true }
-              {...form.getInputProps("factor_no")}
+              data={[{ value: "AFN", label: t("factor_payments.currency.AFN", "AFN") }, { value: "USD", label: t("factor_payments.currency.USD", "USD") }]}
+              allowDeselect={ false }
+              {...form.getInputProps("currency")}
+            />
+            <NumberInput
+              label={t("factor_payments.exchange_rate", "Exchange Rate")}
+              required={ false }
+              decimalScale={2}
+              fixedDecimalScale
+              min={ 0 }
+              {...form.getInputProps("exchange_rate")}
             />
             <DateField
               label={t("factor_payments.factor_date", "Factor Date")}
@@ -354,29 +387,6 @@ function FactorPaymentsFormInner({ initial, record, isNew, id, navigate, queryCl
               allowDeselect={ false }
               {...form.getInputProps("method")}
             />
-            <ChoiceField
-              label={t("factor_payments.currency", "Currency")}
-              required={ true }
-              data={[{ value: "AFN", label: t("factor_payments.currency.AFN", "AFN") }, { value: "USD", label: t("factor_payments.currency.USD", "USD") }]}
-              allowDeselect={ false }
-              {...form.getInputProps("currency")}
-            />
-            <NumberInput
-              label={t("factor_payments.exchange_rate", "Exchange Rate")}
-              required={ false }
-              decimalScale={2}
-              fixedDecimalScale
-              min={ 0 }
-              {...form.getInputProps("exchange_rate")}
-            />
-            <NumberInput
-              label={t("factor_payments.amount", "Amount")}
-              required={ true }
-              decimalScale={2}
-              fixedDecimalScale
-              min={ 0 }
-              {...form.getInputProps("amount")}
-            />
             <TextInput
               label={t("factor_payments.ref_no", "Ref No")}
               required={ false }
@@ -389,17 +399,6 @@ function FactorPaymentsFormInner({ initial, record, isNew, id, navigate, queryCl
               minRows={3}
               {...form.getInputProps("note")}
               style={{ gridColumn: '1 / -1' }}
-            />
-            <RelationSelect
-              table="cash_accounts"
-              labelKey="name"
-              label={t("factor_payments.cash_account", "Cash Account")}
-              required={ false }
-              value={form.values.cash_account_id}
-              error={form.errors.cash_account_id}
-              onChange={(v) => form.setFieldValue("cash_account_id", v)}
-              defaultFlag="is_default"
-              fillDefault={isNew}
             />
           </SimpleGrid>
         </Card>
@@ -440,9 +439,7 @@ function FactorPaymentsFormInner({ initial, record, isNew, id, navigate, queryCl
                 </Button>
               )}
               <Button
-                {...(embedded
-                  ? { onClick: () => leave(null) }
-                  : { component: Link, to: '/factor_payments' })}
+                onClick={cancel}
                 variant="default"
               >
                 {t('ui.cancel', 'Cancel')}
@@ -533,27 +530,18 @@ function RelationSelect({ table, labelKey, label, required, value, error, onChan
   const rows = data?.data ?? [];
   // What the picked row says about itself under the picker: a customer's
   // balance, the moment the customer is chosen.
-  const picked = info && value != null ? rows.find((r) => String(r.id) === String(value)) : null;
-  const infoLine = picked
-    ? info
-        .filter((c) => picked[c.key] !== null && picked[c.key] !== undefined && picked[c.key] !== '')
-        .map((c) => `${t(c.labelKey, c.label)}: ${formatValue(picked[c.key], c.kind, c.key)}`)
-        .join(' · ') || null
-    : null;
+  const picked = value != null ? rows.find((r) => String(r.id) === String(value)) : null;
+  const pickedOption = picked ? lookupOption(picked, labelKey, info, t) : null;
   // The same wrapper before and after a pick, so picking does not mount
   // the field afresh (and lose the focus the next field takes).
   const withInfo = (node) =>
-    info ? (
+    (
       <Stack gap={2} style={{ alignSelf: 'start', width: '100%', minWidth: 0 }}>
         {node}
-        {infoLine && (
-          <Text size="xs" c="dimmed" className="pick-info">
-            {infoLine}
-          </Text>
+        {pickedOption && (pickedOption.hint || pickedOption.color || pickedOption.photo) && (
+          <LookupOptionContent option={pickedOption} detailsOnly />
         )}
       </Stack>
-    ) : (
-      node
     );
   // A new record starts from the table's default row - the usual cash
   // box, the walk-in customer - once, and only into an empty picker.
@@ -566,11 +554,8 @@ function RelationSelect({ table, labelKey, label, required, value, error, onChan
   }, [data]);
   const options = useMemo(
     () =>
-      rows.map((row) => ({
-        value: String(row.id),
-        label: String(row[labelKey] ?? row.id),
-      })),
-    [rows, labelKey]
+      rows.map((row) => lookupOption(row, labelKey, info, t)),
+    [rows, labelKey, info, t]
   );
   // The button that opens this list for editing, beside the picker
   // rather than inside it: a record you cannot pick because it does not

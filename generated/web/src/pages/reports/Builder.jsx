@@ -47,12 +47,12 @@ import {
 } from '@mantine/core';
 import { useDebouncedValue } from '@mantine/hooks';
 import { notifications } from '@mantine/notifications';
-import { IconAlertCircle, IconAlertTriangle, IconArrowLeft, IconArrowRight, IconArrowsExchange, IconBookmark, IconBuildingFactory2, IconBuildingWarehouse, IconCalendarStats, IconCash, IconCashBanknote, IconCashRegister, IconChartBar, IconChartLine, IconCoins, IconFileExport, IconFileSpreadsheet, IconFileTypeCsv, IconFilter, IconLayoutColumns, IconPrinter, IconReceipt, IconReceipt2, IconReportMoney, IconScale, IconSearch, IconStack2, IconTable, IconTools, IconTruck, IconTruckDelivery, IconTruckLoading, IconUsers, IconWallet, IconX } from '@tabler/icons-react';
+import { IconAlertCircle, IconAlertTriangle, IconArrowLeft, IconArrowRight, IconArrowsExchange, IconBookmark, IconBuildingFactory2, IconBuildingWarehouse, IconCalendarStats, IconCash, IconCashBanknote, IconCashRegister, IconChartBar, IconChartLine, IconCoins, IconFileExport, IconFileSpreadsheet, IconFileTypeCsv, IconFilter, IconLayoutColumns, IconListDetails, IconPrinter, IconReceipt, IconReceipt2, IconReportMoney, IconScale, IconSearch, IconStack2, IconTable, IconTools, IconTruck, IconTruckDelivery, IconTruckLoading, IconUsers, IconWallet, IconX } from '@tabler/icons-react';
 import { apiDownload, apiGet } from '../../api/client.js';
-import { writeFilters } from '../../api/listParams.js';
+import { activeFilterCount, writeFilters } from '../../api/listParams.js';
 import { formatValue, isNumericKind } from '../../format.js';
 import { styleTokens } from '../../theme.js';
-import PageHeader from '../../components/PageHeader.jsx';
+import PageHeader, { PageActionsMenu, FilterAction } from '../../components/PageHeader.jsx';
 import EmptyState from '../../components/EmptyState.jsx';
 import FilterBar from '../../components/FilterBar.jsx';
 import { useT } from '../../i18n.jsx';
@@ -167,10 +167,9 @@ const TABLES = [
       { key: "amount_in", label: "Amount In", kind: "decimal" },
       { key: "amount_out", label: "Amount Out", kind: "decimal" },
       { key: "net_amount", label: "Net Amount", kind: "decimal" },
-      { key: "net_base", label: "Net Base", kind: "decimal" },
       { key: "net_amount_running", label: "Balance", kind: "decimal" },
     ],
-    exportable: ["entry_date", "cash_account_label", "doc_type", "doc_no", "description", "amount_in", "amount_out", "net_amount", "net_base", "net_amount_running"],
+    exportable: ["entry_date", "cash_account_label", "doc_type", "doc_no", "description", "amount_in", "amount_out", "net_amount", "net_amount_running"],
     sortKeys: ["id", "amount_in", "amount_out", "base_in", "base_out", "description", "doc_no", "doc_type", "entry_date", "company_id", "cash_account_id", "created_at", "updated_at", "net_amount", "net_base", "cash_account_label"],
     searchable: true,
     filters: [
@@ -261,14 +260,15 @@ const TABLES = [
     columns: [
       { key: "payment_no", label: "Payment No", kind: "sequence" },
       { key: "payment_date", label: "Payment Date", kind: "date" },
+      { key: "direction", label: "Direction", kind: "enum" },
       { key: "customer_label", label: "Customer", kind: "string" },
       { key: "sale_label", label: "Sale", kind: "string" },
       { key: "cash_account_label", label: "Cash Account", kind: "string" },
       { key: "amount", label: "Amount", kind: "decimal" },
       { key: "amount_base", label: "Amount Base", kind: "decimal" },
     ],
-    exportable: ["payment_no", "payment_date", "customer_label", "sale_label", "cash_account_label", "amount", "amount_base"],
-    sortKeys: ["id", "amount", "amount_base", "currency", "exchange_rate", "method", "note", "payment_date", "payment_no", "ref_no", "company_id", "cash_account_id", "customer_id", "sale_id", "created_at", "updated_at", "cash_account_label", "customer_label", "sale_label"],
+    exportable: ["payment_no", "payment_date", "direction", "customer_label", "sale_label", "cash_account_label", "amount", "amount_base"],
+    sortKeys: ["id", "amount", "amount_base", "currency", "direction", "exchange_rate", "method", "note", "payment_date", "payment_no", "ref_no", "company_id", "cash_account_id", "customer_id", "sale_id", "created_at", "updated_at", "cash_account_label", "customer_label", "sale_label"],
     searchable: true,
     filters: [
       {
@@ -368,14 +368,10 @@ const TABLES = [
       { key: "position", label: "Position", kind: "string" },
       { key: "pay_basis", label: "Pay Basis", kind: "enum" },
       { key: "pay_rate", label: "Pay Rate", kind: "decimal" },
-      { key: "salary_owed", label: "Salary Owed", kind: "decimal" },
-      { key: "commission_due", label: "Commission Due", kind: "decimal" },
-      { key: "unpaid_sheets", label: "Unpaid Sheets", kind: "decimal" },
-      { key: "advance_balance", label: "Advance Balance", kind: "decimal" },
       { key: "is_delivery_worker", label: "Is Delivery Worker", kind: "boolean" },
       { key: "active", label: "Active", kind: "boolean" },
     ],
-    exportable: ["name", "position", "pay_basis", "pay_rate", "salary_owed", "commission_due", "unpaid_sheets", "advance_balance", "is_delivery_worker", "active"],
+    exportable: ["name", "position", "pay_basis", "pay_rate", "is_delivery_worker", "active"],
     sortKeys: ["id", "active", "code", "father_name", "hire_date", "is_delivery_worker", "name", "note", "pay_basis", "pay_rate", "phone", "position", "company_id", "created_at", "updated_at", "advance_balance", "advances_given", "commission_due", "commission_earned", "day_rate", "owes_salary", "salary_owed", "total_earned", "total_paid", "unpaid_sheets", "usual_days"],
     searchable: true,
     filters: [
@@ -384,11 +380,6 @@ const TABLES = [
         label: "Pay Basis",
         type: "select",
         options: [{ value: "monthly", label: "monthly" }, { value: "weekly", label: "weekly" }, { value: "daily", label: "daily" }, { value: "hourly", label: "hourly" }],
-      },
-      {
-        field: "owes_salary",
-        label: "Owes Salary",
-        type: "boolean",
       },
       {
         field: "is_delivery_worker",
@@ -505,7 +496,7 @@ const TABLES = [
       { key: "amount_base", label: "Amount Base", kind: "decimal" },
     ],
     exportable: ["receipt_no", "payment_date", "factor_no", "factor_date", "customer_name", "cash_account_label", "method", "currency", "amount", "amount_base"],
-    sortKeys: ["id", "amount", "amount_base", "currency", "customer_name", "customer_phone", "exchange_rate", "factor_date", "factor_no", "method", "note", "payment_date", "receipt_no", "ref_no", "company_id", "cash_account_id", "created_at", "updated_at", "cash_account_label"],
+    sortKeys: ["id", "amount", "amount_base", "currency", "customer_name", "customer_phone", "exchange_rate", "factor_date", "factor_no", "method", "note", "payment_date", "receipt_no", "ref_no", "company_id", "cash_account_id", "sale_id", "created_at", "updated_at", "cash_account_label", "sale_label"],
     searchable: true,
     filters: [
       {
@@ -550,6 +541,24 @@ const TABLES = [
     ],
   },
   {
+    name: "payroll_events",
+    label: "Payroll Events",
+    columns: [
+      { key: "id", label: "ID", kind: "int" },
+      { key: "amount", label: "Amount", kind: "decimal" },
+      { key: "applied", label: "Applied", kind: "decimal" },
+      { key: "event_date", label: "Event Date", kind: "date" },
+      { key: "event_key", label: "Event Key", kind: "string" },
+      { key: "kind", label: "Kind", kind: "enum" },
+      { key: "note", label: "Note", kind: "text" },
+    ],
+    exportable: ["id", "amount", "applied", "event_date", "event_key", "kind", "note"],
+    sortKeys: ["id", "amount", "applied", "event_date", "event_key", "kind", "note", "company_id", "cash_account_id", "employee_id", "created_at", "updated_at", "cash_account_label", "employee_label"],
+    searchable: false,
+    filters: [
+    ],
+  },
+  {
     name: "payroll_lines",
     label: "Payroll Lines",
     columns: [
@@ -585,6 +594,21 @@ const TABLES = [
         optionsTable: "employees",
         optionsLabelKey: "name",
       },
+    ],
+  },
+  {
+    name: "payroll_terms",
+    label: "Payroll Terms",
+    columns: [
+      { key: "id", label: "ID", kind: "int" },
+      { key: "effective_date", label: "Effective Date", kind: "date" },
+      { key: "pay_basis", label: "Pay Basis", kind: "enum" },
+      { key: "rate", label: "Rate", kind: "decimal" },
+    ],
+    exportable: ["id", "effective_date", "pay_basis", "rate"],
+    sortKeys: ["id", "effective_date", "pay_basis", "rate", "company_id", "employee_id", "created_at", "updated_at", "employee_label"],
+    searchable: false,
+    filters: [
     ],
   },
   {
@@ -642,11 +666,13 @@ const TABLES = [
     name: "products",
     label: "Products",
     columns: [
+      { key: "picker_photo", label: "Picker Photo", kind: "image" },
       { key: "code", label: "Code", kind: "sequence" },
       { key: "name", label: "Name", kind: "string" },
       { key: "category_label", label: "Category", kind: "string" },
       { key: "thickness_mm", label: "Thickness Mm", kind: "decimal" },
       { key: "size", label: "Size", kind: "string" },
+      { key: "picker_color", label: "Picker Color", kind: "string" },
       { key: "stock", label: "Stock", kind: "decimal" },
       { key: "loose_halves", label: "Loose Halves", kind: "decimal" },
       { key: "loose_thirds", label: "Loose Thirds", kind: "decimal" },
@@ -655,8 +681,8 @@ const TABLES = [
       { key: "half_price", label: "Half Price", kind: "decimal" },
       { key: "is_low", label: "Is Low", kind: "boolean" },
     ],
-    exportable: ["code", "name", "category_label", "thickness_mm", "size", "stock", "loose_halves", "loose_thirds", "stock_in_sheets", "sale_price", "half_price", "is_low"],
-    sortKeys: ["id", "active", "barcode", "code", "color", "commission_percent", "cost_price", "cut", "half_price", "is_service", "max_stock", "min_stock", "name", "note", "photo", "sale_price", "size", "thickness_mm", "third_price", "company_id", "brand_id", "category_id", "default_warehouse_id", "half_product_id", "sheet_id", "sheet_card_id", "third_product_id", "unit_id", "created_at", "updated_at", "is_low", "is_over", "loose_halves", "loose_thirds", "stock", "stock_in_sheets", "stock_value", "brand_label", "category_label", "default_warehouse_label", "half_product_label", "sheet_label", "sheet_card_label", "third_product_label", "unit_label"],
+    exportable: ["picker_photo", "code", "name", "category_label", "thickness_mm", "size", "picker_color", "stock", "loose_halves", "loose_thirds", "stock_in_sheets", "sale_price", "half_price", "is_low"],
+    sortKeys: ["id", "active", "barcode", "code", "color", "commission_percent", "cost_price", "cut", "half_price", "is_service", "max_stock", "min_stock", "name", "note", "photo", "sale_price", "size", "thickness_mm", "third_price", "company_id", "brand_id", "category_id", "default_warehouse_id", "half_product_id", "sheet_id", "sheet_card_id", "third_product_id", "unit_id", "created_at", "updated_at", "display_name", "is_low", "is_over", "loose_halves", "loose_thirds", "picker_color", "picker_photo", "stock", "stock_in_sheets", "stock_value", "brand_label", "category_label", "default_warehouse_label", "half_product_label", "sheet_label", "sheet_card_label", "third_product_label", "unit_label"],
     searchable: true,
     filters: [
       {
@@ -1038,7 +1064,7 @@ const TABLES = [
         label: "Product",
         type: "select",
         optionsTable: "products",
-        optionsLabelKey: "name",
+        optionsLabelKey: "display_name",
       },
       {
         field: "worker",
@@ -1135,7 +1161,7 @@ const TABLES = [
       { key: "status", label: "Status", kind: "enum" },
     ],
     exportable: ["sale_no", "sale_date", "customer_label", "customer_name", "net_total_base", "payment", "balance_due", "delivery_worker_label", "worker_pending", "status"],
-    sortKeys: ["id", "currency", "customer_name", "customer_phone", "discount_amount", "discount_percent", "due_date", "exchange_rate", "goods_taken", "note", "paid_now", "payment", "posted_commission", "posted_cost", "posted_paid", "posted_total", "sale_date", "sale_no", "status", "company_id", "cash_account_id", "customer_id", "delivery_worker_id", "warehouse_id", "created_at", "updated_at", "balance_due", "buyer", "commission_on_sheet", "commission_total", "delivered_qty", "discount_total", "gross_profit", "gross_total", "is_unpaid", "item_count", "net_total", "net_total_base", "paid_base", "to_deliver", "total_cost", "total_qty", "with_worker", "worker_amount", "worker_pending", "worker_received", "cash_account_label", "customer_label", "delivery_worker_label", "warehouse_label"],
+    sortKeys: ["id", "currency", "customer_name", "customer_phone", "discount_amount", "discount_percent", "due_date", "exchange_rate", "goods_taken", "note", "paid_now", "payment", "posted_commission", "posted_cost", "posted_paid", "posted_total", "sale_date", "sale_no", "status", "company_id", "cash_account_id", "customer_id", "delivery_worker_id", "warehouse_id", "created_at", "updated_at", "applied_payments", "balance_due", "buyer", "commission_on_sheet", "commission_total", "delivered_qty", "discount_total", "gross_profit", "gross_total", "is_unpaid", "item_count", "net_total", "net_total_base", "paid_base", "to_deliver", "total_cost", "total_qty", "with_worker", "worker_amount", "worker_pending", "worker_received", "cash_account_label", "customer_label", "delivery_worker_label", "warehouse_label"],
     searchable: true,
     filters: [
       {
@@ -1291,8 +1317,9 @@ const TABLES = [
     name: "stock_items",
     label: "Stock Items",
     columns: [
+      { key: "picker_photo", label: "Picker Photo", kind: "image" },
       { key: "title", label: "Title", kind: "string" },
-      { key: "product_label", label: "Product", kind: "string" },
+      { key: "picker_color", label: "Picker Color", kind: "string" },
       { key: "warehouse_label", label: "Warehouse", kind: "string" },
       { key: "quantity", label: "Quantity", kind: "decimal" },
       { key: "sheet_stock", label: "Sheet Stock", kind: "decimal" },
@@ -1300,8 +1327,8 @@ const TABLES = [
       { key: "unit_cost", label: "Unit Cost", kind: "decimal" },
       { key: "stock_value", label: "Stock Value", kind: "decimal" },
     ],
-    exportable: ["title", "product_label", "warehouse_label", "quantity", "sheet_stock", "available", "unit_cost", "stock_value"],
-    sortKeys: ["id", "cost_price", "pieces", "quantity", "company_id", "product_id", "sheet_item_id", "sheet_product_id", "warehouse_id", "created_at", "updated_at", "available", "below_zero", "commission_percent", "half_qty", "is_service", "sale_price", "sheet_equiv", "sheet_stock", "stock_value", "third_qty", "title", "unit_cost", "product_label", "sheet_item_label", "sheet_product_label", "warehouse_label"],
+    exportable: ["picker_photo", "title", "picker_color", "warehouse_label", "quantity", "sheet_stock", "available", "unit_cost", "stock_value"],
+    sortKeys: ["id", "cost_price", "pieces", "quantity", "company_id", "product_id", "sheet_item_id", "sheet_product_id", "warehouse_id", "created_at", "updated_at", "available", "below_zero", "commission_percent", "half_qty", "is_service", "picker_color", "picker_photo", "sale_price", "sheet_equiv", "sheet_stock", "stock_value", "third_qty", "title", "unit_cost", "product_label", "sheet_item_label", "sheet_product_label", "warehouse_label"],
     searchable: true,
     filters: [
       {
@@ -1309,7 +1336,7 @@ const TABLES = [
         label: "Product",
         type: "select",
         optionsTable: "products",
-        optionsLabelKey: "name",
+        optionsLabelKey: "display_name",
       },
       {
         field: "warehouse",
@@ -1323,7 +1350,7 @@ const TABLES = [
         label: "Sheet Product",
         type: "select",
         optionsTable: "products",
-        optionsLabelKey: "name",
+        optionsLabelKey: "display_name",
       },
       {
         field: "pieces",
@@ -1372,7 +1399,7 @@ const TABLES = [
         label: "Product",
         type: "select",
         optionsTable: "products",
-        optionsLabelKey: "name",
+        optionsLabelKey: "display_name",
       },
       {
         field: "warehouse",
@@ -1661,7 +1688,7 @@ const TABLES = [
       { key: "payroll_line_label", label: "Payroll Line", kind: "string" },
     ],
     exportable: ["entry_date", "product_label", "quantity", "commission", "amount", "percent", "employee_label", "doc_no", "payroll_line_label"],
-    sortKeys: ["id", "amount", "commission", "doc_no", "entry_date", "percent", "quantity", "company_id", "employee_id", "payroll_line_id", "product_id", "sale_id", "sale_line_id", "created_at", "updated_at", "on_sheet", "on_sheet_flag", "unbilled", "employee_label", "payroll_line_label", "product_label", "sale_label", "sale_line_label"],
+    sortKeys: ["id", "amount", "commission", "doc_no", "entry_date", "percent", "quantity", "transferred", "company_id", "employee_id", "payroll_line_id", "product_id", "sale_id", "sale_line_id", "created_at", "updated_at", "on_sheet", "on_sheet_flag", "unbilled", "employee_label", "payroll_line_label", "product_label", "sale_label", "sale_line_label"],
     searchable: true,
     filters: [
       {
@@ -1676,7 +1703,7 @@ const TABLES = [
         label: "Product",
         type: "select",
         optionsTable: "products",
-        optionsLabelKey: "name",
+        optionsLabelKey: "display_name",
       },
       {
         field: "entry_date",
@@ -1930,14 +1957,10 @@ export default function ReportBuilder() {
         )}
         actions={
           <>
-            {saved.length > 0 && (
-              <Menu position="bottom-end" width={260}>
-                <Menu.Target>
-                  <Button variant="default" leftSection={<IconBookmark size={16} />}>
-                    {t('ui.saved', 'Saved')}
-                  </Button>
-                </Menu.Target>
-                <Menu.Dropdown>
+            <PageActionsMenu>
+              <Menu.Item leftSection={<IconBookmark size={16} />} onClick={() => setSaveOpen(true)}>{t('ui.save', 'Save')}</Menu.Item>
+              {saved.length > 0 && <>
+
                   <Menu.Label>{t('ui.saved_reports', 'Saved reports')}</Menu.Label>
                   {saved.map((entry) => (
                     <Menu.Item
@@ -1962,33 +1985,22 @@ export default function ReportBuilder() {
                       {entry.name}
                     </Menu.Item>
                   ))}
-                </Menu.Dropdown>
-              </Menu>
-            )}
-            <Button variant="default" leftSection={<IconBookmark size={16} />} onClick={() => setSaveOpen(true)}>
-              {t('ui.save', 'Save')}
-            </Button>
-            <Menu position="bottom-end">
-              <Menu.Target>
-                <Button leftSection={<IconFileExport size={16} />} disabled={total === 0}>
-                  {t('ui.export', 'Export')}
-                </Button>
-              </Menu.Target>
-              <Menu.Dropdown>
+              </>}
+              <Menu.Divider />
+
                 <Menu.Label>
                   {total.toLocaleString()} {total === 1 ? t('ui.row', 'row') : t('ui.rows', 'rows')}
                 </Menu.Label>
-                <Menu.Item leftSection={<IconFileTypeCsv size={16} />} onClick={() => exportAs('csv')}>
+                <Menu.Item disabled={total === 0} leftSection={<IconFileTypeCsv size={16} />} onClick={() => exportAs('csv')}>
                   {t('ui.csv', 'CSV')}
                 </Menu.Item>
-                <Menu.Item leftSection={<IconFileSpreadsheet size={16} />} onClick={() => exportAs('xlsx')}>
+                <Menu.Item disabled={total === 0} leftSection={<IconFileSpreadsheet size={16} />} onClick={() => exportAs('xlsx')}>
                   {t('ui.excel', 'Excel')}
                 </Menu.Item>
-                <Menu.Item leftSection={<IconPrinter size={16} />} onClick={printReport}>
+                <Menu.Item disabled={total === 0} leftSection={<IconPrinter size={16} />} onClick={printReport}>
                   {t('ui.print_pdf', 'Print / PDF')}
                 </Menu.Item>
-              </Menu.Dropdown>
-            </Menu>
+            </PageActionsMenu>
           </>
         }
       />
@@ -2052,13 +2064,7 @@ export default function ReportBuilder() {
       {table.filters.length > 0 && (
         <>
           <Group>
-            <Button
-              variant="default"
-              leftSection={<IconFilter size={16} />}
-              onClick={() => setFiltersOpen((o) => !o)}
-            >
-              {t('ui.filters', 'Filters')}
-            </Button>
+            <FilterAction opened={filtersOpen} count={activeFilterCount(filters)} onClick={() => setFiltersOpen((value) => !value)} />
           </Group>
           <FilterBar
             filters={table.filters}

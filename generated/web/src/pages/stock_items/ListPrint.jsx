@@ -33,8 +33,9 @@ const SUMMARY = {
 };
 
 const COLUMNS = [
+  { key: "picker_photo", labelKey: "stock_items.picker_photo", label: "Picker Photo", kind: "image", numeric: false },
   { key: "title", labelKey: "stock_items.title", label: "Title", kind: "string", numeric: false },
-  { key: "product_label", labelKey: "stock_items.product", label: "Product", kind: "string", numeric: false },
+  { key: "picker_color", labelKey: "stock_items.picker_color", label: "Picker Color", kind: "string", numeric: false },
   { key: "warehouse_label", labelKey: "stock_items.warehouse", label: "Warehouse", kind: "string", numeric: false },
   { key: "quantity", labelKey: "stock_items.quantity", label: "Quantity", kind: "decimal", numeric: true },
   { key: "sheet_stock", labelKey: "stock_items.sheet_stock", label: "Sheet Stock", kind: "decimal", numeric: true },

@@ -25,13 +25,11 @@ import { useAuth } from '../../auth/AuthContext.jsx';
 import CustomerLedgerTabList from '../customer_ledger/List.jsx';
 import SupplierLedgerTabList from '../supplier_ledger/List.jsx';
 import StockMovesTabList from '../stock_moves/List.jsx';
-import WorkerCommissionsTabList from '../worker_commissions/List.jsx';
 
 const TABS = [
   { value: "customer_ledger", label: "Customer Ledger", Component: CustomerLedgerTabList },
   { value: "supplier_ledger", label: "Supplier Ledger", Component: SupplierLedgerTabList },
   { value: "stock_moves", label: "Stock Moves", Component: StockMovesTabList },
-  { value: "worker_commissions", label: "Worker Commissions", Component: WorkerCommissionsTabList },
 ];
 
 export default function LedgersPage() {

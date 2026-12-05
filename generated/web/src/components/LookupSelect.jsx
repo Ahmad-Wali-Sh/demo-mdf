@@ -41,8 +41,10 @@
 // would act on it first and add a row while the operator was still
 // choosing the product for this one.
 import { useCallback, useRef, useState } from 'react';
-import { Select, defaultOptionsFilter } from '@mantine/core';
+import { Group, Image, Select, Text, defaultOptionsFilter } from '@mantine/core';
 import { usePrefs } from '../prefs.js';
+import { fileUrl } from '../api/client.js';
+import { formatValue } from '../format.js';
 
 // Mantine's own default filter, reproduced because Tab has to resolve to
 // the same option the dropdown is highlighting. Two different notions of
@@ -78,6 +80,39 @@ function typedOnly({ options, search, limit }) {
 function typedSearch(search, selectedLabel) {
   const s = String(search ?? '').trim();
   return s !== '' && s !== String(selectedLabel ?? '').trim();
+}
+
+export function lookupOption(row, labelKey, info, t) {
+  const hints = (info ?? []).filter(({ key }) => row[key] != null && row[key] !== '');
+  const negative = hints.some(({ key, kind }) => ['int', 'decimal'].includes(kind) && Number(row[key]) < 0);
+  return {
+    value: String(row.id),
+    label: String(row[labelKey] ?? row.id),
+    color: row.picker_color || undefined,
+    photo: row.picker_photo || undefined,
+    hint: hints.map(({ key, kind, labelKey, label }) => `${t(labelKey, label)}: ${formatValue(row[key], kind, key)}`).join(' · '),
+    negative,
+  };
+}
+
+export function LookupOptionContent({ option, selected = false, detailsOnly = false }) {
+  return (
+    <Group gap="xs" wrap="nowrap" w="100%">
+      {option.photo && <Image src={fileUrl(option.photo)} w={30} h={30} radius="sm" fit="cover" loading="lazy" alt="" />}
+      <div style={{ minWidth: 0 }}>
+        {!detailsOnly && <Text component="span" size="sm" fw={selected ? 700 : 500}>{option.label}</Text>}
+        {(option.color || option.hint) && (
+          <Text size="xs" fw={700} c={option.negative ? 'red' : undefined}>
+            {[option.color, option.hint].filter(Boolean).join(' · ')}
+          </Text>
+        )}
+      </div>
+    </Group>
+  );
+}
+
+function renderLookupOption({ option }) {
+  return <LookupOptionContent option={option} />;
 }
 
 const ADD = '__add__';
@@ -172,6 +207,7 @@ export default function LookupSelect({ data, value, onChange, onKeyDown, nothing
     <Select
       {...props}
       data={options}
+      renderOption={props.renderOption ?? (base.some((option) => option.photo || option.color || option.hint) ? renderLookupOption : undefined)}
       value={value}
       onChange={handleChange}
       searchable

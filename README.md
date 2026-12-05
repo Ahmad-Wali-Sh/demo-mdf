@@ -1,0 +1,18 @@
+# MDF Trading demo
+
+The public app is [mdf.sharifylabs.com](https://mdf.sharifylabs.com). Edit `app.yaml` and regenerate with the AppGen version pinned in `.appgen-version`. The AppGen source for this release is in the `mdf-release` branch at `/opt/appgen/mdf-release`. Its licensed MDF example keeps its own installation header.
+
+```bash
+appgen="/opt/appgen/bin/appgen-$(cat .appgen-version)"
+"$appgen" validate -f app.yaml
+"$appgen" generate -f app.yaml -o generated --target linux
+generated/deploy/linux/build.sh
+```
+
+Migration 006 assigns uncategorized legacy products to an **Uncategorized** category before enforcing the required category. The public demo was provisioned with the demo sign-ins, a company and the chart of accounts. Business records and uploads start empty.
+
+The `demo/persistent` marker excludes MDF from the shared hourly reset. Normal deployments keep the active database. The activity generator is a historical fixture and is skipped for this demo.
+
+Payroll accrues for each completed day. Weekly rates use a Saturday start. Monthly rates use Afghan Solar Hijri months. The payroll page records AFN payments and carries balances forward. Existing approved sheets, salary payments and advances feed the carried balances. Existing hourly rates remain in the employee records until the employee moves to a daily, weekly or monthly rate.
+
+The combined sales report uses posted sale lines and can be filtered by the sale date. An MDF factor receipt reduces the worker balance when the receipt selects that sale or uses its exact posted factor number. An external factor number continues to post as a sales department collection.

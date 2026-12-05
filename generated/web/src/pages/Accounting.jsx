@@ -28,6 +28,7 @@ import {
   Button,
   Group,
   Modal,
+  Menu,
   NumberInput,
   Pagination,
   Paper,
@@ -66,7 +67,7 @@ import {
 import { apiGet, apiPost, apiPut } from '../api/client.js';
 import { formatDate, formatDecimal, locale, toISODate } from '../format.js';
 import { styleTokens } from '../theme.js';
-import PageHeader from '../components/PageHeader.jsx';
+import PageHeader, { PageActionsMenu } from '../components/PageHeader.jsx';
 import LookupSelect from '../components/LookupSelect.jsx';
 import EmptyState from '../components/EmptyState.jsx';
 import DateField from '../components/DateField.jsx';
@@ -510,14 +511,10 @@ function download(name, rows) {
 function SheetActions({ onExport }) {
   const t = useT();
   return (
-    <Group gap="xs" className="no-print">
-      <Button variant="default" leftSection={<IconPrinter size={16} />} onClick={() => window.print()}>
-        {t('ui.print', 'Print')}
-      </Button>
-      <Button variant="default" leftSection={<IconDownload size={16} />} onClick={onExport}>
-        {t('ui.export', 'Export')}
-      </Button>
-    </Group>
+    <PageActionsMenu>
+      <Menu.Item leftSection={<IconPrinter size={16} />} onClick={() => window.print()}>{t('ui.print', 'Print')}</Menu.Item>
+      <Menu.Item leftSection={<IconDownload size={16} />} onClick={onExport}>{t('ui.export', 'Export')}</Menu.Item>
+    </PageActionsMenu>
   );
 }
 

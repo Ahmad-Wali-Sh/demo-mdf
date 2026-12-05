@@ -194,7 +194,7 @@ const REPORTS = {
              (SELECT products.cut FROM products WHERE products.id = stock_items.product_id) AS split,
              SUM(stock_items.quantity) AS pieces,
              SUM((ROUND(CAST((CAST(stock_items.quantity AS DOUBLE PRECISION) / stock_items.pieces) AS NUMERIC), 4))) AS in_sheets,
-             SUM(((stock_items.quantity * (CASE WHEN (((CASE (stock_items.pieces > 1) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) THEN ROUND(CAST((CAST(COALESCE((SELECT stock_items_sheet_item.cost_price FROM stock_items AS stock_items_sheet_item WHERE stock_items_sheet_item.id = stock_items.sheet_item_id), 0) AS DOUBLE PRECISION) / stock_items.pieces) AS NUMERIC), 2) ELSE stock_items.cost_price END)))) AS value
+             SUM(((stock_items.quantity * (CASE WHEN (((CASE ((((CASE (stock_items.pieces > 1) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) AND (((CASE (stock_items.cost_price <= 0) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0)) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) THEN ROUND(CAST((CAST(COALESCE((SELECT stock_items_sheet_item.cost_price FROM stock_items AS stock_items_sheet_item WHERE stock_items_sheet_item.id = stock_items.sheet_item_id), 0) AS DOUBLE PRECISION) / stock_items.pieces) AS NUMERIC), 2) ELSE stock_items.cost_price END)))) AS value
       FROM stock_items
       %EXTRA%
       GROUP BY bucket, split
@@ -230,7 +230,7 @@ const REPORTS = {
         label: "Sheet Product",
         type: "select",
         optionsTable: "products",
-        optionsLabelKey: "name",
+        optionsLabelKey: "display_name",
       },
     ],
     // One literal fragment per declared param, over a column that came
@@ -435,7 +435,7 @@ const REPORTS = {
       SELECT (SELECT employees.name FROM employees WHERE employees.id = worker_commissions.employee_id) AS bucket,
              SUM(worker_commissions.amount) AS work,
              SUM(worker_commissions.commission) AS commission,
-             SUM(((CASE WHEN (((CASE (worker_commissions.payroll_line_id IS NULL) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) THEN worker_commissions.commission ELSE 0 END))) AS not_on_a_sheet,
+             SUM(((CASE WHEN (((CASE ((((CASE (worker_commissions.payroll_line_id IS NULL) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) AND (((CASE (NOT ((worker_commissions.transferred) <> 0)) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0)) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) THEN worker_commissions.commission ELSE 0 END))) AS not_on_a_sheet,
              COUNT(*) AS jobs
       FROM worker_commissions
       %EXTRA%
@@ -478,7 +478,7 @@ const REPORTS = {
         label: "Product",
         type: "select",
         optionsTable: "products",
-        optionsLabelKey: "name",
+        optionsLabelKey: "display_name",
       },
     ],
     // One literal fragment per declared param, over a column that came
@@ -584,12 +584,14 @@ const REPORTS = {
     metrics: [
       { key: "received", label: "Received", kind: "decimal" },
       { key: "payments", label: "Payments", kind: "int" },
+      { key: "paid_out", label: "Paid out", kind: "decimal" },
     ],
     sql: `
       SELECT to_char(CAST(customer_payments.payment_date AS DATE), 'YYYY-MM-DD') AS bucket,
              (SELECT cash_accounts.name FROM cash_accounts WHERE cash_accounts.id = customer_payments.cash_account_id) AS split,
-             SUM(customer_payments.amount_base) AS received,
-             COUNT(*) AS payments
+             SUM((CASE WHEN (((CASE (customer_payments.direction = 'receive') WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) THEN customer_payments.amount_base ELSE 0 END)) AS received,
+             COUNT(*) AS payments,
+             SUM((CASE WHEN (((CASE (customer_payments.direction = 'send') WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) THEN customer_payments.amount_base ELSE 0 END)) AS paid_out
       FROM customer_payments
       %EXTRA%
       GROUP BY bucket, split
@@ -1042,6 +1044,92 @@ const REPORTS = {
     // the permission block: it is not a permission.
     companyScoped: true,
   },
+  items_and_services: {
+    name: "items_and_services",
+    title: "Items Sold and Services Done",
+    table: "sale_lines",
+    bucket: "none",
+    groupLabel: "Item",
+    metrics: [
+      { key: "items_sold", label: "Items sold", kind: "decimal" },
+      { key: "services_done", label: "Services done", kind: "decimal" },
+      { key: "sales", label: "Sales", kind: "decimal" },
+    ],
+    sql: `
+      SELECT (CASE WHEN (((CASE ((((CASE ((SELECT products.color FROM products WHERE products.id = sale_lines.product_id) IS NOT NULL) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) AND (((CASE ((SELECT products.color FROM products WHERE products.id = sale_lines.product_id) <> '') WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0)) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) THEN (COALESCE(CAST((SELECT products.name FROM products WHERE products.id = sale_lines.product_id) AS TEXT), '') || COALESCE(CAST(' · ' AS TEXT), '') || COALESCE(CAST((SELECT products.color FROM products WHERE products.id = sale_lines.product_id) AS TEXT), '')) ELSE (SELECT products.name FROM products WHERE products.id = sale_lines.product_id) END) AS bucket,
+             SUM((CASE WHEN ((sale_lines.is_service) <> 0) THEN 0 ELSE sale_lines.quantity END)) AS items_sold,
+             SUM((CASE WHEN ((sale_lines.is_service) <> 0) THEN sale_lines.quantity ELSE 0 END)) AS services_done,
+             SUM(((sale_lines.quantity * sale_lines.price_base))) AS sales
+      FROM sale_lines
+      WHERE ((((CASE ((SELECT sales.status FROM sales WHERE sales.id = sale_lines.sale_id) = 'posted') WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0))%EXTRA%
+      GROUP BY bucket
+      
+      ORDER BY bucket
+      LIMIT 500
+    `,
+    // Whether the compiled query already opens a WHERE, decided at
+    // generate time rather than by looking for the word in the SQL.
+    // A group axis that hops a belongs_to compiles to a correlated
+    // subquery, and that subquery has a WHERE of its own - so sniffing
+    // the string says "yes" for a query whose top level has none, and
+    // the spliced predicate arrives as `FROM t AND x = ?`.
+    hasWhere: true,
+    // Compiled from params:. A ?f[...] key outside this set is a 400
+    // rather than a no-op, exactly as it is on a list - a typo'd
+    // parameter must never quietly widen a report.
+    paramFields: new Set(["sale.sale_date", "product", "worker"]),
+    // What the report page draws its filter bar from. The same
+    // descriptors a list page compiles, so it is the same component.
+    params: [
+      {
+        field: "sale.sale_date",
+        labelKey: "sales.sale_date",
+        label: "Sale Date",
+        type: "date_range",
+      },
+      {
+        field: "product",
+        labelKey: "sale_lines.product",
+        label: "Product",
+        type: "select",
+        optionsTable: "products",
+        optionsLabelKey: "display_name",
+      },
+      {
+        field: "worker",
+        labelKey: "sale_lines.worker",
+        label: "Worker",
+        type: "select",
+        optionsTable: "employees",
+        optionsLabelKey: "name",
+      },
+    ],
+    // One literal fragment per declared param, over a column that came
+    // from the schema. Nothing here is assembled from the request.
+    readerWhere(f, clauses, values) {
+      // Dates are stored as ISO text, so these are string comparisons -
+      // which is precisely why ISO is the storage format.
+      if (present(f["sale.sale_date"]?.from)) {
+        clauses.push('(SELECT sales.sale_date FROM sales WHERE sales.id = sale_lines.sale_id) >= ?');
+        values.push(stringValue(f["sale.sale_date"].from, "sale.sale_date" + '.from'));
+      }
+      if (present(f["sale.sale_date"]?.to)) {
+        clauses.push('(SELECT sales.sale_date FROM sales WHERE sales.id = sale_lines.sale_id) <= ?');
+        values.push(stringValue(f["sale.sale_date"].to, "sale.sale_date" + '.to'));
+      }
+      if (present(f["product"])) {
+        clauses.push('product_id = ?');
+        values.push(numberValue(f["product"], "product"));
+      }
+      if (present(f["worker"])) {
+        clauses.push('worker_id = ?');
+        values.push(numberValue(f["worker"], "worker"));
+      }
+    },
+    // The partition applies whatever the role, so this is not inside
+    // the permission block: it is not a permission.
+    companyScoped: true,
+  },
   low_stock: {
     name: "low_stock",
     title: "Products Below Minimum",
@@ -1122,10 +1210,10 @@ const REPORTS = {
     ],
     sql: `
       SELECT (SELECT employees.name FROM employees WHERE employees.id = sales.delivery_worker_id) AS bucket,
-             SUM(((CASE WHEN (((CASE ((((CASE ((((CASE ((((CASE (sales.status = 'posted') WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) AND (((CASE (sales.delivery_worker_id IS NOT NULL) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0)) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) AND (((CASE (COALESCE((SELECT MAX(((CASE WHEN ((worker_settlement_lines.closes) <> 0) THEN 1 ELSE 0 END))) FROM worker_settlement_lines WHERE worker_settlement_lines.sale_id = sales.id), 0) = 0) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0)) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) AND (((CASE ((((((COALESCE((SELECT SUM(((sale_lines.quantity * sale_lines.price))) FROM sale_lines WHERE sale_lines.sale_id = sales.id), 0) * (1 - (CAST(sales.discount_percent AS DOUBLE PRECISION) / 100))) - sales.discount_amount) - sales.paid_now) * sales.exchange_rate) - COALESCE((SELECT SUM(worker_settlement_lines.amount_base) FROM worker_settlement_lines WHERE worker_settlement_lines.sale_id = sales.id), 0)) > 0.005) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0)) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) THEN (((((COALESCE((SELECT SUM(((sale_lines.quantity * sale_lines.price))) FROM sale_lines WHERE sale_lines.sale_id = sales.id), 0) * (1 - (CAST(sales.discount_percent AS DOUBLE PRECISION) / 100))) - sales.discount_amount) - sales.paid_now) * sales.exchange_rate) - COALESCE((SELECT SUM(worker_settlement_lines.amount_base) FROM worker_settlement_lines WHERE worker_settlement_lines.sale_id = sales.id), 0)) ELSE 0 END))) AS pending,
+             SUM(((CASE WHEN (((CASE ((((CASE ((((CASE ((((CASE (sales.status = 'posted') WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) AND (((CASE (sales.delivery_worker_id IS NOT NULL) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0)) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) AND (((CASE (COALESCE((SELECT MAX(((CASE WHEN ((worker_settlement_lines.closes) <> 0) THEN 1 ELSE 0 END))) FROM worker_settlement_lines WHERE worker_settlement_lines.sale_id = sales.id), 0) = 0) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0)) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) AND (((CASE ((((((((COALESCE((SELECT SUM(((sale_lines.quantity * sale_lines.price))) FROM sale_lines WHERE sale_lines.sale_id = sales.id), 0) * (1 - (CAST(sales.discount_percent AS DOUBLE PRECISION) / 100))) - sales.discount_amount) - sales.paid_now) * sales.exchange_rate) - COALESCE((SELECT SUM(worker_settlement_lines.amount_base) FROM worker_settlement_lines WHERE worker_settlement_lines.sale_id = sales.id), 0)) - COALESCE((SELECT SUM(customer_payments.amount_base) FROM customer_payments WHERE customer_payments.sale_id = sales.id), 0)) - COALESCE((SELECT SUM(factor_payments.amount_base) FROM factor_payments WHERE factor_payments.sale_id = sales.id), 0)) > 0.005) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0)) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) THEN (((((((COALESCE((SELECT SUM(((sale_lines.quantity * sale_lines.price))) FROM sale_lines WHERE sale_lines.sale_id = sales.id), 0) * (1 - (CAST(sales.discount_percent AS DOUBLE PRECISION) / 100))) - sales.discount_amount) - sales.paid_now) * sales.exchange_rate) - COALESCE((SELECT SUM(worker_settlement_lines.amount_base) FROM worker_settlement_lines WHERE worker_settlement_lines.sale_id = sales.id), 0)) - COALESCE((SELECT SUM(customer_payments.amount_base) FROM customer_payments WHERE customer_payments.sale_id = sales.id), 0)) - COALESCE((SELECT SUM(factor_payments.amount_base) FROM factor_payments WHERE factor_payments.sale_id = sales.id), 0)) ELSE 0 END))) AS pending,
              COUNT(*) AS factors
       FROM sales
-      WHERE ((((CASE (((CASE WHEN (((CASE ((((CASE ((((CASE ((((CASE (sales.status = 'posted') WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) AND (((CASE (sales.delivery_worker_id IS NOT NULL) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0)) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) AND (((CASE (COALESCE((SELECT MAX(((CASE WHEN ((worker_settlement_lines.closes) <> 0) THEN 1 ELSE 0 END))) FROM worker_settlement_lines WHERE worker_settlement_lines.sale_id = sales.id), 0) = 0) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0)) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) AND (((CASE ((((((COALESCE((SELECT SUM(((sale_lines.quantity * sale_lines.price))) FROM sale_lines WHERE sale_lines.sale_id = sales.id), 0) * (1 - (CAST(sales.discount_percent AS DOUBLE PRECISION) / 100))) - sales.discount_amount) - sales.paid_now) * sales.exchange_rate) - COALESCE((SELECT SUM(worker_settlement_lines.amount_base) FROM worker_settlement_lines WHERE worker_settlement_lines.sale_id = sales.id), 0)) > 0.005) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0)) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) THEN (((((COALESCE((SELECT SUM(((sale_lines.quantity * sale_lines.price))) FROM sale_lines WHERE sale_lines.sale_id = sales.id), 0) * (1 - (CAST(sales.discount_percent AS DOUBLE PRECISION) / 100))) - sales.discount_amount) - sales.paid_now) * sales.exchange_rate) - COALESCE((SELECT SUM(worker_settlement_lines.amount_base) FROM worker_settlement_lines WHERE worker_settlement_lines.sale_id = sales.id), 0)) ELSE 0 END)) > 0.01) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0))%EXTRA%
+      WHERE ((((CASE (((CASE WHEN (((CASE ((((CASE ((((CASE ((((CASE (sales.status = 'posted') WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) AND (((CASE (sales.delivery_worker_id IS NOT NULL) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0)) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) AND (((CASE (COALESCE((SELECT MAX(((CASE WHEN ((worker_settlement_lines.closes) <> 0) THEN 1 ELSE 0 END))) FROM worker_settlement_lines WHERE worker_settlement_lines.sale_id = sales.id), 0) = 0) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0)) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) AND (((CASE ((((((((COALESCE((SELECT SUM(((sale_lines.quantity * sale_lines.price))) FROM sale_lines WHERE sale_lines.sale_id = sales.id), 0) * (1 - (CAST(sales.discount_percent AS DOUBLE PRECISION) / 100))) - sales.discount_amount) - sales.paid_now) * sales.exchange_rate) - COALESCE((SELECT SUM(worker_settlement_lines.amount_base) FROM worker_settlement_lines WHERE worker_settlement_lines.sale_id = sales.id), 0)) - COALESCE((SELECT SUM(customer_payments.amount_base) FROM customer_payments WHERE customer_payments.sale_id = sales.id), 0)) - COALESCE((SELECT SUM(factor_payments.amount_base) FROM factor_payments WHERE factor_payments.sale_id = sales.id), 0)) > 0.005) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0)) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) THEN (((((((COALESCE((SELECT SUM(((sale_lines.quantity * sale_lines.price))) FROM sale_lines WHERE sale_lines.sale_id = sales.id), 0) * (1 - (CAST(sales.discount_percent AS DOUBLE PRECISION) / 100))) - sales.discount_amount) - sales.paid_now) * sales.exchange_rate) - COALESCE((SELECT SUM(worker_settlement_lines.amount_base) FROM worker_settlement_lines WHERE worker_settlement_lines.sale_id = sales.id), 0)) - COALESCE((SELECT SUM(customer_payments.amount_base) FROM customer_payments WHERE customer_payments.sale_id = sales.id), 0)) - COALESCE((SELECT SUM(factor_payments.amount_base) FROM factor_payments WHERE factor_payments.sale_id = sales.id), 0)) ELSE 0 END)) > 0.01) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0))%EXTRA%
       GROUP BY bucket
       
       ORDER BY pending DESC
@@ -1191,11 +1279,13 @@ const REPORTS = {
     metrics: [
       { key: "received", label: "Received", kind: "decimal" },
       { key: "payments", label: "Payments", kind: "int" },
+      { key: "paid_out", label: "Paid out", kind: "decimal" },
     ],
     sql: `
       SELECT (SELECT customers.name FROM customers WHERE customers.id = customer_payments.customer_id) AS bucket,
-             SUM(customer_payments.amount_base) AS received,
-             COUNT(*) AS payments
+             SUM((CASE WHEN (((CASE (customer_payments.direction = 'receive') WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) THEN customer_payments.amount_base ELSE 0 END)) AS received,
+             COUNT(*) AS payments,
+             SUM((CASE WHEN (((CASE (customer_payments.direction = 'send') WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) THEN customer_payments.amount_base ELSE 0 END)) AS paid_out
       FROM customer_payments
       %EXTRA%
       GROUP BY bucket
@@ -1588,266 +1678,6 @@ const REPORTS = {
     // the permission block: it is not a permission.
     companyScoped: true,
   },
-  salaries_by_month: {
-    name: "salaries_by_month",
-    title: "Salaries by Month",
-    table: "payroll_lines",
-    bucket: "month",
-    // A second axis: one series per distinct `split` value. The chart
-    // pivots on it; the table shows it as a column.
-    split: { label: "Employee" },
-    groupLabel: "Month",
-    metrics: [
-      { key: "salary", label: "Salary", kind: "decimal" },
-      { key: "paid", label: "Paid", kind: "decimal" },
-      { key: "owed", label: "Owed", kind: "decimal" },
-    ],
-    sql: `
-      SELECT jalali_period((SELECT payrolls.sheet_date FROM payrolls WHERE payrolls.id = payroll_lines.payroll_id), 'month') AS bucket,
-             (SELECT employees.name FROM employees WHERE employees.id = payroll_lines.employee_id) AS split,
-             SUM(((((payroll_lines.days * payroll_lines.rate) + payroll_lines.bonus) - payroll_lines.deduction))) AS salary,
-             SUM(payroll_lines.paid_amount) AS paid,
-             SUM(((CASE WHEN (((CASE ((((CASE (payroll_lines.pay_status = 'unpaid') WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) OR (((CASE (payroll_lines.pay_status = 'partly_paid') WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0)) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) THEN ((((((payroll_lines.days * payroll_lines.rate) + payroll_lines.commission) + payroll_lines.bonus) - payroll_lines.deduction) - payroll_lines.advance_recovered) - payroll_lines.paid_amount) ELSE 0 END))) AS owed
-      FROM payroll_lines
-      WHERE ((((CASE ((SELECT payrolls.status FROM payrolls WHERE payrolls.id = payroll_lines.payroll_id) = 'approved') WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0))%EXTRA%
-      GROUP BY bucket, split
-      
-      ORDER BY bucket
-      LIMIT 500
-    `,
-    // Whether the compiled query already opens a WHERE, decided at
-    // generate time rather than by looking for the word in the SQL.
-    // A group axis that hops a belongs_to compiles to a correlated
-    // subquery, and that subquery has a WHERE of its own - so sniffing
-    // the string says "yes" for a query whose top level has none, and
-    // the spliced predicate arrives as `FROM t AND x = ?`.
-    hasWhere: true,
-    // Compiled from params:. A ?f[...] key outside this set is a 400
-    // rather than a no-op, exactly as it is on a list - a typo'd
-    // parameter must never quietly widen a report.
-    paramFields: new Set(["payroll.sheet_date", "payroll.pay_basis", "employee"]),
-    // What the report page draws its filter bar from. The same
-    // descriptors a list page compiles, so it is the same component.
-    params: [
-      {
-        field: "payroll.sheet_date",
-        labelKey: "payrolls.sheet_date",
-        label: "Sheet Date",
-        type: "date_range",
-      },
-      {
-        field: "payroll.pay_basis",
-        labelKey: "payrolls.pay_basis",
-        label: "Pay Basis",
-        type: "select",
-        options: [{ value: "monthly", labelKey: "payrolls.pay_basis.monthly", label: "monthly" }, { value: "weekly", labelKey: "payrolls.pay_basis.weekly", label: "weekly" }],
-      },
-      {
-        field: "employee",
-        labelKey: "payroll_lines.employee",
-        label: "Employee",
-        type: "select",
-        optionsTable: "employees",
-        optionsLabelKey: "name",
-      },
-    ],
-    // One literal fragment per declared param, over a column that came
-    // from the schema. Nothing here is assembled from the request.
-    readerWhere(f, clauses, values) {
-      // Dates are stored as ISO text, so these are string comparisons -
-      // which is precisely why ISO is the storage format.
-      if (present(f["payroll.sheet_date"]?.from)) {
-        clauses.push('(SELECT payrolls.sheet_date FROM payrolls WHERE payrolls.id = payroll_lines.payroll_id) >= ?');
-        values.push(stringValue(f["payroll.sheet_date"].from, "payroll.sheet_date" + '.from'));
-      }
-      if (present(f["payroll.sheet_date"]?.to)) {
-        clauses.push('(SELECT payrolls.sheet_date FROM payrolls WHERE payrolls.id = payroll_lines.payroll_id) <= ?');
-        values.push(stringValue(f["payroll.sheet_date"].to, "payroll.sheet_date" + '.to'));
-      }
-      if (present(f["payroll.pay_basis"])) {
-        clauses.push('(SELECT payrolls.pay_basis FROM payrolls WHERE payrolls.id = payroll_lines.payroll_id) = ?');
-        values.push(stringValue(f["payroll.pay_basis"], "payroll.pay_basis"));
-      }
-      if (present(f["employee"])) {
-        clauses.push('employee_id = ?');
-        values.push(numberValue(f["employee"], "employee"));
-      }
-    },
-    // The partition applies whatever the role, so this is not inside
-    // the permission block: it is not a permission.
-    companyScoped: true,
-  },
-  salaries_owed: {
-    name: "salaries_owed",
-    title: "Salaries Owed",
-    table: "payroll_lines",
-    bucket: "none",
-    groupLabel: "Employee",
-    metrics: [
-      { key: "owed", label: "Owed", kind: "decimal" },
-      { key: "sheets", label: "Sheets", kind: "int" },
-    ],
-    sql: `
-      SELECT (SELECT employees.name FROM employees WHERE employees.id = payroll_lines.employee_id) AS bucket,
-             SUM(((CASE WHEN (((CASE ((((CASE (payroll_lines.pay_status = 'unpaid') WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) OR (((CASE (payroll_lines.pay_status = 'partly_paid') WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0)) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) THEN ((((((payroll_lines.days * payroll_lines.rate) + payroll_lines.commission) + payroll_lines.bonus) - payroll_lines.deduction) - payroll_lines.advance_recovered) - payroll_lines.paid_amount) ELSE 0 END))) AS owed,
-             COUNT(*) AS sheets
-      FROM payroll_lines
-      WHERE ((((CASE (((CASE WHEN (((CASE ((((CASE (payroll_lines.pay_status = 'unpaid') WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) OR (((CASE (payroll_lines.pay_status = 'partly_paid') WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0)) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) THEN ((((((payroll_lines.days * payroll_lines.rate) + payroll_lines.commission) + payroll_lines.bonus) - payroll_lines.deduction) - payroll_lines.advance_recovered) - payroll_lines.paid_amount) ELSE 0 END)) > 0.005) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0))%EXTRA%
-      GROUP BY bucket
-      
-      ORDER BY owed DESC
-      LIMIT 500
-    `,
-    // Whether the compiled query already opens a WHERE, decided at
-    // generate time rather than by looking for the word in the SQL.
-    // A group axis that hops a belongs_to compiles to a correlated
-    // subquery, and that subquery has a WHERE of its own - so sniffing
-    // the string says "yes" for a query whose top level has none, and
-    // the spliced predicate arrives as `FROM t AND x = ?`.
-    hasWhere: true,
-    // Compiled from params:. A ?f[...] key outside this set is a 400
-    // rather than a no-op, exactly as it is on a list - a typo'd
-    // parameter must never quietly widen a report.
-    paramFields: new Set(["payroll.sheet_date", "payroll.pay_basis", "employee"]),
-    // What the report page draws its filter bar from. The same
-    // descriptors a list page compiles, so it is the same component.
-    params: [
-      {
-        field: "payroll.sheet_date",
-        labelKey: "payrolls.sheet_date",
-        label: "Sheet Date",
-        type: "date_range",
-      },
-      {
-        field: "payroll.pay_basis",
-        labelKey: "payrolls.pay_basis",
-        label: "Pay Basis",
-        type: "select",
-        options: [{ value: "monthly", labelKey: "payrolls.pay_basis.monthly", label: "monthly" }, { value: "weekly", labelKey: "payrolls.pay_basis.weekly", label: "weekly" }],
-      },
-      {
-        field: "employee",
-        labelKey: "payroll_lines.employee",
-        label: "Employee",
-        type: "select",
-        optionsTable: "employees",
-        optionsLabelKey: "name",
-      },
-    ],
-    // One literal fragment per declared param, over a column that came
-    // from the schema. Nothing here is assembled from the request.
-    readerWhere(f, clauses, values) {
-      // Dates are stored as ISO text, so these are string comparisons -
-      // which is precisely why ISO is the storage format.
-      if (present(f["payroll.sheet_date"]?.from)) {
-        clauses.push('(SELECT payrolls.sheet_date FROM payrolls WHERE payrolls.id = payroll_lines.payroll_id) >= ?');
-        values.push(stringValue(f["payroll.sheet_date"].from, "payroll.sheet_date" + '.from'));
-      }
-      if (present(f["payroll.sheet_date"]?.to)) {
-        clauses.push('(SELECT payrolls.sheet_date FROM payrolls WHERE payrolls.id = payroll_lines.payroll_id) <= ?');
-        values.push(stringValue(f["payroll.sheet_date"].to, "payroll.sheet_date" + '.to'));
-      }
-      if (present(f["payroll.pay_basis"])) {
-        clauses.push('(SELECT payrolls.pay_basis FROM payrolls WHERE payrolls.id = payroll_lines.payroll_id) = ?');
-        values.push(stringValue(f["payroll.pay_basis"], "payroll.pay_basis"));
-      }
-      if (present(f["employee"])) {
-        clauses.push('employee_id = ?');
-        values.push(numberValue(f["employee"], "employee"));
-      }
-    },
-    // The partition applies whatever the role, so this is not inside
-    // the permission block: it is not a permission.
-    companyScoped: true,
-  },
-  salary_payments_report: {
-    name: "salary_payments_report",
-    title: "Salary Payments",
-    table: "salary_payments",
-    bucket: "none",
-    // A second axis: one series per distinct `split` value. The chart
-    // pivots on it; the table shows it as a column.
-    split: { label: "Account" },
-    groupLabel: "Employee",
-    metrics: [
-      { key: "paid", label: "Paid", kind: "decimal" },
-      { key: "payments", label: "Payments", kind: "int" },
-    ],
-    sql: `
-      SELECT (SELECT employees.name FROM employees WHERE employees.id = salary_payments.employee_id) AS bucket,
-             (SELECT cash_accounts.name FROM cash_accounts WHERE cash_accounts.id = salary_payments.cash_account_id) AS split,
-             SUM(salary_payments.amount) AS paid,
-             COUNT(*) AS payments
-      FROM salary_payments
-      %EXTRA%
-      GROUP BY bucket, split
-      
-      ORDER BY paid DESC
-      LIMIT 500
-    `,
-    // Whether the compiled query already opens a WHERE, decided at
-    // generate time rather than by looking for the word in the SQL.
-    // A group axis that hops a belongs_to compiles to a correlated
-    // subquery, and that subquery has a WHERE of its own - so sniffing
-    // the string says "yes" for a query whose top level has none, and
-    // the spliced predicate arrives as `FROM t AND x = ?`.
-    hasWhere: false,
-    // Compiled from params:. A ?f[...] key outside this set is a 400
-    // rather than a no-op, exactly as it is on a list - a typo'd
-    // parameter must never quietly widen a report.
-    paramFields: new Set(["payment_date", "employee", "cash_account"]),
-    // What the report page draws its filter bar from. The same
-    // descriptors a list page compiles, so it is the same component.
-    params: [
-      {
-        field: "payment_date",
-        labelKey: "salary_payments.payment_date",
-        label: "Payment Date",
-        type: "date_range",
-      },
-      {
-        field: "employee",
-        labelKey: "salary_payments.employee",
-        label: "Employee",
-        type: "select",
-        optionsTable: "employees",
-        optionsLabelKey: "name",
-      },
-      {
-        field: "cash_account",
-        labelKey: "salary_payments.cash_account",
-        label: "Cash Account",
-        type: "select",
-        optionsTable: "cash_accounts",
-        optionsLabelKey: "name",
-      },
-    ],
-    // One literal fragment per declared param, over a column that came
-    // from the schema. Nothing here is assembled from the request.
-    readerWhere(f, clauses, values) {
-      // Dates are stored as ISO text, so these are string comparisons -
-      // which is precisely why ISO is the storage format.
-      if (present(f["payment_date"]?.from)) {
-        clauses.push('payment_date >= ?');
-        values.push(stringValue(f["payment_date"].from, "payment_date" + '.from'));
-      }
-      if (present(f["payment_date"]?.to)) {
-        clauses.push('payment_date <= ?');
-        values.push(stringValue(f["payment_date"].to, "payment_date" + '.to'));
-      }
-      if (present(f["employee"])) {
-        clauses.push('employee_id = ?');
-        values.push(numberValue(f["employee"], "employee"));
-      }
-      if (present(f["cash_account"])) {
-        clauses.push('cash_account_id = ?');
-        values.push(numberValue(f["cash_account"], "cash_account"));
-      }
-    },
-    // The partition applies whatever the role, so this is not inside
-    // the permission block: it is not a permission.
-    companyScoped: true,
-  },
   sales_by_customer: {
     name: "sales_by_customer",
     title: "Sales by Customer",
@@ -2109,7 +1939,7 @@ const REPORTS = {
              SUM(((sale_lines.quantity * sale_lines.price_base))) AS sales,
              SUM((((sale_lines.quantity * sale_lines.price_base) - (sale_lines.quantity * sale_lines.cost_price)))) AS profit
       FROM sale_lines
-      WHERE ((((CASE ((SELECT sales.status FROM sales WHERE sales.id = sale_lines.sale_id) = 'posted') WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0))%EXTRA%
+      WHERE ((((CASE ((((CASE ((SELECT sales.status FROM sales WHERE sales.id = sale_lines.sale_id) = 'posted') WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) AND (((CASE (NOT ((sale_lines.is_service) <> 0)) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0)) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0))%EXTRA%
       GROUP BY bucket
       
       ORDER BY sales DESC
@@ -2157,7 +1987,7 @@ const REPORTS = {
         label: "Product",
         type: "select",
         optionsTable: "products",
-        optionsLabelKey: "name",
+        optionsLabelKey: "display_name",
       },
     ],
     // One literal fragment per declared param, over a column that came
@@ -2317,7 +2147,7 @@ const REPORTS = {
         label: "Product",
         type: "select",
         optionsTable: "products",
-        optionsLabelKey: "name",
+        optionsLabelKey: "display_name",
       },
     ],
     // One literal fragment per declared param, over a column that came
@@ -2437,7 +2267,7 @@ const REPORTS = {
       SELECT (SELECT products.name FROM products WHERE products.id = stock_items.product_id) AS bucket,
              (SELECT warehouses.name FROM warehouses WHERE warehouses.id = stock_items.warehouse_id) AS split,
              SUM(stock_items.quantity) AS quantity,
-             SUM(((stock_items.quantity * (CASE WHEN (((CASE (stock_items.pieces > 1) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) THEN ROUND(CAST((CAST(COALESCE((SELECT stock_items_sheet_item.cost_price FROM stock_items AS stock_items_sheet_item WHERE stock_items_sheet_item.id = stock_items.sheet_item_id), 0) AS DOUBLE PRECISION) / stock_items.pieces) AS NUMERIC), 2) ELSE stock_items.cost_price END)))) AS value
+             SUM(((stock_items.quantity * (CASE WHEN (((CASE ((((CASE (stock_items.pieces > 1) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) AND (((CASE (stock_items.cost_price <= 0) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0)) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) THEN ROUND(CAST((CAST(COALESCE((SELECT stock_items_sheet_item.cost_price FROM stock_items AS stock_items_sheet_item WHERE stock_items_sheet_item.id = stock_items.sheet_item_id), 0) AS DOUBLE PRECISION) / stock_items.pieces) AS NUMERIC), 2) ELSE stock_items.cost_price END)))) AS value
       FROM stock_items
       %EXTRA%
       GROUP BY bucket, split
@@ -2465,7 +2295,7 @@ const REPORTS = {
         label: "Product",
         type: "select",
         optionsTable: "products",
-        optionsLabelKey: "name",
+        optionsLabelKey: "display_name",
       },
       {
         field: "warehouse",
@@ -2543,7 +2373,7 @@ const REPORTS = {
         label: "Product",
         type: "select",
         optionsTable: "products",
-        optionsLabelKey: "name",
+        optionsLabelKey: "display_name",
       },
       {
         field: "warehouse",
@@ -2605,7 +2435,7 @@ const REPORTS = {
     sql: `
       SELECT (SELECT warehouses.name FROM warehouses WHERE warehouses.id = stock_items.warehouse_id) AS bucket,
              SUM(stock_items.quantity) AS quantity,
-             SUM(((stock_items.quantity * (CASE WHEN (((CASE (stock_items.pieces > 1) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) THEN ROUND(CAST((CAST(COALESCE((SELECT stock_items_sheet_item.cost_price FROM stock_items AS stock_items_sheet_item WHERE stock_items_sheet_item.id = stock_items.sheet_item_id), 0) AS DOUBLE PRECISION) / stock_items.pieces) AS NUMERIC), 2) ELSE stock_items.cost_price END)))) AS value
+             SUM(((stock_items.quantity * (CASE WHEN (((CASE ((((CASE (stock_items.pieces > 1) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) AND (((CASE (stock_items.cost_price <= 0) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0)) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) THEN ROUND(CAST((CAST(COALESCE((SELECT stock_items_sheet_item.cost_price FROM stock_items AS stock_items_sheet_item WHERE stock_items_sheet_item.id = stock_items.sheet_item_id), 0) AS DOUBLE PRECISION) / stock_items.pieces) AS NUMERIC), 2) ELSE stock_items.cost_price END)))) AS value
       FROM stock_items
       %EXTRA%
       GROUP BY bucket
@@ -2641,7 +2471,7 @@ const REPORTS = {
         label: "Product",
         type: "select",
         optionsTable: "products",
-        optionsLabelKey: "name",
+        optionsLabelKey: "display_name",
       },
     ],
     // One literal fragment per declared param, over a column that came
@@ -2820,10 +2650,10 @@ const REPORTS = {
     ],
     sql: `
       SELECT (SELECT customers.name FROM customers WHERE customers.id = sales.customer_id) AS bucket,
-             SUM((((((((COALESCE((SELECT SUM(((sale_lines.quantity * sale_lines.price))) FROM sale_lines WHERE sale_lines.sale_id = sales.id), 0) * (1 - (CAST(sales.discount_percent AS DOUBLE PRECISION) / 100))) - sales.discount_amount) * sales.exchange_rate) - (sales.paid_now * sales.exchange_rate)) - COALESCE((SELECT SUM(customer_payments.amount_base) FROM customer_payments WHERE customer_payments.sale_id = sales.id), 0)) - COALESCE((SELECT SUM(worker_settlement_lines.amount_base) FROM worker_settlement_lines WHERE worker_settlement_lines.sale_id = sales.id), 0)))) AS due,
+             SUM((((((((COALESCE((SELECT SUM(((sale_lines.quantity * sale_lines.price))) FROM sale_lines WHERE sale_lines.sale_id = sales.id), 0) * (1 - (CAST(sales.discount_percent AS DOUBLE PRECISION) / 100))) - sales.discount_amount) * sales.exchange_rate) - (sales.paid_now * sales.exchange_rate)) - (COALESCE((SELECT SUM(customer_payments.amount_base) FROM customer_payments WHERE customer_payments.sale_id = sales.id), 0) + COALESCE((SELECT SUM(factor_payments.amount_base) FROM factor_payments WHERE factor_payments.sale_id = sales.id), 0))) - COALESCE((SELECT SUM(worker_settlement_lines.amount_base) FROM worker_settlement_lines WHERE worker_settlement_lines.sale_id = sales.id), 0)))) AS due,
              COUNT(*) AS factors
       FROM sales
-      WHERE ((((CASE ((((CASE (sales.status = 'posted') WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) AND (((CASE ((((((((COALESCE((SELECT SUM(((sale_lines.quantity * sale_lines.price))) FROM sale_lines WHERE sale_lines.sale_id = sales.id), 0) * (1 - (CAST(sales.discount_percent AS DOUBLE PRECISION) / 100))) - sales.discount_amount) * sales.exchange_rate) - (sales.paid_now * sales.exchange_rate)) - COALESCE((SELECT SUM(customer_payments.amount_base) FROM customer_payments WHERE customer_payments.sale_id = sales.id), 0)) - COALESCE((SELECT SUM(worker_settlement_lines.amount_base) FROM worker_settlement_lines WHERE worker_settlement_lines.sale_id = sales.id), 0))) > 0.01) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0)) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0))%EXTRA%
+      WHERE ((((CASE ((((CASE (sales.status = 'posted') WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) AND (((CASE ((((((((COALESCE((SELECT SUM(((sale_lines.quantity * sale_lines.price))) FROM sale_lines WHERE sale_lines.sale_id = sales.id), 0) * (1 - (CAST(sales.discount_percent AS DOUBLE PRECISION) / 100))) - sales.discount_amount) * sales.exchange_rate) - (sales.paid_now * sales.exchange_rate)) - (COALESCE((SELECT SUM(customer_payments.amount_base) FROM customer_payments WHERE customer_payments.sale_id = sales.id), 0) + COALESCE((SELECT SUM(factor_payments.amount_base) FROM factor_payments WHERE factor_payments.sale_id = sales.id), 0))) - COALESCE((SELECT SUM(worker_settlement_lines.amount_base) FROM worker_settlement_lines WHERE worker_settlement_lines.sale_id = sales.id), 0))) > 0.01) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0)) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0))%EXTRA%
       GROUP BY bucket
       
       ORDER BY due DESC
@@ -2965,7 +2795,7 @@ const { areaAllowed } = require('./permissions.js');
 // Money reports need the "money" area. Without the "reports" area only
 // the reports the dashboard draws stay available - the dashboard is not
 // the reporting area.
-const MONEY_REPORTS = new Set(["salaries_by_month", "salaries_owed", "salary_payments_report"]);
+const MONEY_REPORTS = new Set([]);
 const ON_DASHBOARD = new Set(["", "sales_by_month", "customer_payments_report", "customer_balances", "supplier_balances", "stock_valuation", "factor_collections_daily"]);
 
 function areaRefuses(report, role) {

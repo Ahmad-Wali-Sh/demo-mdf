@@ -35,9 +35,11 @@ export const PERIODS = ['today', 'yesterday', 'this_week', 'last_7_days', 'this_
 
 const iso = (d) => d.toLocaleDateString('en-CA');
 
-// periodRange turns a period into the dates it covers today. A week starts
-// on Saturday in a right-to-left (Dari, Pashto) app and on Monday
-// otherwise.
+// The day a week starts on (0 Sunday .. 6 Saturday): i18n.week_start, or
+// -1 for Saturday in a right-to-left (Dari, Pashto) app, Monday otherwise.
+export const WEEK_START = -1;
+
+// periodRange turns a period into the dates it covers today.
 export function periodRange(period, now = new Date()) {
   const day = new Date(now.getFullYear(), now.getMonth(), now.getDate());
   const back = (n) => new Date(day.getFullYear(), day.getMonth(), day.getDate() - n);
@@ -48,7 +50,7 @@ export function periodRange(period, now = new Date()) {
       return { from: iso(back(1)), to: iso(back(1)) };
     case 'this_week': {
       const rtl = typeof document !== 'undefined' && document.documentElement.dir === 'rtl';
-      const start = rtl ? 6 : 1;
+      const start = WEEK_START >= 0 ? WEEK_START : rtl ? 6 : 1;
       return { from: iso(back((day.getDay() - start + 7) % 7)), to: iso(day) };
     }
     case 'last_7_days':

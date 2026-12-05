@@ -17,12 +17,12 @@ import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Alert, Button, Card, Group, Loader, Menu, Stack, Table, Text } from '@mantine/core';
-import { IconAlertCircle, IconAlertTriangle, IconArrowLeft, IconArrowRight, IconArrowsExchange, IconBookmark, IconBuildingFactory2, IconBuildingWarehouse, IconCalendarStats, IconCash, IconCashBanknote, IconCashRegister, IconChartBar, IconChartLine, IconCoins, IconFileExport, IconFileSpreadsheet, IconFileTypeCsv, IconFilter, IconLayoutColumns, IconPrinter, IconReceipt, IconReceipt2, IconReportMoney, IconScale, IconSearch, IconStack2, IconTable, IconTools, IconTruck, IconTruckDelivery, IconTruckLoading, IconUsers, IconWallet, IconX } from '@tabler/icons-react';
+import { IconAlertCircle, IconAlertTriangle, IconArrowLeft, IconArrowRight, IconArrowsExchange, IconBookmark, IconBuildingFactory2, IconBuildingWarehouse, IconCalendarStats, IconCash, IconCashBanknote, IconCashRegister, IconChartBar, IconChartLine, IconCoins, IconFileExport, IconFileSpreadsheet, IconFileTypeCsv, IconFilter, IconLayoutColumns, IconListDetails, IconPrinter, IconReceipt, IconReceipt2, IconReportMoney, IconScale, IconSearch, IconStack2, IconTable, IconTools, IconTruck, IconTruckDelivery, IconTruckLoading, IconUsers, IconWallet, IconX } from '@tabler/icons-react';
 import { apiDownload, apiGet } from '../../api/client.js';
 import { formatDecimal, formatFigure, formatInteger, isFigureKey } from '../../format.js';
 import { bucketLabel } from '../../charts.js';
 import { styleTokens } from '../../theme.js';
-import PageHeader from '../../components/PageHeader.jsx';
+import PageHeader, { PageActionsMenu, FilterAction } from '../../components/PageHeader.jsx';
 import ReportChart from '../../components/ReportChart.jsx';
 import FilterBar from '../../components/FilterBar.jsx';
 import { activeFilterCount, readFilters, writeFilters } from '../../api/listParams.js';
@@ -127,7 +127,7 @@ const DEFINITIONS = {
         label: "Sheet Product",
         type: "select",
         optionsTable: "products",
-        optionsLabelKey: "name",
+        optionsLabelKey: "display_name",
       },
     ],
   },
@@ -231,7 +231,7 @@ const DEFINITIONS = {
         label: "Product",
         type: "select",
         optionsTable: "products",
-        optionsLabelKey: "name",
+        optionsLabelKey: "display_name",
       },
     ],
   },
@@ -269,7 +269,7 @@ const DEFINITIONS = {
     // and the table draws it - a two-axis report whose page showed only
     // the first is a report that lost the thing it was split by.
     splitLabel: "Account",
-    metrics: [{ key: "received", label: "Received", kind: "decimal" }, { key: "payments", label: "Payments", kind: "int" }],
+    metrics: [{ key: "received", label: "Received", kind: "decimal" }, { key: "payments", label: "Payments", kind: "int" }, { key: "paid_out", label: "Paid out", kind: "decimal" }],
     // Compiled from params:. The same descriptor shape a list page
     // compiles from ui.filters, because it is the same filter bar.
     params: [
@@ -469,6 +469,39 @@ const DEFINITIONS = {
     type: "bar",
     series: ["collected"],
   },
+  items_and_services: {
+    name: "items_and_services",
+    title: "Items Sold and Services Done",
+    bucket: "none",
+    groupLabel: "Item",
+    metrics: [{ key: "items_sold", label: "Items sold", kind: "decimal" }, { key: "services_done", label: "Services done", kind: "decimal" }, { key: "sales", label: "Sales", kind: "decimal" }],
+    // Compiled from params:. The same descriptor shape a list page
+    // compiles from ui.filters, because it is the same filter bar.
+    params: [
+      {
+        field: "sale.sale_date",
+        labelKey: "sales.sale_date",
+        label: "Sale Date",
+        type: "date_range",
+      },
+      {
+        field: "product",
+        labelKey: "sale_lines.product",
+        label: "Product",
+        type: "select",
+        optionsTable: "products",
+        optionsLabelKey: "display_name",
+      },
+      {
+        field: "worker",
+        labelKey: "sale_lines.worker",
+        label: "Worker",
+        type: "select",
+        optionsTable: "employees",
+        optionsLabelKey: "name",
+      },
+    ],
+  },
   low_stock: {
     name: "low_stock",
     title: "Products Below Minimum",
@@ -526,7 +559,7 @@ const DEFINITIONS = {
     title: "Payments by Customer",
     bucket: "none",
     groupLabel: "Customer",
-    metrics: [{ key: "received", label: "Received", kind: "decimal" }, { key: "payments", label: "Payments", kind: "int" }],
+    metrics: [{ key: "received", label: "Received", kind: "decimal" }, { key: "payments", label: "Payments", kind: "int" }, { key: "paid_out", label: "Paid out", kind: "decimal" }],
     // Compiled from params:. The same descriptor shape a list page
     // compiles from ui.filters, because it is the same filter bar.
     params: [
@@ -678,113 +711,6 @@ const DEFINITIONS = {
       },
     ],
   },
-  salaries_by_month: {
-    name: "salaries_by_month",
-    title: "Salaries by Month",
-    bucket: "month",
-    groupLabel: "Month",
-    // The second axis. The rows carry a `split` column beside `bucket`,
-    // and the table draws it - a two-axis report whose page showed only
-    // the first is a report that lost the thing it was split by.
-    splitLabel: "Employee",
-    metrics: [{ key: "salary", label: "Salary", kind: "decimal" }, { key: "paid", label: "Paid", kind: "decimal" }, { key: "owed", label: "Owed", kind: "decimal" }],
-    // Compiled from params:. The same descriptor shape a list page
-    // compiles from ui.filters, because it is the same filter bar.
-    params: [
-      {
-        field: "payroll.sheet_date",
-        labelKey: "payrolls.sheet_date",
-        label: "Sheet Date",
-        type: "date_range",
-      },
-      {
-        field: "payroll.pay_basis",
-        labelKey: "payrolls.pay_basis",
-        label: "Pay Basis",
-        type: "select",
-        options: [{ value: "monthly", labelKey: "payrolls.pay_basis.monthly", label: "monthly" }, { value: "weekly", labelKey: "payrolls.pay_basis.weekly", label: "weekly" }],
-      },
-      {
-        field: "employee",
-        labelKey: "payroll_lines.employee",
-        label: "Employee",
-        type: "select",
-        optionsTable: "employees",
-        optionsLabelKey: "name",
-      },
-    ],
-    type: "bar",
-    series: ["salary", "paid"],
-  },
-  salaries_owed: {
-    name: "salaries_owed",
-    title: "Salaries Owed",
-    bucket: "none",
-    groupLabel: "Employee",
-    metrics: [{ key: "owed", label: "Owed", kind: "decimal" }, { key: "sheets", label: "Sheets", kind: "int" }],
-    // Compiled from params:. The same descriptor shape a list page
-    // compiles from ui.filters, because it is the same filter bar.
-    params: [
-      {
-        field: "payroll.sheet_date",
-        labelKey: "payrolls.sheet_date",
-        label: "Sheet Date",
-        type: "date_range",
-      },
-      {
-        field: "payroll.pay_basis",
-        labelKey: "payrolls.pay_basis",
-        label: "Pay Basis",
-        type: "select",
-        options: [{ value: "monthly", labelKey: "payrolls.pay_basis.monthly", label: "monthly" }, { value: "weekly", labelKey: "payrolls.pay_basis.weekly", label: "weekly" }],
-      },
-      {
-        field: "employee",
-        labelKey: "payroll_lines.employee",
-        label: "Employee",
-        type: "select",
-        optionsTable: "employees",
-        optionsLabelKey: "name",
-      },
-    ],
-  },
-  salary_payments_report: {
-    name: "salary_payments_report",
-    title: "Salary Payments",
-    bucket: "none",
-    groupLabel: "Employee",
-    // The second axis. The rows carry a `split` column beside `bucket`,
-    // and the table draws it - a two-axis report whose page showed only
-    // the first is a report that lost the thing it was split by.
-    splitLabel: "Account",
-    metrics: [{ key: "paid", label: "Paid", kind: "decimal" }, { key: "payments", label: "Payments", kind: "int" }],
-    // Compiled from params:. The same descriptor shape a list page
-    // compiles from ui.filters, because it is the same filter bar.
-    params: [
-      {
-        field: "payment_date",
-        labelKey: "salary_payments.payment_date",
-        label: "Payment Date",
-        type: "date_range",
-      },
-      {
-        field: "employee",
-        labelKey: "salary_payments.employee",
-        label: "Employee",
-        type: "select",
-        optionsTable: "employees",
-        optionsLabelKey: "name",
-      },
-      {
-        field: "cash_account",
-        labelKey: "salary_payments.cash_account",
-        label: "Cash Account",
-        type: "select",
-        optionsTable: "cash_accounts",
-        optionsLabelKey: "name",
-      },
-    ],
-  },
   sales_by_customer: {
     name: "sales_by_customer",
     title: "Sales by Customer",
@@ -915,7 +841,7 @@ const DEFINITIONS = {
         label: "Product",
         type: "select",
         optionsTable: "products",
-        optionsLabelKey: "name",
+        optionsLabelKey: "display_name",
       },
     ],
     type: "bar",
@@ -975,7 +901,7 @@ const DEFINITIONS = {
         label: "Product",
         type: "select",
         optionsTable: "products",
-        optionsLabelKey: "name",
+        optionsLabelKey: "display_name",
       },
     ],
     type: "bar",
@@ -1025,7 +951,7 @@ const DEFINITIONS = {
         label: "Product",
         type: "select",
         optionsTable: "products",
-        optionsLabelKey: "name",
+        optionsLabelKey: "display_name",
       },
       {
         field: "warehouse",
@@ -1062,7 +988,7 @@ const DEFINITIONS = {
         label: "Product",
         type: "select",
         optionsTable: "products",
-        optionsLabelKey: "name",
+        optionsLabelKey: "display_name",
       },
       {
         field: "warehouse",
@@ -1104,7 +1030,7 @@ const DEFINITIONS = {
         label: "Product",
         type: "select",
         optionsTable: "products",
-        optionsLabelKey: "name",
+        optionsLabelKey: "display_name",
       },
     ],
     type: "donut",
@@ -1285,37 +1211,27 @@ export default function ReportView() {
         actions={
           <>
             {reportParams.length > 0 && (
-              <Button
-                variant={activeCount ? 'light' : 'default'}
-                leftSection={<IconFilter size={16} />}
-                onClick={() => setFiltersOpen((open) => !open)}
-              >
-                {t('ui.filters', 'Filters')}
-                {activeCount > 0 ? ` (${activeCount})` : ''}
-              </Button>
+              <FilterAction opened={filtersOpen} count={activeCount} onClick={() => setFiltersOpen((value) => !value)} />
             )}
-            <Button component={Link} to="/reports" variant="default" leftSection={<IconArrowLeft size={16} />}>
+
+            <PageActionsMenu>
+            <Menu.Item component={Link} to="/reports" leftSection={<IconArrowLeft size={16} />}>
               {t('ui.all_reports', 'All reports')}
-            </Button>
-            <Menu position="bottom-end">
-              <Menu.Target>
-                <Button variant="default" leftSection={<IconFileExport size={16} />} disabled={rows.length === 0}>
-                  {t('ui.export', 'Export')}
-                </Button>
-              </Menu.Target>
-              <Menu.Dropdown>
+            </Menu.Item>
                 {/* Fetched rather than linked: the session is a cookie
                     on the API's own origin, and a plain navigation to a
                     cross-origin URL does not carry a SameSite=Lax
                     cookie. The download would arrive as a 401 saved to
                     disk. */}
                 <Menu.Item
+                  disabled={rows.length === 0}
                   onClick={() => apiDownload(`/reports/${name}/export.csv${query}`)}
                   leftSection={<IconFileTypeCsv size={16} />}
                 >
                   {t('ui.csv', 'CSV')}
                 </Menu.Item>
                 <Menu.Item
+                  disabled={rows.length === 0}
                   onClick={() => apiDownload(`/reports/${name}/export.xlsx${query}`)}
                   leftSection={<IconFileSpreadsheet size={16} />}
                 >
@@ -1323,11 +1239,10 @@ export default function ReportView() {
                 </Menu.Item>
                 {/* No PDF writer. The browser has one, and it prints the
                     page it is looking at - which is the report. */}
-                <Menu.Item onClick={() => window.print()} leftSection={<IconPrinter size={16} />}>
+                <Menu.Item disabled={rows.length === 0} onClick={() => window.print()} leftSection={<IconPrinter size={16} />}>
                   {t('ui.print', 'Print')}
                 </Menu.Item>
-              </Menu.Dropdown>
-            </Menu>
+            </PageActionsMenu>
           </>
         }
       />

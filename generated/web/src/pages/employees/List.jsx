@@ -9,12 +9,12 @@ import {
   Badge,
   Box,
   Button,
+  Checkbox,
+  Modal,
   Group,
   Menu,
   Pagination,
   Paper,
-  ScrollArea,
-  SegmentedControl,
   Select,
   Skeleton,
   Stack,
@@ -26,38 +26,23 @@ import {
 } from '@mantine/core';
 import { useDebouncedValue } from '@mantine/hooks';
 import { IconAlertTriangle, IconArrowsSort, IconCheck, IconChevronDown, IconChevronUp, IconFileExport, IconFileSpreadsheet, IconFileTypeCsv, IconFilter, IconPlus, IconPrinter, IconRefresh, IconSearch, IconUsers, IconX } from '@tabler/icons-react';
-import { apiGet, apiPut, apiDownload } from '../../api/client.js';
+import { apiGet, apiPost, apiPut, apiDownload } from '../../api/client.js';
 import ImportButton from '../../components/ImportButton.jsx';
 import { notifications } from '@mantine/notifications';
 import { useListDefaults } from '../../hooks/useFieldDefaults.js';
 import FilterBar from '../../components/FilterBar.jsx';
-import ChipRow from '../../components/ChipRow.jsx';
 import { activeFilterCount, readFilters, resolvePeriods, writeFilters } from '../../api/listParams.js';
 import { formatInteger, formatValue } from '../../format.js';
 import { styleTokens } from '../../theme.js';
-import PageHeader from '../../components/PageHeader.jsx';
+import { IconFileImport as ImportActionIcon } from '@tabler/icons-react';
+import PageHeader, { PageActionsMenu, FilterAction } from '../../components/PageHeader.jsx';
 import EmptyState from '../../components/EmptyState.jsx';
 import RecordCard from '../../components/RecordCard.jsx';
 import { useMediaQuery } from '@mantine/hooks';
 import { useT } from '../../i18n.jsx';
-import ListSummary from '../../components/ListSummary.jsx';
 import { useAuth } from '../../auth/AuthContext.jsx';
 
 const PAGE_SIZES = ['25', '50', '100', '200'];
-
-// ui.summary: what the rows the filters select add up to.
-const SUMMARY = {
-  totals: [
-    { key: "salary_owed", labelKey: "employees.salary_owed", label: "Salary Owed", kind: "decimal" },
-    { key: "commission_due", labelKey: "employees.commission_due", label: "Commission Due", kind: "decimal" },
-    { key: "unpaid_sheets", labelKey: "employees.unpaid_sheets", label: "Unpaid Sheets", kind: "decimal" },
-    { key: "advance_balance", labelKey: "employees.advance_balance", label: "Advance Balance", kind: "decimal" },
-  ],
-  by: [
-  ],
-  balance: false,
-  opening: false,
-};
 const DEFAULT_PAGE_SIZE = 50;
 
 const COLUMNS = [
@@ -107,50 +92,6 @@ const COLUMNS = [
     fit: "nowrap",
   },
   {
-    key: "salary_owed",
-    // labelKey is what a translation overrides; label is the English
-    // text the schema produced, used when there is no translation.
-    labelKey: "employees.salary_owed",
-    label: "Salary Owed",
-    kind: "decimal",
-    numeric: true,
-    isLink: false,
-    fit: "nowrap",
-  },
-  {
-    key: "commission_due",
-    // labelKey is what a translation overrides; label is the English
-    // text the schema produced, used when there is no translation.
-    labelKey: "employees.commission_due",
-    label: "Commission Due",
-    kind: "decimal",
-    numeric: true,
-    isLink: false,
-    fit: "nowrap",
-  },
-  {
-    key: "unpaid_sheets",
-    // labelKey is what a translation overrides; label is the English
-    // text the schema produced, used when there is no translation.
-    labelKey: "employees.unpaid_sheets",
-    label: "Unpaid Sheets",
-    kind: "decimal",
-    numeric: true,
-    isLink: false,
-    fit: "nowrap",
-  },
-  {
-    key: "advance_balance",
-    // labelKey is what a translation overrides; label is the English
-    // text the schema produced, used when there is no translation.
-    labelKey: "employees.advance_balance",
-    label: "Advance Balance",
-    kind: "decimal",
-    numeric: true,
-    isLink: false,
-    fit: "nowrap",
-  },
-  {
     key: "is_delivery_worker",
     // labelKey is what a translation overrides; label is the English
     // text the schema produced, used when there is no translation.
@@ -178,9 +119,9 @@ const COLUMNS = [
 const CARD = {
   title: { key: "name", labelKey: "employees.name", label: "Name", kind: "string" },
   subtitle: { key: "position", labelKey: "employees.position", label: "Position", kind: "string" },
-  amount: { key: "salary_owed", labelKey: "employees.salary_owed", label: "Salary Owed", kind: "decimal" },
+  amount: { key: "pay_rate", labelKey: "employees.pay_rate", label: "Pay Rate", kind: "decimal" },
   tel: { key: "phone", labelKey: "employees.phone", label: "Phone", kind: "string" },
-  meta: [{ key: "pay_basis", labelKey: "employees.pay_basis", label: "Pay Basis", kind: "enum", enumValues: ["monthly", "weekly", "daily", "hourly"] }, { key: "commission_due", labelKey: "employees.commission_due", label: "Commission Due", kind: "decimal" }, { key: "is_delivery_worker", labelKey: "employees.is_delivery_worker", label: "Is Delivery Worker", kind: "boolean" }],
+  meta: [{ key: "pay_basis", labelKey: "employees.pay_basis", label: "Pay Basis", kind: "enum", enumValues: ["monthly", "weekly", "daily", "hourly"] }, { key: "is_delivery_worker", labelKey: "employees.is_delivery_worker", label: "Is Delivery Worker", kind: "boolean" }],
 };
 
 function SkeletonCards() {
@@ -197,12 +138,6 @@ const FILTERS = [
     label: "Pay Basis",
     type: "select",
     options: [{ value: "monthly", labelKey: "employees.pay_basis.monthly", label: "monthly" }, { value: "weekly", labelKey: "employees.pay_basis.weekly", label: "weekly" }, { value: "daily", labelKey: "employees.pay_basis.daily", label: "daily" }, { value: "hourly", labelKey: "employees.pay_basis.hourly", label: "hourly" }],
-  },
-  {
-    field: "owes_salary",
-    labelKey: "employees.owes_salary",
-    label: "Owes Salary",
-    type: "boolean",
   },
   {
     field: "is_delivery_worker",
@@ -235,23 +170,6 @@ function humanizeValue(value) {
   return s.charAt(0).toUpperCase() + s.slice(1);
 }
 
-// ui.views: tabs above the list, each the filter state it writes - the
-// same state the Filters panel keeps in the URL.
-const VIEWS = [
-  { key: 'v0', labelKey: "view.employees.Salary owed", label: "Salary owed", state: { "owes_salary": "true" }, isDefault: false },
-];
-
-// Which view the filters currently are, if any: every field the view sets
-// has its value, and nothing else is filtered.
-function activeView(state) {
-  const keys = Object.keys(state ?? {});
-  if (keys.length === 0) return 'all';
-  const view = VIEWS.find(
-    (v) => Object.keys(v.state).length === keys.length && keys.every((k) => JSON.stringify(v.state[k]) === JSON.stringify(state[k]))
-  );
-  return view ? view.key : null;
-}
-
 // `embedded` is set when this list is a tab of a hub page. It suppresses
 // the page header - the hub already drew one, and two stacked titles
 // make a tab look like a page inside a page - and nothing else. The
@@ -266,13 +184,13 @@ function activeView(state) {
 // fields the form offers.
 const IMPORT_FIELDS = [
   { key: "name", label: "Name", labelKey: "employees.name", kind: "string", required: true },
-  { key: "position", label: "Position", labelKey: "employees.position", kind: "string", required: false },
-  { key: "pay_basis", label: "Pay Basis", labelKey: "employees.pay_basis", kind: "enum", required: true, values: ["monthly", "weekly", "daily", "hourly"] },
   { key: "pay_rate", label: "Pay Rate", labelKey: "employees.pay_rate", kind: "decimal", required: true },
+  { key: "pay_basis", label: "Pay Basis", labelKey: "employees.pay_basis", kind: "enum", required: true, values: ["monthly", "weekly", "daily", "hourly"] },
+  { key: "hire_date", label: "Hire Date", labelKey: "employees.hire_date", kind: "date", required: false },
+  { key: "position", label: "Position", labelKey: "employees.position", kind: "string", required: false },
   { key: "phone", label: "Phone", labelKey: "employees.phone", kind: "string", required: false },
   { key: "is_delivery_worker", label: "Is Delivery Worker", labelKey: "employees.is_delivery_worker", kind: "boolean", required: false },
   { key: "active", label: "Active", labelKey: "employees.active", kind: "boolean", required: false },
-  { key: "hire_date", label: "Hire Date", labelKey: "employees.hire_date", kind: "date", required: false },
   { key: "code", label: "Code", labelKey: "employees.code", kind: "string", required: false },
   { key: "father_name", label: "Father Name", labelKey: "employees.father_name", kind: "string", required: false },
   { key: "note", label: "Note", labelKey: "employees.note", kind: "text", required: false },
@@ -283,6 +201,7 @@ export default function EmployeesList({ embedded = false, onOpen, onNew } = {}) 
   const navigate = useNavigate();
   const { user } = useAuth();
   const canCreate = user?.permissions?.employees?.create === 'true';
+  const canUpdate = user?.permissions?.employees?.update !== 'false';
   // The URL is the single source of truth for page, size, sort, search,
   // and filters - so a view survives a refresh, works as a shared link,
   // and can be handed straight to export and print.
@@ -292,13 +211,44 @@ export default function EmployeesList({ embedded = false, onOpen, onNew } = {}) 
   const perPage = Number(searchParams.get('per_page') ?? DEFAULT_PAGE_SIZE);
   const sortKey = searchParams.get('sort') ?? "name";
   const sortDir = searchParams.get('dir') ?? "asc";
+
+  // Selection exists only where this list does something to several rows
+  // at once. A checkbox column with no use is a column asking to be given
+  // one.
+  const [importOpen, setImportOpen] = useState(false);
+  const queryClient = useQueryClient();
+  const [bulkAction,setBulkAction] = useState(null);
+  const [bulkBusy,setBulkBusy] = useState(false);
+  const [bulkError,setBulkError] = useState('');
+  async function runBulk() {
+    setBulkBusy(true); setBulkError('');
+    try {
+      const result=await apiPost('/employees/bulk',{action:bulkAction,ids:selected});
+      setSelected([]); setBulkAction(null);
+      await queryClient.invalidateQueries();
+      notifications.show({color:'green',message:t('ui.bulk_complete','Updated {count} records',{count:result.affected})});
+    } catch(err) { setBulkError(err.message); }
+    finally { setBulkBusy(false); }
+  }
+  const [selected, setSelected] = useState([]);
+  const selecting = !onOpen;
+
+  // Leaving the archive, changing the page or narrowing the list drops
+  // the selection: ids the reader can no longer see are ids they can no
+  // longer have meant.
+  useEffect(() => {
+    setSelected([]);
+  }, [searchParams]);
+
+  function toggleRow(id) {
+    setSelected((prev) => (prev.includes(id) ? prev.filter((n) => n !== id) : [...prev, id]));
+  }
   const urlQuery = searchParams.get('q') ?? '';
   const filterState = readFilters(searchParams);
   const activeFilters = activeFilterCount(filterState);
   // The tab on screen is not counted as a filter somebody added.
-  const extraFilters = activeFilters - Object.keys(VIEWS.find((v) => v.key === activeView(filterState))?.state ?? {}).length;
+  const extraFilters = activeFilters;
   const [filtersOpen, setFiltersOpen] = useState(activeFilters > 0);
-  const currentView = activeView(filterState);
   // Phones get the stacked table - a card per row - and no minimum width
   // to scroll sideways across.
   const phone = useMediaQuery('(max-width: 48em)');
@@ -314,10 +264,10 @@ export default function EmployeesList({ embedded = false, onOpen, onNew } = {}) 
   }
 
   // The view a list opens on: the reader's own saved default, else the
-  // business's (Settings > Defaults), else the default tab - once, when
+  // business's (Settings > Defaults) - once, when
   // the URL says nothing else, so a link to a filtered list still means
   // what it says. A date saved as a period (Today) is today's dates.
-  const queryClient = useQueryClient();
+
   const { all: listDefaults, loading: listDefaultsLoading } = useListDefaults();
   const myDefault = listDefaults?.["employees"]?.mine ?? null;
   const businessDefault = listDefaults?.["employees"]?.business ?? null;
@@ -331,8 +281,6 @@ export default function EmployeesList({ embedded = false, onOpen, onNew } = {}) 
     const saved = myDefault ?? businessDefault;
     if (bare && saved) {
       setSearchParams(resolvePeriods(new URLSearchParams(saved)), { replace: true });
-    } else if (bare && VIEWS.some((v) => v.isDefault)) {
-      update((params) => writeFilters(params, VIEWS.find((v) => v.isDefault).state));
     } else {
       const fresh = resolvePeriods(new URLSearchParams(searchParams));
       if (fresh.toString() !== searchParams.toString()) setSearchParams(fresh, { replace: true });
@@ -401,7 +349,7 @@ export default function EmployeesList({ embedded = false, onOpen, onNew } = {}) 
   if (!query.get('sort')) query.set('sort', sortKey);
   if (!query.get('dir')) query.set('dir', sortDir);
 
-  const { data, isLoading, error } = useQuery({
+  const { data, isLoading, isFetching, error } = useQuery({
     queryKey: ["employees", query.toString()],
     queryFn: () => apiGet(`/employees?${query.toString()}`),
     // Not before the default view is known: the rows of an unfiltered
@@ -417,17 +365,6 @@ export default function EmployeesList({ embedded = false, onOpen, onNew } = {}) 
   const rows = data?.data ?? [];
   const total = data?.total ?? 0;
   const pageCount = Math.max(1, Math.ceil(total / perPage));
-
-  // The summary sums the filtered rows, so it takes the filters and none
-  // of the paging or sort - and keeps its own cache key, so turning a page
-  // does not refetch it.
-  const summaryParams = new URLSearchParams(searchParams);
-  for (const k of ['page', 'per_page', 'sort', 'dir']) summaryParams.delete(k);
-  const { data: summary } = useQuery({
-    queryKey: ["employees", 'summary', summaryParams.toString()],
-    queryFn: () => apiGet(`/employees/summary?${summaryParams.toString()}`),
-    placeholderData: keepPreviousData,
-  });
 
   const [exporting, setExporting] = useState(null);
 
@@ -479,6 +416,12 @@ export default function EmployeesList({ embedded = false, onOpen, onNew } = {}) 
 
   return (
     <Stack gap="md">
+      <Modal opened={!!bulkAction} onClose={()=>{if(!bulkBusy)setBulkAction(null);}} title={t('ui.confirm_bulk','Confirm bulk action')} centered>
+        <Stack><Text>{t('ui.bulk_confirmation','Apply {action} to {count} selected records? The entire selection must pass validation.',{action:bulkAction,count:selected.length})}</Text>
+          {bulkError&&<Text c="red" role="alert">{bulkError}</Text>}
+          <Group justify="flex-end"><Button variant="default" disabled={bulkBusy} onClick={()=>setBulkAction(null)}>{t('ui.cancel','Cancel')}</Button><Button color={bulkAction==='delete'?'red':undefined} loading={bulkBusy} onClick={runBulk}>{t('ui.confirm','Confirm')}</Button></Group>
+        </Stack>
+      </Modal>
       <PageHeader
         embedded={embedded}
         title={title}
@@ -488,82 +431,41 @@ export default function EmployeesList({ embedded = false, onOpen, onNew } = {}) 
         subtitle={undefined}
         actions={
           <>
+            {selected.length > 0 && <Text size="sm" c="dimmed">{selected.length} {t('ui.selected', 'selected')}</Text>}
             {phone && (
               <ActionIcon variant={searchOpen || search ? 'light' : 'default'} size="lg" onClick={() => setSearchOpen((o) => !o)} aria-label={t('ui.search', 'Search')}>
                 <IconSearch size={18} />
               </ActionIcon>
             )}
-            <Button
-              variant={extraFilters > 0 ? 'light' : 'default'}
-              leftSection={<IconFilter size={16} />}
-              onClick={() => setFiltersOpen((o) => !o)}
-            >
-              {t('ui.filters', 'Filters')}
-              {extraFilters > 0 ? ` (${extraFilters})` : ''}
-            </Button>
-            {!pickerOrTab && (
-              <Menu position="bottom-end">
-                <Menu.Target>
-                  <Button variant={myDefault || businessDefault ? 'light' : 'default'}>{t('ui.default_view', 'Default view')}</Button>
-                </Menu.Target>
-                <Menu.Dropdown>
-                  <Menu.Label>{t('ui.default_view_hint', 'Open this list with these filters and this sort')}</Menu.Label>
-                  <Menu.Item onClick={() => saveListDefault('mine')}>{t('ui.default_view_mine', 'Save as my default')}</Menu.Item>
-                  {manageDefaults && <Menu.Item onClick={() => saveListDefault('business')}>{t('ui.default_view_everyone', 'Save as default for everyone')}</Menu.Item>}
-                  {myDefault && (
-                    <Menu.Item onClick={() => saveListDefault('mine', true)}>
-                      {businessDefault ? t('ui.default_view_reset', 'Back to the business default') : t('ui.default_view_forget', 'Forget my default')}
-                    </Menu.Item>
-                  )}
-                  {manageDefaults && businessDefault && (
-                    <Menu.Item color="red" onClick={() => saveListDefault('business', true)}>
-                      {t('ui.default_view_clear_all', "Clear everyone's default")}
-                    </Menu.Item>
-                  )}
-                </Menu.Dropdown>
-              </Menu>
-            )}
-            <Menu position="bottom-end">
-              <Menu.Target>
-                <Button
-                  variant="default"
-                  leftSection={<IconFileExport size={16} />}
-                  loading={exporting !== null}
-                  disabled={total === 0}
-                >
-                  {t('ui.export', 'Export')}
-                </Button>
-              </Menu.Target>
-              <Menu.Dropdown>
-                <Menu.Label>
-                  {total.toLocaleString()} {total === 1 ? t('ui.row', 'row') : t('ui.rows', 'rows')}
-                  {isFiltered ? ` (${t('ui.filtered', 'filtered')})` : ''}
-                </Menu.Label>
-                <Menu.Item leftSection={<IconFileTypeCsv size={16} />} onClick={() => exportAs('csv')}>
-                  {t('ui.csv', 'CSV')}
-                </Menu.Item>
-                <Menu.Item leftSection={<IconFileSpreadsheet size={16} />} onClick={() => exportAs('xlsx')}>
-                  {t('ui.excel', 'Excel')}
-                </Menu.Item>
-              </Menu.Dropdown>
-            </Menu>
-
-            {/* The current filters go along, so the printed sheet is the
-                view on screen rather than the whole table. */}
-            <Tooltip label={t('ui.print', 'Print')}>
-              <Button
-                component={Link}
-                to={`/employees/print?${printParams(searchParams)}`}
-                target="_blank"
-                variant="default"
-                px="sm"
-                disabled={total === 0}
-                aria-label={t('ui.print', 'Print')}
-              >
-                <IconPrinter size={16} />
-              </Button>
-            </Tooltip>
-            {canCreate && !embedded && <ImportButton table="employees" fields={IMPORT_FIELDS} />}
+            <FilterAction opened={filtersOpen} count={extraFilters} onClick={() => setFiltersOpen((value) => !value)} />
+            <PageActionsMenu loading={exporting !== null}>
+              {selected.length > 0 && <>
+                <Menu.Label>{selected.length} {t('ui.selected', 'selected')}</Menu.Label>
+                {!onOpen && <>
+                  {user?.permissions?.employees?.delete !== 'false' && <Menu.Item color="red" onClick={() => { setBulkError(''); setBulkAction('delete'); }}>{t('ui.delete_selected', 'Delete selected')}</Menu.Item>}
+                  {canUpdate && <>
+                    <Menu.Item onClick={() => { setBulkError(''); setBulkAction('activate'); }}>{t('ui.activate', 'Activate')}</Menu.Item>
+                    <Menu.Item onClick={() => { setBulkError(''); setBulkAction('deactivate'); }}>{t('ui.deactivate', 'Deactivate')}</Menu.Item>
+                  </>}
+                </>}
+                <Menu.Item onClick={() => setSelected([])}>{t('ui.clear_selection', 'Clear selection')}</Menu.Item>
+                <Menu.Divider />
+              </>}
+              {canCreate && !embedded && <Menu.Item leftSection={<ImportActionIcon size={16} />} onClick={() => setImportOpen(true)}>{t('ui.import', 'Import')}</Menu.Item>}
+              <Menu.Item leftSection={<IconPrinter size={16} />} component={Link} to={`/employees/print?${printParams(searchParams)}`} target="_blank" disabled={total === 0}>{t('ui.print', 'Print')}</Menu.Item>
+              <Menu.Divider />
+              <Menu.Label>{t('ui.export', 'Export')}{exporting ? '…' : ''}</Menu.Label>
+              <Menu.Item leftSection={<IconFileTypeCsv size={16} />} disabled={total === 0 || exporting !== null} onClick={() => exportAs('csv')}>{t('ui.csv', 'CSV')}</Menu.Item>
+              <Menu.Item leftSection={<IconFileSpreadsheet size={16} />} disabled={total === 0 || exporting !== null} onClick={() => exportAs('xlsx')}>{t('ui.excel', 'Excel')}</Menu.Item>
+              {!pickerOrTab && <>
+                <Menu.Divider />
+                <Menu.Label>{t('ui.default_view', 'Default view')}</Menu.Label>
+                <Menu.Item onClick={() => saveListDefault('mine')}>{t('ui.default_view_mine', 'Save as my default')}</Menu.Item>
+                {manageDefaults && <Menu.Item onClick={() => saveListDefault('business')}>{t('ui.default_view_everyone', 'Save as default for everyone')}</Menu.Item>}
+                {myDefault && <Menu.Item onClick={() => saveListDefault('mine', true)}>{businessDefault ? t('ui.default_view_reset', 'Back to the business default') : t('ui.default_view_forget', 'Forget my default')}</Menu.Item>}
+                {manageDefaults && businessDefault && <Menu.Item color="red" onClick={() => saveListDefault('business', true)}>{t('ui.default_view_clear_all', "Clear everyone's default")}</Menu.Item>}
+              </>}
+            </PageActionsMenu>
             {canCreate && (
               <Button
                 {...(onNew ? { onClick: onNew } : { component: Link, to: '/employees/new' })}
@@ -575,6 +477,7 @@ export default function EmployeesList({ embedded = false, onOpen, onNew } = {}) 
           </>
         }
       />
+      <ImportButton table="employees" fields={IMPORT_FIELDS} opened={importOpen} onClose={() => setImportOpen(false)} hideTrigger />
 
       {(!phone || searchOpen || search) && (
       <TextInput
@@ -595,39 +498,16 @@ export default function EmployeesList({ embedded = false, onOpen, onNew } = {}) 
       />
       )}
 
-      {!phone && (
-      <ScrollArea type="never">
-        <SegmentedControl
-          value={currentView ?? ''}
-          onChange={(key) =>
-            update((params) => writeFilters(params, key === 'all' ? {} : VIEWS.find((v) => v.key === key)?.state ?? {}))
-          }
-          data={[
-            { value: 'all', label: t('ui.all', 'All') },
-            ...VIEWS.map((v) => ({ value: v.key, label: t(v.labelKey, v.label) })),
-          ]}
-        />
-      </ScrollArea>
-      )}
-      {phone && (
-        <ChipRow
-          views={[{ key: 'all', label: t('ui.all', 'All') }, ...VIEWS.map((v) => ({ key: v.key, label: t(v.labelKey, v.label), color: v.color }))]}
-          activeView={currentView}
-          onView={(key) => update((params) => writeFilters(params, key === 'all' ? {} : VIEWS.find((v) => v.key === key)?.state ?? {}))}
-        />
-      )}
-
       <FilterBar
         filters={FILTERS}
         opened={filtersOpen}
         onClose={() => setFiltersOpen(false)}
         state={filterState}
-        viewState={VIEWS.find((v) => v.key === currentView)?.state}
         onChange={(next) => update((params) => writeFilters(params, next))}
         onClear={() => update((params) => writeFilters(params, {}))}
       />
 
-      {phone && (
+      {phone && !selecting && (
         <Stack gap={8} className="record-cards">
           {isLoading ? (
             <SkeletonCards />
@@ -644,19 +524,32 @@ export default function EmployeesList({ embedded = false, onOpen, onNew } = {}) 
           )}
         </Stack>
       )}
-      {!(phone) && (
+      {!(phone && !selecting) && (
       <Paper {...styleTokens.surface} p={0} style={{ overflow: 'hidden' }}>
         <Table.ScrollContainer minWidth={phone ? 0 : 640} className="thin-scroll">
           <Table {...styleTokens.table} className="data-table stack-table" data-head={styleTokens.table.head} stickyHeader>
             <Table.Thead>
               <Table.Tr>
+                {selecting && (
+                  <Table.Th w={40}>
+                    <Checkbox
+                      disabled={isFetching || bulkBusy}
+                      aria-label={t('ui.select_page', 'Select this page')}
+                      checked={rows.length > 0 && selected.length === rows.length}
+                      indeterminate={selected.length > 0 && selected.length < rows.length}
+                      onChange={(e) =>
+                        setSelected(e.currentTarget.checked ? rows.map((r) => r.id) : [])
+                      }
+                    />
+                  </Table.Th>
+                )}
                 {COLUMNS.map((col, i) => (
                   <Table.Th
                     key={col.key}
                     className="sortable-th"
                     ta={col.numeric ? 'end' : undefined}
                     data-fit={col.fit || undefined}
-                    data-pin={(i === 0) || undefined}
+                    data-pin={(i === 0 && !selecting) || undefined}
                     title={t(col.labelKey, col.label)}
                     onClick={() => toggleSort(col.key)}
                   >
@@ -673,7 +566,7 @@ export default function EmployeesList({ embedded = false, onOpen, onNew } = {}) 
                 <SkeletonRows />
               ) : rows.length === 0 ? (
                 <Table.Tr>
-                  <Table.Td colSpan={COLUMNS.length} p={0}>
+                  <Table.Td colSpan={COLUMNS.length + (selecting ? 1 : 0)} p={0}>
                     <EmptyState
                       filtered={isFiltered}
                       onClear={isFiltered ? clearAll : undefined}
@@ -712,6 +605,16 @@ export default function EmployeesList({ embedded = false, onOpen, onNew } = {}) 
                     className="row-clickable"
                     onClick={() => navigate(`/employees/${row.id}`)}
                   >
+                    {selecting && (
+                      <Table.Td onClick={(e) => e.stopPropagation()}>
+                        <Checkbox
+                      disabled={isFetching || bulkBusy}
+                          aria-label={t('ui.select_row', 'Select')}
+                          checked={selected.includes(row.id)}
+                          onChange={() => toggleRow(row.id)}
+                        />
+                      </Table.Td>
+                    )}
                     {COLUMNS.map((col, i) => (
                       <Table.Td
                         key={col.key}
@@ -719,7 +622,7 @@ export default function EmployeesList({ embedded = false, onOpen, onNew } = {}) 
                         data-col
                         data-title={i === 0 || undefined}
                         data-fit={col.fit || undefined}
-                        data-pin={(i === 0) || undefined}
+                        data-pin={(i === 0 && !selecting) || undefined}
                         data-label={t(col.labelKey, col.label)}
                       >
                         <Cell row={row} col={col} onOpen={onOpen} />
@@ -763,7 +666,6 @@ export default function EmployeesList({ embedded = false, onOpen, onNew } = {}) 
         )}
       </Group>
       )}
-      {total > 0 && <ListSummary spec={SUMMARY} data={summary} />}
 
       {/* @custom:start(page) */}
       {/* Extra content for this page goes here; preserved on regeneration. */}
@@ -828,13 +730,13 @@ function Cell({ row, col, onOpen }) {
   if (col.isLink) {
     if (onOpen) {
       return (
-        <Anchor component="button" type="button" onClick={() => onOpen(row)} fw={500} ta="start">
+        <Anchor component="button" type="button" onClick={event => { event.stopPropagation(); onOpen(row); }} fw={500} ta="start">
           {text || `#${row.id}`}
         </Anchor>
       );
     }
     return (
-      <Anchor component={Link} to={`/employees/${row.id}`} fw={500}>
+      <Anchor component={Link} to={`/employees/${row.id}`} onClick={event => event.stopPropagation()} fw={500}>
         {text || `#${row.id}`}
       </Anchor>
     );

@@ -281,7 +281,7 @@
         "is_default INTEGER DEFAULT 0",
         "kind TEXT CHECK(kind IN ('cash', 'bank', 'sarafi')) NOT NULL DEFAULT 'cash'",
         "name TEXT NOT NULL UNIQUE",
-        "opening_balance REAL CHECK(opening_balance \u003e= 0) DEFAULT 0",
+        "opening_balance REAL DEFAULT 0",
         "opening_rate REAL CHECK(opening_rate \u003e= 0) DEFAULT 1",
         "phone TEXT",
         "company_id INTEGER NOT NULL REFERENCES companies(id)",
@@ -344,6 +344,7 @@
         "amount REAL CHECK(amount \u003e= 0) NOT NULL",
         "amount_base REAL DEFAULT 0",
         "currency TEXT CHECK(currency IN ('AFN', 'USD')) NOT NULL DEFAULT 'AFN'",
+        "direction TEXT CHECK(direction IN ('receive', 'send')) NOT NULL DEFAULT 'receive'",
         "exchange_rate REAL CHECK(exchange_rate \u003e= 0) DEFAULT 1",
         "method TEXT CHECK(method IN ('cash', 'bank_transfer', 'hawala', 'cheque')) NOT NULL DEFAULT 'cash'",
         "note TEXT",
@@ -463,17 +464,36 @@
         "customer_phone TEXT",
         "exchange_rate REAL CHECK(exchange_rate \u003e= 0) DEFAULT 1",
         "factor_date TEXT",
-        "factor_no TEXT NOT NULL",
+        "factor_no TEXT",
         "method TEXT CHECK(method IN ('cash', 'bank_transfer', 'hawala', 'cheque')) NOT NULL DEFAULT 'cash'",
         "note TEXT",
         "payment_date TEXT NOT NULL",
         "receipt_no TEXT NOT NULL",
         "ref_no TEXT",
         "cash_account_id INTEGER REFERENCES cash_accounts(id) ON DELETE RESTRICT",
+        "sale_id INTEGER REFERENCES sales(id) ON DELETE RESTRICT",
         "company_id INTEGER NOT NULL REFERENCES companies(id)",
         "created_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime'))",
         "updated_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime'))",
         "UNIQUE (company_id, receipt_no)"
+      ],
+      "timestamps": true
+    },
+    {
+      "name": "payroll_events",
+      "lines": [
+        "id INTEGER PRIMARY KEY AUTOINCREMENT",
+        "amount REAL CHECK(amount \u003e= 0) NOT NULL",
+        "applied REAL CHECK(applied \u003e= 0) NOT NULL DEFAULT 0",
+        "event_date TEXT NOT NULL",
+        "event_key TEXT NOT NULL UNIQUE",
+        "kind TEXT CHECK(kind IN ('accrual', 'commission', 'payment')) NOT NULL",
+        "note TEXT",
+        "cash_account_id INTEGER REFERENCES cash_accounts(id) ON DELETE RESTRICT",
+        "employee_id INTEGER NOT NULL REFERENCES employees(id) ON DELETE RESTRICT",
+        "company_id INTEGER NOT NULL REFERENCES companies(id)",
+        "created_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime'))",
+        "updated_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime'))"
       ],
       "timestamps": true
     },
@@ -496,6 +516,21 @@
         "created_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime'))",
         "updated_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime'))",
         "UNIQUE (payroll_id, employee_id)"
+      ],
+      "timestamps": true
+    },
+    {
+      "name": "payroll_terms",
+      "lines": [
+        "id INTEGER PRIMARY KEY AUTOINCREMENT",
+        "effective_date TEXT NOT NULL",
+        "pay_basis TEXT CHECK(pay_basis IN ('daily', 'weekly', 'monthly', 'hourly')) NOT NULL",
+        "rate REAL CHECK(rate \u003e= 0) NOT NULL",
+        "employee_id INTEGER NOT NULL REFERENCES employees(id) ON DELETE RESTRICT",
+        "company_id INTEGER NOT NULL REFERENCES companies(id)",
+        "created_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime'))",
+        "updated_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime'))",
+        "UNIQUE (employee_id, effective_date)"
       ],
       "timestamps": true
     },
@@ -556,7 +591,7 @@
         "thickness_mm REAL CHECK(thickness_mm \u003e= 0)",
         "third_price REAL CHECK(third_price \u003e= 0) DEFAULT 0",
         "brand_id INTEGER REFERENCES brands(id) ON DELETE RESTRICT",
-        "category_id INTEGER REFERENCES product_categories(id) ON DELETE RESTRICT",
+        "category_id INTEGER NOT NULL REFERENCES product_categories(id) ON DELETE RESTRICT",
         "default_warehouse_id INTEGER REFERENCES warehouses(id) ON DELETE RESTRICT",
         "half_product_id INTEGER REFERENCES products(id) ON DELETE RESTRICT",
         "sheet_id INTEGER REFERENCES products(id) ON DELETE RESTRICT",
@@ -1002,6 +1037,7 @@
         "entry_date TEXT NOT NULL",
         "percent REAL DEFAULT 0",
         "quantity REAL DEFAULT 0",
+        "transferred INTEGER DEFAULT 0",
         "employee_id INTEGER REFERENCES employees(id) ON DELETE RESTRICT",
         "payroll_line_id INTEGER REFERENCES payroll_lines(id) ON DELETE SET NULL",
         "product_id INTEGER REFERENCES products(id) ON DELETE RESTRICT",

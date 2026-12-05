@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { useQueries } from '@tanstack/react-query';
 import { apiGet } from './api/client.js';
 import { writeFilters } from './api/listParams.js';
-import { Link, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
+import { Link, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import {
   ActionIcon,
   AppShell,
@@ -15,6 +15,7 @@ import {
   Group,
   Image,
   Collapse,
+  Drawer,
   Menu,
   ScrollArea,
   Stack,
@@ -25,8 +26,8 @@ import {
   useComputedColorScheme,
   useMantineColorScheme,
 } from '@mantine/core';
-import { useDisclosure } from '@mantine/hooks';
-import { IconArrowsExchange, IconAward, IconBook, IconBox, IconBuilding, IconBuildingCommunity, IconBuildingFactory2, IconBuildingWarehouse, IconCalculator, IconCalendar, IconCash, IconCashBanknote, IconCashRegister, IconChartBar, IconCheck, IconChevronDown, IconChevronRight, IconDashboard, IconDatabase, IconDownload, IconFileAnalytics, IconFileInvoice, IconHistory, IconLanguage, IconLayoutSidebar, IconLayoutSidebarRight, IconListDetails, IconLogout, IconMenu2, IconMoon, IconPackage, IconPlus, IconReceipt, IconReceipt2, IconReceiptRefund, IconRuler, IconSearch, IconSettings, IconShare, IconShoppingCart, IconStack2, IconSun, IconTags, IconTools, IconTransfer, IconTruckDelivery, IconTruckLoading, IconUserCheck, IconUserCircle, IconUsers, IconWallet, IconX } from '@tabler/icons-react';
+import { useDisclosure, useMediaQuery } from '@mantine/hooks';
+import { IconArrowsExchange, IconAward, IconBook, IconBox, IconBuilding, IconBuildingCommunity, IconBuildingFactory2, IconBuildingWarehouse, IconCalculator, IconCalendar, IconCash, IconCashBanknote, IconCashRegister, IconChartBar, IconCheck, IconChevronDown, IconChevronRight, IconDashboard, IconDatabase, IconDownload, IconFileAnalytics, IconFileInvoice, IconHistory, IconLanguage, IconLayoutSidebar, IconLayoutSidebarRight, IconLogout, IconMenu2, IconMoon, IconPackage, IconPlus, IconReceipt, IconReceipt2, IconReceiptRefund, IconRuler, IconSearch, IconSettings, IconShare, IconShoppingCart, IconStack2, IconSun, IconTags, IconTransfer, IconTruckDelivery, IconTruckLoading, IconUserCircle, IconUsers, IconWallet, IconX } from '@tabler/icons-react';
 import CommandPalette from './components/CommandPalette.jsx';
 import PullToRefresh from './components/PullToRefresh.jsx';
 import NotificationBell from './components/NotificationBell.jsx';
@@ -34,6 +35,7 @@ import NotificationsPage from './pages/Notifications.jsx';
 import { GuideButton } from './components/Guide.jsx';
 import CompanySwitcher from './components/CompanySwitcher.jsx';
 import { InstallBanner, InstallMenuItem } from './components/InstallApp.jsx';
+import { NavigationProvider, NavigationTrail } from './components/PageHeader.jsx';
 import { accentVars, styleTokens } from './theme.js';
 import { LANGUAGES, useLanguage, useT } from './i18n.jsx';
 import { setPref, usePrefs } from './prefs.js';
@@ -46,7 +48,6 @@ import Audit from './pages/Audit.jsx';
 import Accounting from './pages/Accounting.jsx';
 import Dashboard from './pages/Dashboard.jsx';
 import Reports from './pages/Reports.jsx';
-import DocumentLinesPage from './pages/hubs/document_lines.jsx';
 import LedgersPage from './pages/hubs/ledgers.jsx';
 import ReferencesPage from './pages/hubs/references.jsx';
 import { useAuth } from './auth/AuthContext.jsx';
@@ -80,16 +81,13 @@ import CustomersList from './pages/customers/List.jsx';
 import CustomersDetail from './pages/customers/Detail.jsx';
 import CustomersForm from './pages/customers/Form.jsx';
 import CustomersListPrint from './pages/customers/ListPrint.jsx';
-import EmployeesList from './pages/employees/List.jsx';
+import Payroll from './pages/employees/Payroll.jsx';
 import EmployeesDetail from './pages/employees/Detail.jsx';
 import EmployeesForm from './pages/employees/Form.jsx';
 import EmployeesListPrint from './pages/employees/ListPrint.jsx';
 import ExpenseHeadsList from './pages/expense_heads/List.jsx';
 import ExpenseHeadsForm from './pages/expense_heads/Form.jsx';
 import ExpenseHeadsListPrint from './pages/expense_heads/ListPrint.jsx';
-import ExpenseLinesList from './pages/expense_lines/List.jsx';
-import ExpenseLinesForm from './pages/expense_lines/Form.jsx';
-import ExpenseLinesListPrint from './pages/expense_lines/ListPrint.jsx';
 import ExpensesList from './pages/expenses/List.jsx';
 import ExpensesDocument from './pages/expenses/Document.jsx';
 import ExpensesListPrint from './pages/expenses/ListPrint.jsx';
@@ -98,25 +96,12 @@ import FactorPaymentsList from './pages/factor_payments/List.jsx';
 import FactorPaymentsForm from './pages/factor_payments/Form.jsx';
 import FactorPaymentsListPrint from './pages/factor_payments/ListPrint.jsx';
 import FactorPaymentsPrintReceipt from './pages/factor_payments/PrintReceipt.jsx';
-import PayrollLinesList from './pages/payroll_lines/List.jsx';
-import PayrollLinesForm from './pages/payroll_lines/Form.jsx';
-import PayrollLinesListPrint from './pages/payroll_lines/ListPrint.jsx';
-import PayrollsList from './pages/payrolls/List.jsx';
-import PayrollsDocument from './pages/payrolls/Document.jsx';
-import PayrollsListPrint from './pages/payrolls/ListPrint.jsx';
-import PayrollsPrintPayroll from './pages/payrolls/PrintPayroll.jsx';
 import ProductCategoriesList from './pages/product_categories/List.jsx';
 import ProductCategoriesForm from './pages/product_categories/Form.jsx';
 import ProductCategoriesListPrint from './pages/product_categories/ListPrint.jsx';
 import ProductsList from './pages/products/List.jsx';
 import ProductsForm from './pages/products/Form.jsx';
 import ProductsListPrint from './pages/products/ListPrint.jsx';
-import PurchaseLinesList from './pages/purchase_lines/List.jsx';
-import PurchaseLinesForm from './pages/purchase_lines/Form.jsx';
-import PurchaseLinesListPrint from './pages/purchase_lines/ListPrint.jsx';
-import PurchaseReturnLinesList from './pages/purchase_return_lines/List.jsx';
-import PurchaseReturnLinesForm from './pages/purchase_return_lines/Form.jsx';
-import PurchaseReturnLinesListPrint from './pages/purchase_return_lines/ListPrint.jsx';
 import PurchaseReturnsList from './pages/purchase_returns/List.jsx';
 import PurchaseReturnsDocument from './pages/purchase_returns/Document.jsx';
 import PurchaseReturnsListPrint from './pages/purchase_returns/ListPrint.jsx';
@@ -125,27 +110,10 @@ import PurchasesList from './pages/purchases/List.jsx';
 import PurchasesDocument from './pages/purchases/Document.jsx';
 import PurchasesListPrint from './pages/purchases/ListPrint.jsx';
 import PurchasesPrintPurchase from './pages/purchases/PrintPurchase.jsx';
-import SalaryAdvancesList from './pages/salary_advances/List.jsx';
-import SalaryAdvancesForm from './pages/salary_advances/Form.jsx';
-import SalaryAdvancesListPrint from './pages/salary_advances/ListPrint.jsx';
-import SalaryAdvancesPrintVoucher from './pages/salary_advances/PrintVoucher.jsx';
-import SalaryPaymentsList from './pages/salary_payments/List.jsx';
-import SalaryPaymentsForm from './pages/salary_payments/Form.jsx';
-import SalaryPaymentsListPrint from './pages/salary_payments/ListPrint.jsx';
-import SalaryPaymentsPrintVoucher from './pages/salary_payments/PrintVoucher.jsx';
 import SaleDeliveriesList from './pages/sale_deliveries/List.jsx';
 import SaleDeliveriesDocument from './pages/sale_deliveries/Document.jsx';
 import SaleDeliveriesListPrint from './pages/sale_deliveries/ListPrint.jsx';
 import SaleDeliveriesPrintNote from './pages/sale_deliveries/PrintNote.jsx';
-import SaleDeliveryLinesList from './pages/sale_delivery_lines/List.jsx';
-import SaleDeliveryLinesForm from './pages/sale_delivery_lines/Form.jsx';
-import SaleDeliveryLinesListPrint from './pages/sale_delivery_lines/ListPrint.jsx';
-import SaleLinesList from './pages/sale_lines/List.jsx';
-import SaleLinesForm from './pages/sale_lines/Form.jsx';
-import SaleLinesListPrint from './pages/sale_lines/ListPrint.jsx';
-import SaleReturnLinesList from './pages/sale_return_lines/List.jsx';
-import SaleReturnLinesForm from './pages/sale_return_lines/Form.jsx';
-import SaleReturnLinesListPrint from './pages/sale_return_lines/ListPrint.jsx';
 import SaleReturnsList from './pages/sale_returns/List.jsx';
 import SaleReturnsDocument from './pages/sale_returns/Document.jsx';
 import SaleReturnsListPrint from './pages/sale_returns/ListPrint.jsx';
@@ -159,18 +127,12 @@ import StockEntriesList from './pages/stock_entries/List.jsx';
 import StockEntriesDocument from './pages/stock_entries/Document.jsx';
 import StockEntriesListPrint from './pages/stock_entries/ListPrint.jsx';
 import StockEntriesPrintNote from './pages/stock_entries/PrintNote.jsx';
-import StockEntryLinesList from './pages/stock_entry_lines/List.jsx';
-import StockEntryLinesForm from './pages/stock_entry_lines/Form.jsx';
-import StockEntryLinesListPrint from './pages/stock_entry_lines/ListPrint.jsx';
 import StockItemsList from './pages/stock_items/List.jsx';
 import StockItemsForm from './pages/stock_items/Form.jsx';
 import StockItemsListPrint from './pages/stock_items/ListPrint.jsx';
 import StockMovesList from './pages/stock_moves/List.jsx';
 import StockMovesForm from './pages/stock_moves/Form.jsx';
 import StockMovesListPrint from './pages/stock_moves/ListPrint.jsx';
-import StockTransferLinesList from './pages/stock_transfer_lines/List.jsx';
-import StockTransferLinesForm from './pages/stock_transfer_lines/Form.jsx';
-import StockTransferLinesListPrint from './pages/stock_transfer_lines/ListPrint.jsx';
 import StockTransfersList from './pages/stock_transfers/List.jsx';
 import StockTransfersDocument from './pages/stock_transfers/Document.jsx';
 import StockTransfersListPrint from './pages/stock_transfers/ListPrint.jsx';
@@ -192,12 +154,6 @@ import UnitsListPrint from './pages/units/ListPrint.jsx';
 import WarehousesList from './pages/warehouses/List.jsx';
 import WarehousesForm from './pages/warehouses/Form.jsx';
 import WarehousesListPrint from './pages/warehouses/ListPrint.jsx';
-import WorkerCommissionsList from './pages/worker_commissions/List.jsx';
-import WorkerCommissionsForm from './pages/worker_commissions/Form.jsx';
-import WorkerCommissionsListPrint from './pages/worker_commissions/ListPrint.jsx';
-import WorkerSettlementLinesList from './pages/worker_settlement_lines/List.jsx';
-import WorkerSettlementLinesForm from './pages/worker_settlement_lines/Form.jsx';
-import WorkerSettlementLinesListPrint from './pages/worker_settlement_lines/ListPrint.jsx';
 import WorkerSettlementsList from './pages/worker_settlements/List.jsx';
 import WorkerSettlementsDocument from './pages/worker_settlements/Document.jsx';
 import WorkerSettlementsListPrint from './pages/worker_settlements/ListPrint.jsx';
@@ -271,12 +227,7 @@ const NAV_SECTIONS = [
     Icon: IconUsers,
     collapsed: false,
     items: [
-      { path: "/payroll_lines", label: "Payroll Lines", labelKey: "payroll_lines", table: "payroll_lines", color: "grape", Icon: IconUserCheck },
-      { path: "/salary_payments", label: "Salary Payments", labelKey: "salary_payments", table: "salary_payments", color: "grape", Icon: IconCash },
-      { path: "/payrolls", label: "Payrolls", labelKey: "payrolls", table: "payrolls", color: "grape", Icon: IconReceipt },
-      { path: "/salary_advances", label: "Salary Advances", labelKey: "salary_advances", table: "salary_advances", color: "grape", Icon: IconCashBanknote },
-      { path: "/employees", label: "Employees", labelKey: "employees", table: "employees", color: "grape", Icon: IconUsers },
-      { path: "/worker_commissions", label: "Worker Commissions", labelKey: "worker_commissions", table: "worker_commissions", color: "grape", Icon: IconTools },
+      { path: "/employees", label: "Employees", labelKey: "employees", table: "payroll_lines", color: "grape", Icon: IconUsers },
     ],
   },
   {
@@ -288,7 +239,6 @@ const NAV_SECTIONS = [
       { path: "/accounting", label: "Accounting", labelKey: "ui.accounting", table: "", area: "accounting", color: "brand", Icon: IconCalculator },
       { path: "/pages/ledgers", label: "Ledgers", labelKey: "ledgers", table: "", color: "blue", Icon: IconFileAnalytics },
       { path: "/pages/references", label: "References", labelKey: "references", table: "", color: "gray", Icon: IconDatabase },
-      { path: "/pages/document_lines", label: "Document lines", labelKey: "document_lines", table: "", color: "gray", Icon: IconListDetails },
       { path: "/audit", label: "Audit log", labelKey: "ui.audit", table: "", area: "audit", color: "brand", Icon: IconHistory },
       { path: "/settings", label: "Settings", labelKey: "ui.settings", table: "", color: "brand", Icon: IconSettings },
       { path: "/settings/users", label: "Users", labelKey: "ui.users", table: "users", color: "brand", Icon: IconUsers },
@@ -441,10 +391,6 @@ function writeStored(key, value) {
     // Storage disabled: the nav still works, it just forgets.
   }
 }
-
-function defaultOpen(label) {
-  return !NAV_SECTIONS.find((section) => section.label === label)?.collapsed;
-}
 // The "+ New" button and its menu. A role sees what it may create; a
 // group it can start nothing in is not drawn, and with nothing at all
 // there is no button.
@@ -522,6 +468,7 @@ function NavLinkItem({ item, active, onNavigate, rail }) {
       data-rail={rail || undefined}
       style={accentVars(item.color, 'nav')}
       aria-label={rail ? label : undefined}
+      aria-current={active ? 'page' : undefined}
     >
       <Group gap="sm" wrap="nowrap">
         {item.Icon &&
@@ -556,23 +503,50 @@ function NavLinkItem({ item, active, onNavigate, rail }) {
 // heading is also not collapsible, because the heading is the control.
 function NavSection({ section, isActive, onNavigate, rail, openState, onToggle }) {
   const t = useT();
+  const [flyoutOpen, setFlyoutOpen] = useState(false);
+  const [localOpen, setLocalOpen] = useState(undefined);
   const showLabel = section.label && styleTokens.navItem.sectionLabels && !rail;
   const label = section.label ? t(`nav.${section.label}`, section.label) : null;
 
-  const open = !showLabel || openState(section.label);
+  const chosen = openState ? openState(section.label) : localOpen;
+  const open = !showLabel || (chosen ?? section.items.some(item => isActive(item.path)));
+  if (rail && section.items.length > 1) {
+    const SectionIcon = section.Icon || section.items.find(item => item.Icon)?.Icon;
+    return (
+      <Menu opened={flyoutOpen} onChange={setFlyoutOpen} trigger="click-hover" openDelay={100} closeDelay={180}
+        position={document.documentElement.dir === 'rtl' ? 'left-start' : 'right-start'} offset={10} width={264} withinPortal shadow="md" radius="md">
+        <Menu.Target>
+          <UnstyledButton className="nav-section-rail" aria-label={label || t('ui.navigation', 'Navigation')}
+            data-active={section.items.some(item => isActive(item.path)) || undefined}>
+            {SectionIcon && <SectionIcon size={21} stroke={1.7} />}
+          </UnstyledButton>
+        </Menu.Target>
+        <Menu.Dropdown className="nav-section-flyout no-print">
+          <Menu.Label>{label}</Menu.Label>
+          {section.items.map(item => <Menu.Item key={item.path} component={Link} to={item.path}
+            leftSection={item.Icon && <item.Icon size={17} stroke={1.7} />} aria-current={isActive(item.path) ? 'page' : undefined}
+            onClick={() => { setFlyoutOpen(false); onNavigate?.(); }}>
+            {t(item.labelKey, item.label)}
+          </Menu.Item>)}
+        </Menu.Dropdown>
+      </Menu>
+    );
+  }
+  if (section.items.length === 1) return <NavLinkItem item={section.items[0]} active={isActive(section.items[0].path)} onNavigate={onNavigate} rail={rail} />;
 
   return (
     <Box className="nav-section">
       {showLabel && (
         <UnstyledButton
           className="nav-section-label"
-          onClick={() => onToggle(section.label)}
+          onClick={() => onToggle ? onToggle(section.label) : setLocalOpen(!open)}
           data-open={open || undefined}
+          aria-expanded={open}
         >
           <Group gap={6} wrap="nowrap">
-            <IconChevronRight size={13} stroke={2.2} className="nav-section-chevron" />
             {section.Icon && <section.Icon size={14} stroke={1.7} />}
             <span>{label}</span>
+            <IconChevronRight size={14} stroke={1.8} className="nav-section-chevron" />
           </Group>
         </UnstyledButton>
       )}
@@ -815,11 +789,13 @@ function Shell() {
   const t = useT();
   const [opened, { toggle, close }] = useDisclosure();
   const location = useLocation();
+  const desktop = useMediaQuery('(min-width: 48em)', undefined, { getInitialValueInEffect: false });
 
   // The rail, and which sections are open. Both are remembered per
   // browser: they are decisions about this screen, not about the
   // application.
-  const [rail, setRail] = useState(() => readStored(RAIL_KEY, false));
+  const [railPreference, setRail] = useState(() => readStored(RAIL_KEY, false));
+  const rail = railPreference && desktop;
   const [openSections, setOpenSections] = useState(() => readStored(SECTION_KEY, {}));
 
   function toggleRail() {
@@ -834,18 +810,18 @@ function Shell() {
   // choice wins - the schema is entitled to say what a first visit looks
   // like, not to keep re-deciding it on every page load.
   const sectionOpen = useCallback(
-    (label) => (label in openSections ? openSections[label] : defaultOpen(label)),
+    (label) => (label in openSections ? openSections[label] : undefined),
     [openSections],
   );
 
   const toggleSection = useCallback((label) => {
     setOpenSections((current) => {
-      const wasOpen = label in current ? current[label] : defaultOpen(label);
+      const wasOpen = label in current ? current[label] : NAV_SECTIONS.find(section => section.label === label)?.items.some(item => location.pathname === item.path || location.pathname.startsWith(item.path + '/'));
       const next = { ...current, [label]: !wasOpen };
       writeStored(SECTION_KEY, next);
       return next;
     });
-  }, []);
+  }, [location.pathname]);
   const [paletteOpen, palette] = useDisclosure(false);
   const { user, logout } = useAuth();
   const navigate = useNavigate();
@@ -887,13 +863,14 @@ function Shell() {
   }, [palette]);
 
   return (
+    <NavigationProvider items={navItems} scope={user?.id} product="MDF Trading">
     <AppShell
       layout={styleTokens.shell.layout}
       header={{ height: styleTokens.shell.headerHeight }}
       navbar={{
-        width: rail ? 64 : styleTokens.shell.navbarWidth,
+        width: rail ? 72 : styleTokens.shell.navbarWidth,
         breakpoint: 'sm',
-        collapsed: { mobile: !opened },
+        collapsed: { mobile: true },
       }}
       footer={{ height: { base: 64, sm: 0 } }}
       padding={styleTokens.shell.contentPadding}
@@ -901,7 +878,7 @@ function Shell() {
       <AppShell.Header className="app-header" data-header={styleTokens.shell.header} withBorder={false}>
         <Group h="100%" px="md" justify="space-between" wrap="nowrap">
           <Group gap="md" wrap="nowrap" style={{ minWidth: 0 }}>
-            <Burger opened={opened} onClick={toggle} hiddenFrom="sm" size="sm" />
+            <Burger opened={opened} onClick={toggle} hiddenFrom="sm" size="sm" aria-label={t('ui.navigation', 'Navigation')} />
             {/* Where the sidebar runs the full height it carries the
                 brand itself; the header keeps it only on a phone, where
                 the sidebar is a drawer that is usually shut. */}
@@ -941,7 +918,7 @@ function Shell() {
         </Group>
       </AppShell.Header>
 
-      <AppShell.Navbar p={rail ? 6 : 'sm'} data-rail={rail || undefined}>
+      <AppShell.Navbar p={rail ? 6 : 'sm'} data-rail={rail || undefined} visibleFrom="sm" aria-label={t('ui.navigation', 'Navigation')}>
         {styleTokens.shell.layout === 'alt' && !rail && (
           <AppShell.Section className="nav-brand" visibleFrom="sm">
             <Brand />
@@ -1010,6 +987,16 @@ function Shell() {
           </Tooltip>
         </AppShell.Section>
       </AppShell.Navbar>
+      <Drawer opened={opened && !desktop} onClose={close} title={t('ui.navigation', 'Navigation')}
+        position={document.documentElement.dir === 'rtl' ? 'right' : 'left'} size={300}
+        closeButtonProps={{ 'aria-label': t('ui.close', 'Close') }}
+        classNames={{ content: 'nav-mobile-panel', header: 'nav-mobile-header', body: 'nav-mobile-body' }}>
+        <Box className="nav-create"><CreateMenu rail={false} onNavigate={close} /></Box>
+        <Stack gap="xs">
+          {sections.map((section, index) => <NavSection key={section.label || index} section={section}
+            isActive={isActive} onNavigate={close} rail={false} openState={sectionOpen} onToggle={toggleSection} />)}
+        </Stack>
+      </Drawer>
 
       <AppShell.Main bg={styleTokens.shell.pageBackground}>
         <PullToRefresh />
@@ -1017,6 +1004,7 @@ function Shell() {
             wrapper costs nothing for the four presets that run full
             width. */}
         <Box className="page-container">
+          <NavigationTrail />
           <Routes>
             <Route path="/" element={<Home />} />
             {/* The settings AREA, not one page: it routes its own
@@ -1024,7 +1012,6 @@ function Shell() {
                 is a real URL. */}
             <Route path="/settings/*" element={<Settings />} />
             <Route path="/reports/*" element={<Reports />} />
-            <Route path="/pages/document_lines" element={<DocumentLinesPage />} />
             <Route path="/pages/ledgers" element={<LedgersPage />} />
             <Route path="/pages/references" element={<ReferencesPage />} />
             <Route path="/audit" element={<Audit />} />
@@ -1037,6 +1024,7 @@ function Shell() {
             <Route path="/cash_accounts" element={<CashAccountsList />} />
             <Route path="/cash_accounts/:id" element={<CashAccountsForm />} />
             <Route path="/cash_book" element={<CashBookList />} />
+            <Route path="/cash_book/new" element={<Navigate to="/cash_book" replace />} />
             <Route path="/cash_book/:id" element={<CashBookForm />} />
             <Route path="/cities" element={<CitiesList />} />
             <Route path="/cities/:id" element={<CitiesForm />} />
@@ -1048,60 +1036,37 @@ function Shell() {
             <Route path="/customers/new" element={<CustomersForm id="new" />} />
             <Route path="/customers/:id" element={<CustomersDetail />} />
             <Route path="/customers/:id/edit" element={<CustomersForm />} />
-            <Route path="/employees" element={<EmployeesList />} />
+            <Route path="/employees" element={<Payroll />} />
             <Route path="/employees/new" element={<EmployeesForm id="new" />} />
             <Route path="/employees/:id" element={<EmployeesDetail />} />
             <Route path="/employees/:id/edit" element={<EmployeesForm />} />
             <Route path="/expense_heads" element={<ExpenseHeadsList />} />
             <Route path="/expense_heads/:id" element={<ExpenseHeadsForm />} />
-            <Route path="/expense_lines" element={<ExpenseLinesList />} />
-            <Route path="/expense_lines/:id" element={<ExpenseLinesForm />} />
             <Route path="/expenses" element={<ExpensesList />} />
             <Route path="/expenses/:id" element={<ExpensesDocument />} />
             <Route path="/factor_payments" element={<FactorPaymentsList />} />
             <Route path="/factor_payments/:id" element={<FactorPaymentsForm />} />
-            <Route path="/payroll_lines" element={<PayrollLinesList />} />
-            <Route path="/payroll_lines/:id" element={<PayrollLinesForm />} />
-            <Route path="/payrolls" element={<PayrollsList />} />
-            <Route path="/payrolls/:id" element={<PayrollsDocument />} />
             <Route path="/product_categories" element={<ProductCategoriesList />} />
             <Route path="/product_categories/:id" element={<ProductCategoriesForm />} />
             <Route path="/products" element={<ProductsList />} />
             <Route path="/products/:id" element={<ProductsForm />} />
-            <Route path="/purchase_lines" element={<PurchaseLinesList />} />
-            <Route path="/purchase_lines/:id" element={<PurchaseLinesForm />} />
-            <Route path="/purchase_return_lines" element={<PurchaseReturnLinesList />} />
-            <Route path="/purchase_return_lines/:id" element={<PurchaseReturnLinesForm />} />
             <Route path="/purchase_returns" element={<PurchaseReturnsList />} />
             <Route path="/purchase_returns/:id" element={<PurchaseReturnsDocument />} />
             <Route path="/purchases" element={<PurchasesList />} />
             <Route path="/purchases/:id" element={<PurchasesDocument />} />
-            <Route path="/salary_advances" element={<SalaryAdvancesList />} />
-            <Route path="/salary_advances/:id" element={<SalaryAdvancesForm />} />
-            <Route path="/salary_payments" element={<SalaryPaymentsList />} />
-            <Route path="/salary_payments/:id" element={<SalaryPaymentsForm />} />
             <Route path="/sale_deliveries" element={<SaleDeliveriesList />} />
             <Route path="/sale_deliveries/:id" element={<SaleDeliveriesDocument />} />
-            <Route path="/sale_delivery_lines" element={<SaleDeliveryLinesList />} />
-            <Route path="/sale_delivery_lines/:id" element={<SaleDeliveryLinesForm />} />
-            <Route path="/sale_lines" element={<SaleLinesList />} />
-            <Route path="/sale_lines/:id" element={<SaleLinesForm />} />
-            <Route path="/sale_return_lines" element={<SaleReturnLinesList />} />
-            <Route path="/sale_return_lines/:id" element={<SaleReturnLinesForm />} />
             <Route path="/sale_returns" element={<SaleReturnsList />} />
             <Route path="/sale_returns/:id" element={<SaleReturnsDocument />} />
             <Route path="/sales" element={<SalesList />} />
             <Route path="/sales/:id" element={<SalesDocument />} />
             <Route path="/stock_entries" element={<StockEntriesList />} />
             <Route path="/stock_entries/:id" element={<StockEntriesDocument />} />
-            <Route path="/stock_entry_lines" element={<StockEntryLinesList />} />
-            <Route path="/stock_entry_lines/:id" element={<StockEntryLinesForm />} />
             <Route path="/stock_items" element={<StockItemsList />} />
+            <Route path="/stock_items/new" element={<Navigate to="/stock_items" replace />} />
             <Route path="/stock_items/:id" element={<StockItemsForm />} />
             <Route path="/stock_moves" element={<StockMovesList />} />
             <Route path="/stock_moves/:id" element={<StockMovesForm />} />
-            <Route path="/stock_transfer_lines" element={<StockTransferLinesList />} />
-            <Route path="/stock_transfer_lines/:id" element={<StockTransferLinesForm />} />
             <Route path="/stock_transfers" element={<StockTransfersList />} />
             <Route path="/stock_transfers/:id" element={<StockTransfersDocument />} />
             <Route path="/supplier_ledger" element={<SupplierLedgerList />} />
@@ -1116,10 +1081,6 @@ function Shell() {
             <Route path="/units/:id" element={<UnitsForm />} />
             <Route path="/warehouses" element={<WarehousesList />} />
             <Route path="/warehouses/:id" element={<WarehousesForm />} />
-            <Route path="/worker_commissions" element={<WorkerCommissionsList />} />
-            <Route path="/worker_commissions/:id" element={<WorkerCommissionsForm />} />
-            <Route path="/worker_settlement_lines" element={<WorkerSettlementLinesList />} />
-            <Route path="/worker_settlement_lines/:id" element={<WorkerSettlementLinesForm />} />
             <Route path="/worker_settlements" element={<WorkerSettlementsList />} />
             <Route path="/worker_settlements/:id" element={<WorkerSettlementsDocument />} />
             {/* @custom:start(routes) */}
@@ -1144,6 +1105,7 @@ function Shell() {
         t={t}
       />
     </AppShell>
+    </NavigationProvider>
   );
 }
 
@@ -1275,14 +1237,6 @@ export default function App() {
         }
       />
       <Route
-        path="/expense_lines/print"
-        element={
-          <ProtectedRoute>
-            <ExpenseLinesListPrint />
-          </ProtectedRoute>
-        }
-      />
-      <Route
         path="/expenses/print"
         element={
           <ProtectedRoute>
@@ -1335,40 +1289,6 @@ export default function App() {
         }
       />
       <Route
-        path="/payroll_lines/print"
-        element={
-          <ProtectedRoute>
-            <PayrollLinesListPrint />
-          </ProtectedRoute>
-        }
-      />
-      <Route
-        path="/payrolls/print"
-        element={
-          <ProtectedRoute>
-            <PayrollsListPrint />
-          </ProtectedRoute>
-        }
-      />
-      <Route
-        path="/payrolls/:id/print/payroll"
-        element={
-          <ProtectedRoute>
-            <PayrollsPrintPayroll />
-          </ProtectedRoute>
-        }
-      />
-      {/* The first declared view also answers the bare /print, so a
-          link written before this table had layouts still resolves. */}
-      <Route
-        path="/payrolls/:id/print"
-        element={
-          <ProtectedRoute>
-            <PayrollsPrintPayroll />
-          </ProtectedRoute>
-        }
-      />
-      <Route
         path="/product_categories/print"
         element={
           <ProtectedRoute>
@@ -1381,22 +1301,6 @@ export default function App() {
         element={
           <ProtectedRoute>
             <ProductsListPrint />
-          </ProtectedRoute>
-        }
-      />
-      <Route
-        path="/purchase_lines/print"
-        element={
-          <ProtectedRoute>
-            <PurchaseLinesListPrint />
-          </ProtectedRoute>
-        }
-      />
-      <Route
-        path="/purchase_return_lines/print"
-        element={
-          <ProtectedRoute>
-            <PurchaseReturnLinesListPrint />
           </ProtectedRoute>
         }
       />
@@ -1453,58 +1357,6 @@ export default function App() {
         }
       />
       <Route
-        path="/salary_advances/print"
-        element={
-          <ProtectedRoute>
-            <SalaryAdvancesListPrint />
-          </ProtectedRoute>
-        }
-      />
-      <Route
-        path="/salary_advances/:id/print/voucher"
-        element={
-          <ProtectedRoute>
-            <SalaryAdvancesPrintVoucher />
-          </ProtectedRoute>
-        }
-      />
-      {/* The first declared view also answers the bare /print, so a
-          link written before this table had layouts still resolves. */}
-      <Route
-        path="/salary_advances/:id/print"
-        element={
-          <ProtectedRoute>
-            <SalaryAdvancesPrintVoucher />
-          </ProtectedRoute>
-        }
-      />
-      <Route
-        path="/salary_payments/print"
-        element={
-          <ProtectedRoute>
-            <SalaryPaymentsListPrint />
-          </ProtectedRoute>
-        }
-      />
-      <Route
-        path="/salary_payments/:id/print/voucher"
-        element={
-          <ProtectedRoute>
-            <SalaryPaymentsPrintVoucher />
-          </ProtectedRoute>
-        }
-      />
-      {/* The first declared view also answers the bare /print, so a
-          link written before this table had layouts still resolves. */}
-      <Route
-        path="/salary_payments/:id/print"
-        element={
-          <ProtectedRoute>
-            <SalaryPaymentsPrintVoucher />
-          </ProtectedRoute>
-        }
-      />
-      <Route
         path="/sale_deliveries/print"
         element={
           <ProtectedRoute>
@@ -1527,30 +1379,6 @@ export default function App() {
         element={
           <ProtectedRoute>
             <SaleDeliveriesPrintNote />
-          </ProtectedRoute>
-        }
-      />
-      <Route
-        path="/sale_delivery_lines/print"
-        element={
-          <ProtectedRoute>
-            <SaleDeliveryLinesListPrint />
-          </ProtectedRoute>
-        }
-      />
-      <Route
-        path="/sale_lines/print"
-        element={
-          <ProtectedRoute>
-            <SaleLinesListPrint />
-          </ProtectedRoute>
-        }
-      />
-      <Route
-        path="/sale_return_lines/print"
-        element={
-          <ProtectedRoute>
-            <SaleReturnLinesListPrint />
           </ProtectedRoute>
         }
       />
@@ -1649,14 +1477,6 @@ export default function App() {
         }
       />
       <Route
-        path="/stock_entry_lines/print"
-        element={
-          <ProtectedRoute>
-            <StockEntryLinesListPrint />
-          </ProtectedRoute>
-        }
-      />
-      <Route
         path="/stock_items/print"
         element={
           <ProtectedRoute>
@@ -1669,14 +1489,6 @@ export default function App() {
         element={
           <ProtectedRoute>
             <StockMovesListPrint />
-          </ProtectedRoute>
-        }
-      />
-      <Route
-        path="/stock_transfer_lines/print"
-        element={
-          <ProtectedRoute>
-            <StockTransferLinesListPrint />
           </ProtectedRoute>
         }
       />
@@ -1761,22 +1573,6 @@ export default function App() {
         element={
           <ProtectedRoute>
             <WarehousesListPrint />
-          </ProtectedRoute>
-        }
-      />
-      <Route
-        path="/worker_commissions/print"
-        element={
-          <ProtectedRoute>
-            <WorkerCommissionsListPrint />
-          </ProtectedRoute>
-        }
-      />
-      <Route
-        path="/worker_settlement_lines/print"
-        element={
-          <ProtectedRoute>
-            <WorkerSettlementLinesListPrint />
           </ProtectedRoute>
         }
       />

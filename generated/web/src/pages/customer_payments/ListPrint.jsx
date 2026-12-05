@@ -34,6 +34,7 @@ const SUMMARY = {
 const COLUMNS = [
   { key: "payment_no", labelKey: "customer_payments.payment_no", label: "Payment No", kind: "sequence", numeric: false },
   { key: "payment_date", labelKey: "customer_payments.payment_date", label: "Payment Date", kind: "date", numeric: false },
+  { key: "direction", labelKey: "customer_payments.direction", label: "Direction", kind: "enum", numeric: false },
   { key: "customer_label", labelKey: "customer_payments.customer", label: "Customer", kind: "string", numeric: false },
   { key: "sale_label", labelKey: "customer_payments.sale", label: "Sale", kind: "string", numeric: false },
   { key: "cash_account_label", labelKey: "customer_payments.cash_account", label: "Cash Account", kind: "string", numeric: false },

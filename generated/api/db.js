@@ -403,24 +403,6 @@ async function warnDefaultPassword() {
 }
 
 
-// The counter behind a `type: sequence` column, for seeded rows.
-//
-// A duplicate of the two statements in sequences.js rather than a
-// require of it, because sequences.js requires THIS file and a cycle
-// between them would be a worse thing to own than three lines of SQL.
-// It is the same counter table, so the first document a user creates
-// takes the number after the last seeded one - a seeded row is a row,
-// and its number is spent.
-async function seedNextValue(key, period) {
-  await db.run(`INSERT INTO sequences (key, period, value) VALUES (?, ?, 0) ON CONFLICT DO NOTHING`, [key, period]);
-  const row = await db.get(
-    `UPDATE sequences SET value = value + 1 WHERE key = ? AND period = ? RETURNING value`,
-    [key, period],
-  );
-  if (!row) throw new Error(`sequence ${key} could not be allocated`);
-  return row.value;
-}
-
 async function seed() {
   await seedIfEmpty("roles", ["name"], async () => [
     ["accountant"],
@@ -487,7 +469,9 @@ async function seed() {
     [2, "expense_lines", "true", "true", "true", "true"],
     [2, "expenses", "true", "true", "true", "true"],
     [2, "factor_payments", "true", "true", "true", "true"],
+    [2, "payroll_events", "true", "true", "true", "true"],
     [2, "payroll_lines", "true", "true", "true", "true"],
+    [2, "payroll_terms", "true", "true", "true", "true"],
     [2, "payrolls", "true", "true", "true", "true"],
     [2, "product_categories", "true", "true", "true", "true"],
     [2, "products", "true", "true", "true", "true"],
@@ -631,54 +615,10 @@ async function seed() {
     ['Local'],
   ]);
   await seedIfEmpty("companies", ["name", "code"], async () => [
-    ['Pamir Board House', 'PBH'],
+    ["Pamir Board House", "PBH"],
   ]);
   await seedIfEmpty("settings", ["id", "app_name", "legal_name", "address", "phone", "phone_2", "invoice_terms", "money_decimals"], async () => [
     [1, "MDF Trading", null, null, null, null, "Goods once delivered are not returned without approval.", 2],
-  ]);
-  await seedIfEmpty("cash_accounts", ["account_code", "account_no", "active", "bank_name", "currency", "holder", "is_default", "kind", "name", "opening_balance", "opening_rate", "phone", "company_id"], async () => [
-    ["1000", null, true, null, "AFN", null, true, "cash", "Main Cash (AFN)", 0, 1, null, 1],
-    ["1010", null, true, null, "USD", null, false, "cash", "Cash Box (USD)", 0, 1, null, 1],
-    ["1030", null, true, null, "AFN", null, false, "bank", "Bank (AFN)", 0, 1, null, 1],
-  ]);
-  await seedIfEmpty("cities", ["name", "province"], async () => [
-    ["Kabul", "Kabul"],
-  ]);
-  await seedIfEmpty("customers", ["active", "address", "code", "credit_limit", "is_default", "name", "note", "opening_balance", "phone", "phone_2", "shop_name", "city_id", "company_id"], async () => [
-    [true, null, (await (async () => { const d = new Date(); const n = await seedNextValue("customers.code", ''); return `C-${String(n).padStart(4, '0')}`; })()), 0, true, "Walk-in Customer", null, 0, null, null, null, null, 1],
-  ]);
-  await seedIfEmpty("expense_heads", ["account_code", "is_default", "name", "note"], async () => [
-    ["6100", false, "Rent", null],
-    ["6200", false, "Salaries", null],
-    ["6300", false, "Utilities", null],
-    ["6400", false, "Transport and Loading", null],
-    ["6500", false, "Cutting and Workshop", null],
-    ["6600", false, "Repairs", null],
-    ["6700", false, "Government Fees", null],
-    ["6900", true, "Miscellaneous", null],
-  ]);
-  await seedIfEmpty("product_categories", ["name", "note"], async () => [
-    ["MDF", null],
-    ["HDF", null],
-    ["Chipboard", null],
-    ["Plywood", null],
-    ["Edge Banding", null],
-    ["Hardware", null],
-    ["Services", null],
-  ]);
-  await seedIfEmpty("units", ["abbreviation", "name"], async () => [
-    ["sht", "Sheet"],
-    ["pc", "Piece"],
-    ["m", "Meter"],
-    ["roll", "Roll"],
-    ["box", "Box"],
-    ["kg", "Kg"],
-    ["min", "Minute"],
-    ["cut", "Cut"],
-  ]);
-  await seedIfEmpty("warehouses", ["active", "address", "is_default", "keeper", "name", "company_id"], async () => [
-    [true, null, true, null, "Main Store", 1],
-    [true, null, false, null, "Showroom", 1],
   ]);
 }
 
@@ -744,7 +684,9 @@ const TABLE_GRANTS = [
   ["admin", "expense_lines", "true", "true", "true", "true"],
   ["admin", "expenses", "true", "true", "true", "true"],
   ["admin", "factor_payments", "true", "true", "true", "true"],
+  ["admin", "payroll_events", "true", "true", "true", "true"],
   ["admin", "payroll_lines", "true", "true", "true", "true"],
+  ["admin", "payroll_terms", "true", "true", "true", "true"],
   ["admin", "payrolls", "true", "true", "true", "true"],
   ["admin", "product_categories", "true", "true", "true", "true"],
   ["admin", "products", "true", "true", "true", "true"],

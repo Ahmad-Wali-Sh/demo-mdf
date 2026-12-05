@@ -75,10 +75,15 @@ function convert(field, raw, lookups, t) {
   }
 }
 
-export default function ImportButton({ table, fields }) {
+export default function ImportButton({ table, fields, opened, onClose, hideTrigger = false }) {
   const t = useT();
   const queryClient = useQueryClient();
-  const [open, setOpen] = useState(false);
+  const [internalOpen, setInternalOpen] = useState(false);
+  const open = opened ?? internalOpen;
+  function setOpen(value) {
+    if (opened === undefined) setInternalOpen(value);
+    if (!value) onClose?.();
+  }
   const [sheet, setSheet] = useState(null);
   const [mapping, setMapping] = useState({});
   const [busy, setBusy] = useState(false);
@@ -163,9 +168,9 @@ export default function ImportButton({ table, fields }) {
 
   return (
     <>
-      <Button variant="default" leftSection={<IconFileImport size={16} />} onClick={() => setOpen(true)}>
+      {!hideTrigger && <Button variant="default" leftSection={<IconFileImport size={16} />} onClick={() => setOpen(true)}>
         {t('ui.import', 'Import')}
-      </Button>
+      </Button>}
       <Modal opened={open} onClose={() => setOpen(false)} title={t('ui.import', 'Import')} size="xl">
         <Stack>
           <FileInput

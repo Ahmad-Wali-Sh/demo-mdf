@@ -25,8 +25,8 @@ const { levelFor } = require('../permissions.js');
 
 const router = express.Router();
 
-const SELECT_COLUMNS = ["id", "amount", "commission", "doc_no", "entry_date", "percent", "quantity", "company_id", "employee_id", "payroll_line_id", "product_id", "sale_id", "sale_line_id", "created_at", "updated_at", "(CASE (worker_commissions.payroll_line_id IS NOT NULL) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END) AS on_sheet", "(CASE WHEN (((CASE (worker_commissions.payroll_line_id IS NOT NULL) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) THEN 1 ELSE 0 END) AS on_sheet_flag", "(CASE WHEN (((CASE (worker_commissions.payroll_line_id IS NULL) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) THEN worker_commissions.commission ELSE 0 END) AS unbilled", "(SELECT employees.name FROM employees WHERE employees.id = worker_commissions.employee_id) AS employee_label", "(SELECT ((COALESCE(CAST((SELECT employees.name FROM employees WHERE employees.id = payroll_lines.employee_id) AS TEXT), '') || COALESCE(CAST(' - ' AS TEXT), '') || COALESCE(CAST((SELECT payrolls.period FROM payrolls WHERE payrolls.id = payroll_lines.payroll_id) AS TEXT), ''))) FROM payroll_lines WHERE payroll_lines.id = worker_commissions.payroll_line_id) AS payroll_line_label", "(SELECT products.name FROM products WHERE products.id = worker_commissions.product_id) AS product_label", "(SELECT sales.sale_no FROM sales WHERE sales.id = worker_commissions.sale_id) AS sale_label", "(SELECT sale_lines.id FROM sale_lines WHERE sale_lines.id = worker_commissions.sale_line_id) AS sale_line_label"];
-const WRITABLE_COLUMNS = ["amount", "commission", "doc_no", "entry_date", "percent", "quantity", "employee_id", "payroll_line_id", "product_id", "sale_id", "sale_line_id"];
+const SELECT_COLUMNS = ["id", "amount", "commission", "doc_no", "entry_date", "percent", "quantity", "transferred", "company_id", "employee_id", "payroll_line_id", "product_id", "sale_id", "sale_line_id", "created_at", "updated_at", "(CASE (worker_commissions.payroll_line_id IS NOT NULL) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END) AS on_sheet", "(CASE WHEN (((CASE ((((CASE (worker_commissions.payroll_line_id IS NOT NULL) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) OR ((worker_commissions.transferred) <> 0)) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) THEN 1 ELSE 0 END) AS on_sheet_flag", "(CASE WHEN (((CASE ((((CASE (worker_commissions.payroll_line_id IS NULL) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) AND (((CASE (NOT ((worker_commissions.transferred) <> 0)) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0)) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) THEN worker_commissions.commission ELSE 0 END) AS unbilled", "(SELECT employees.name FROM employees WHERE employees.id = worker_commissions.employee_id) AS employee_label", "(SELECT ((COALESCE(CAST((SELECT employees.name FROM employees WHERE employees.id = payroll_lines.employee_id) AS TEXT), '') || COALESCE(CAST(' - ' AS TEXT), '') || COALESCE(CAST((SELECT payrolls.period FROM payrolls WHERE payrolls.id = payroll_lines.payroll_id) AS TEXT), ''))) FROM payroll_lines WHERE payroll_lines.id = worker_commissions.payroll_line_id) AS payroll_line_label", "(SELECT ((CASE WHEN (((CASE ((((CASE (COALESCE((SELECT products_sheet.color FROM products AS products_sheet WHERE products_sheet.id = products.sheet_id), products.color) IS NOT NULL) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) AND (((CASE (COALESCE((SELECT products_sheet.color FROM products AS products_sheet WHERE products_sheet.id = products.sheet_id), products.color) <> '') WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0)) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) THEN (COALESCE(CAST(products.name AS TEXT), '') || COALESCE(CAST(' · ' AS TEXT), '') || COALESCE(CAST(COALESCE((SELECT products_sheet.color FROM products AS products_sheet WHERE products_sheet.id = products.sheet_id), products.color) AS TEXT), '')) ELSE products.name END)) FROM products WHERE products.id = worker_commissions.product_id) AS product_label", "(SELECT sales.sale_no FROM sales WHERE sales.id = worker_commissions.sale_id) AS sale_label", "(SELECT sale_lines.id FROM sale_lines WHERE sale_lines.id = worker_commissions.sale_line_id) AS sale_line_label"];
+const WRITABLE_COLUMNS = ["amount", "commission", "doc_no", "entry_date", "percent", "quantity", "transferred", "employee_id", "payroll_line_id", "product_id", "sale_id", "sale_line_id"];
 
 // Optional text an untouched input sent as "" is stored as NULL: "" is a
 // value, and two records without a phone would otherwise collide on a
@@ -46,7 +46,7 @@ const COMPANY_COLUMNS = ["company_id"];
 // Every name a row in the list response can be keyed by: real columns,
 // computed aliases, and joined <relation>_label columns alike. This is
 // the only set ?sort= is allowed to name.
-const SORTABLE_KEYS = new Set(["id", "amount", "commission", "doc_no", "entry_date", "percent", "quantity", "company_id", "employee_id", "payroll_line_id", "product_id", "sale_id", "sale_line_id", "created_at", "updated_at", "on_sheet", "on_sheet_flag", "unbilled", "employee_label", "payroll_line_label", "product_label", "sale_label", "sale_line_label"]);
+const SORTABLE_KEYS = new Set(["id", "amount", "commission", "doc_no", "entry_date", "percent", "quantity", "transferred", "company_id", "employee_id", "payroll_line_id", "product_id", "sale_id", "sale_line_id", "created_at", "updated_at", "on_sheet", "on_sheet_flag", "unbilled", "employee_label", "payroll_line_label", "product_label", "sale_label", "sale_line_label"]);
 const SEARCH_COLUMNS = ["doc_no", "employee_label", "product_label"];
 const DEFAULT_SORT = "entry_date";
 const DEFAULT_DIR = "asc";
@@ -452,6 +452,29 @@ router.put('/:id', async (req, res) => {
     res.status(400).json({ error: dbErrorMessage(err, 'write') });
 
   }
+});
+
+// Bulk operations use the individual routes inside one transaction, preserving
+// workflow guards, company scope, permissions, audit and ledger effects.
+router.post('/bulk', async (req, res) => {
+  const { action, ids } = req.body || {};
+  if (!Array.isArray(ids) || !ids.length || ids.length > 200 ||
+      ids.some(id => !Number.isSafeInteger(id) || id <= 0) || new Set(ids).size !== ids.length ||
+      !['delete', 'activate', 'deactivate'].includes(action))
+    return res.status(400).json({error:'Choose 1–200 distinct records and a supported action.'});
+  if (action !== 'delete' && !WRITABLE_COLUMNS.includes('active'))
+    return res.status(400).json({error:'This list does not support activation.'});
+  try {
+    await db.tx(async () => {
+      for (const id of [...ids].sort((a,b) => a-b)) {
+        const result = await require('../import.js').dispatch(router, req,
+          action === 'delete' ? {} : {active: action === 'activate' ? 1 : 0},
+          action === 'delete' ? 'DELETE' : 'PUT', '/' + id);
+        if (result.status >= 300) throw Object.assign(new Error('Record '+id+' · '+(result.body?.error || 'Operation failed')),{status:result.status});
+      }
+    });
+    res.json({affected:ids.length});
+  } catch(err) { res.status(err.status || 400).json({error:err.message}); }
 });
 
 router.delete('/:id', async (req, res) => {

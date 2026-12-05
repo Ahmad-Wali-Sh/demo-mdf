@@ -42,19 +42,6 @@ import { useAuth } from '../../auth/AuthContext.jsx';
 
 const RELATED = [
   {
-    key: "work_done",
-    table: "worker_commissions",
-    title: "Work Done",
-    columns: [
-      { key: "entry_date", labelKey: "worker_commissions.entry_date", label: "Entry Date", kind: "date", numeric: false },
-      { key: "product_label", labelKey: "worker_commissions.product", label: "Product", kind: "string", numeric: false },
-      { key: "quantity", labelKey: "worker_commissions.quantity", label: "Quantity", kind: "decimal", numeric: true },
-      { key: "commission", labelKey: "worker_commissions.commission", label: "Commission", kind: "decimal", numeric: true },
-    ],
-    // The child's own screen, narrowed to this record.
-    open: "/worker_commissions?f[employee]=",
-  },
-  {
     key: "delivered_sales",
     table: "sales",
     title: "Delivered Sales",
@@ -73,64 +60,6 @@ const RELATED = [
   currency: { key: "currency", labelKey: "sales.currency", label: "Currency", kind: "enum", enumValues: ["AFN", "USD"] },
   badge: { key: "status", labelKey: "sales.status", label: "Status", kind: "enum", enumValues: ["draft", "posted", "cancelled"], colors: { "cancelled": "red", "draft": "gray", "posted": "green" } },
   meta: [{ key: "sale_date", labelKey: "sales.sale_date", label: "Sale Date", kind: "date" }, { key: "payment", labelKey: "sales.payment", label: "Payment", kind: "enum", enumValues: ["full", "part", "credit"], colors: { "credit": "orange", "full": "green", "part": "yellow" } }, { key: "balance_due", labelKey: "sales.balance_due", label: "Balance Due", kind: "decimal" }, { key: "delivery_worker_label", labelKey: "sales.delivery_worker", label: "Delivery Worker", kind: "string" }],
-},
-  },
-  {
-    key: "pay_lines",
-    table: "payroll_lines",
-    title: "Pay Lines",
-    columns: [
-      { key: "payroll_label", labelKey: "payroll_lines.payroll", label: "Payroll", kind: "string", numeric: false },
-      { key: "commission", labelKey: "payroll_lines.commission", label: "Commission", kind: "decimal", numeric: true },
-      { key: "net_pay", labelKey: "payroll_lines.net_pay", label: "Net Pay", kind: "decimal", numeric: true },
-      { key: "paid_amount", labelKey: "payroll_lines.paid_amount", label: "Paid Amount", kind: "decimal", numeric: true },
-    ],
-    // The child's own screen, narrowed to this record.
-    open: "/payroll_lines?f[employee]=",
-    card: {
-  title: { key: "employee_label", labelKey: "payroll_lines.employee", label: "Employee", kind: "string" },
-  subtitle: { key: "payroll_label", labelKey: "payroll_lines.payroll", label: "Payroll", kind: "string" },
-  amount: { key: "owed", labelKey: "payroll_lines.owed", label: "Owed", kind: "decimal" },
-  badge: { key: "pay_status", labelKey: "payroll_lines.pay_status", label: "Pay Status", kind: "enum", enumValues: ["draft", "unpaid", "partly_paid", "paid"], colors: { "draft": "gray", "paid": "green", "partly_paid": "yellow", "unpaid": "red" } },
-  meta: [{ key: "net_pay", labelKey: "payroll_lines.net_pay", label: "Net Pay", kind: "decimal" }, { key: "paid_amount", labelKey: "payroll_lines.paid_amount", label: "Paid Amount", kind: "decimal" }],
-},
-  },
-  {
-    key: "payments",
-    table: "salary_payments",
-    title: "Payments",
-    columns: [
-      { key: "payment_no", labelKey: "salary_payments.payment_no", label: "Payment No", kind: "sequence", numeric: false },
-      { key: "payment_date", labelKey: "salary_payments.payment_date", label: "Payment Date", kind: "date", numeric: false },
-      { key: "payroll_line_label", labelKey: "salary_payments.payroll_line", label: "Payroll Line", kind: "string", numeric: false },
-      { key: "cash_account_label", labelKey: "salary_payments.cash_account", label: "Cash Account", kind: "string", numeric: false },
-    ],
-    // The child's own screen, narrowed to this record.
-    open: "/salary_payments?f[employee]=",
-    card: {
-  title: { key: "employee_label", labelKey: "salary_payments.employee", label: "Employee", kind: "string" },
-  subtitle: { key: "payment_no", labelKey: "salary_payments.payment_no", label: "Payment No", kind: "sequence" },
-  amount: { key: "amount", labelKey: "salary_payments.amount", label: "Amount", kind: "decimal" },
-  meta: [{ key: "payment_date", labelKey: "salary_payments.payment_date", label: "Payment Date", kind: "date" }, { key: "cash_account_label", labelKey: "salary_payments.cash_account", label: "Cash Account", kind: "string" }],
-},
-  },
-  {
-    key: "advances",
-    table: "salary_advances",
-    title: "Advances",
-    columns: [
-      { key: "advance_no", labelKey: "salary_advances.advance_no", label: "Advance No", kind: "sequence", numeric: false },
-      { key: "advance_date", labelKey: "salary_advances.advance_date", label: "Advance Date", kind: "date", numeric: false },
-      { key: "cash_account_label", labelKey: "salary_advances.cash_account", label: "Cash Account", kind: "string", numeric: false },
-      { key: "amount", labelKey: "salary_advances.amount", label: "Amount", kind: "decimal", numeric: true },
-    ],
-    // The child's own screen, narrowed to this record.
-    open: "/salary_advances?f[employee]=",
-    card: {
-  title: { key: "employee_label", labelKey: "salary_advances.employee", label: "Employee", kind: "string" },
-  subtitle: { key: "advance_no", labelKey: "salary_advances.advance_no", label: "Advance No", kind: "sequence" },
-  amount: { key: "amount", labelKey: "salary_advances.amount", label: "Amount", kind: "decimal" },
-  meta: [{ key: "advance_date", labelKey: "salary_advances.advance_date", label: "Advance Date", kind: "date" }, { key: "cash_account_label", labelKey: "salary_advances.cash_account", label: "Cash Account", kind: "string" }],
 },
   },
 ];
@@ -197,17 +126,6 @@ export default function EmployeesDetail() {
 
   return (
     <Stack gap="md">
-      <Button
-        component={Link}
-        to="/employees"
-        variant="subtle"
-        color="gray"
-        size="compact-sm"
-        w="fit-content"
-        leftSection={<IconArrowBackUp size={15} />}
-      >
-        {t("employees", "Employees")}
-      </Button>
 
       <PageHeader
         title={heading}
@@ -251,7 +169,7 @@ export default function EmployeesDetail() {
             {formatValue(record?.name, "string", "name") || '—'}
           </Title>
           <Text c="dimmed">{formatValue(record?.position, "string", "position")}</Text>
-          <Text c="dimmed">{formatValue(record?.salary_owed, "decimal", "salary_owed")}</Text>
+          <Text c="dimmed">{formatValue(record?.pay_rate, "decimal", "pay_rate")}</Text>
         </Stack>
       </Box>
 
@@ -306,77 +224,6 @@ export default function EmployeesDetail() {
             </Text>
             <Text mt={2} className={"date" === 'int' || "date" === 'decimal' ? 'numeric-cell' : undefined}>
               {formatValue(record?.hire_date, "date", "hire_date") || '—'}
-            </Text>
-          </Box>
-        </Box>
-      </Paper>
-      <Paper {...styleTokens.surface}>
-        <Text fw={700} mb="sm">
-          {t("detail.Balance", "Balance")}
-        </Text>
-        <Box className="detail-fields">
-          <Box>
-            <Text component="div" className="detail-field-label">
-              {t("employees.total_earned", "Total Earned")}
-            </Text>
-            <Text mt={2} className={"decimal" === 'int' || "decimal" === 'decimal' ? 'numeric-cell' : undefined}>
-              {formatValue(record?.total_earned, "decimal", "total_earned") || '—'}
-            </Text>
-          </Box>
-          <Box>
-            <Text component="div" className="detail-field-label">
-              {t("employees.total_paid", "Total Paid")}
-            </Text>
-            <Text mt={2} className={"decimal" === 'int' || "decimal" === 'decimal' ? 'numeric-cell' : undefined}>
-              {formatValue(record?.total_paid, "decimal", "total_paid") || '—'}
-            </Text>
-          </Box>
-          <Box>
-            <Text component="div" className="detail-field-label">
-              {t("employees.salary_owed", "Salary Owed")}
-            </Text>
-            <Text mt={2} className={"decimal" === 'int' || "decimal" === 'decimal' ? 'numeric-cell' : undefined}>
-              {formatValue(record?.salary_owed, "decimal", "salary_owed") || '—'}
-            </Text>
-          </Box>
-          <Box>
-            <Text component="div" className="detail-field-label">
-              {t("employees.unpaid_sheets", "Unpaid Sheets")}
-            </Text>
-            <Text mt={2} className={"decimal" === 'int' || "decimal" === 'decimal' ? 'numeric-cell' : undefined}>
-              {formatValue(record?.unpaid_sheets, "decimal", "unpaid_sheets") || '—'}
-            </Text>
-          </Box>
-          <Box>
-            <Text component="div" className="detail-field-label">
-              {t("employees.advances_given", "Advances Given")}
-            </Text>
-            <Text mt={2} className={"decimal" === 'int' || "decimal" === 'decimal' ? 'numeric-cell' : undefined}>
-              {formatValue(record?.advances_given, "decimal", "advances_given") || '—'}
-            </Text>
-          </Box>
-          <Box>
-            <Text component="div" className="detail-field-label">
-              {t("employees.advance_balance", "Advance Balance")}
-            </Text>
-            <Text mt={2} className={"decimal" === 'int' || "decimal" === 'decimal' ? 'numeric-cell' : undefined}>
-              {formatValue(record?.advance_balance, "decimal", "advance_balance") || '—'}
-            </Text>
-          </Box>
-          <Box>
-            <Text component="div" className="detail-field-label">
-              {t("employees.commission_earned", "Commission Earned")}
-            </Text>
-            <Text mt={2} className={"decimal" === 'int' || "decimal" === 'decimal' ? 'numeric-cell' : undefined}>
-              {formatValue(record?.commission_earned, "decimal", "commission_earned") || '—'}
-            </Text>
-          </Box>
-          <Box>
-            <Text component="div" className="detail-field-label">
-              {t("employees.commission_due", "Commission Due")}
-            </Text>
-            <Text mt={2} className={"decimal" === 'int' || "decimal" === 'decimal' ? 'numeric-cell' : undefined}>
-              {formatValue(record?.commission_due, "decimal", "commission_due") || '—'}
             </Text>
           </Box>
         </Box>

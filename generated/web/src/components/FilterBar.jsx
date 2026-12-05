@@ -8,7 +8,7 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useMediaQuery } from '@mantine/hooks';
-import LookupSelect from './LookupSelect.jsx';
+import LookupSelect, { lookupOption, LookupOptionContent } from './LookupSelect.jsx';
 import {
   Button,
   Chip,
@@ -40,10 +40,7 @@ function useRelationOptions(filter) {
     queryFn: () => apiGet(`/${filter.optionsTable}?per_page=${OPTION_LIMIT}`),
     enabled: Boolean(filter.optionsTable),
   });
-  const rows = (data?.data ?? []).map((row) => ({
-    value: String(row.id),
-    label: String(row[filter.optionsLabelKey] ?? row.id),
-  }));
+  const rows = (data?.data ?? []).map((row) => lookupOption(row, filter.optionsLabelKey, null, t));
   // A filter at the user table offers the reader first: "me" travels in
   // the URL as the word, so a saved or shared view means each reader's own.
   return filter.me ? [{ value: 'me', label: t('ui.me', 'Me') }, ...rows] : rows;
@@ -104,6 +101,7 @@ function RelationSelectFilter({ filter, value, onChange, multiple }) {
         label={t(filter.labelKey, filter.label)}
         placeholder={selected.length ? undefined : t('ui.any', 'Any')}
         data={options}
+        renderOption={({ option }) => <LookupOptionContent option={option} />}
         value={selected}
         onChange={(next) => onChange(next.length ? { in: next.join(',') } : {})}
         searchable

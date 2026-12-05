@@ -33,6 +33,7 @@ export default function CompanySwitcher() {
       // notification count and the books were all fetched for the
       // company that was active a moment ago.
       queryClient.clear();
+      Object.keys(sessionStorage).filter(key => key.startsWith('appgen-navigation:')).forEach(key => sessionStorage.removeItem(key));
     },
   });
 
