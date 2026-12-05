@@ -1,5 +1,6 @@
 const express = require('express');
 const { db, today } = require('./db.js');
+const { post } = require('./ledger.js');
 const { levelFor } = require('./permissions.js');
 
 const router = express.Router();
@@ -207,6 +208,47 @@ async function applyTransition(company, id, from, to) {
   }
 }
 
+async function deleteSheet(company, id, user, audit) {
+  if (!company) throw Object.assign(new Error('Choose a company first.'), { status: 400 });
+  return db.tx(async () => {
+    const sheet = await db.get('SELECT * FROM payrolls WHERE company_id = ? AND id = ?', [company, id]);
+    if (!sheet) return false;
+    if (sheet.payroll_no === openingNumber) {
+      throw Object.assign(new Error('The previous payroll balances are part of the opening books.'), { status: 409 });
+    }
+    const rows = await savedRows(company, id);
+    const payment = await db.get(`
+      SELECT s.id FROM salary_payments s JOIN payroll_lines l ON l.id = s.payroll_line_id AND l.company_id = s.company_id
+      WHERE s.company_id = ? AND l.payroll_id = ? LIMIT 1`, [company, id]);
+    if (payment || rows.some((row) => cents(row.paid_amount) > 0)) {
+      throw Object.assign(new Error('This sheet has recorded payments. Correct its payments before deleting it.'), { status: 409 });
+    }
+
+    if (sheet.status === 'approved') {
+      const expense = Number(sheet.posted_expense);
+      const lines = [
+        { account: '2100', debit: Number(sheet.posted_net) },
+        { account: '1250', debit: Number(sheet.posted_advance) },
+        { account: '6200', credit: Math.max(0, expense) },
+        { account: '6200', debit: Math.max(0, -expense) },
+        { account: '2150', credit: Number(sheet.posted_commission) },
+      ].filter((line) => line.debit || line.credit);
+      if (lines.length) {
+        await post({ date: today(), memo: `Deleted payroll sheet · ${sheet.payroll_no}`,
+          sourceTable: 'payrolls', sourceId: id, sourceLabel: sheet.payroll_no, user: user.id, company, lines });
+      }
+    }
+
+    await db.run(`
+      UPDATE worker_commissions SET payroll_line_id = NULL WHERE company_id = ? AND payroll_line_id IN
+      (SELECT id FROM payroll_lines WHERE company_id = ? AND payroll_id = ?)`, [company, company, id]);
+    await db.run('DELETE FROM payroll_lines WHERE company_id = ? AND payroll_id = ?', [company, id]);
+    await db.run('DELETE FROM payrolls WHERE company_id = ? AND id = ?', [company, id]);
+    if (audit) await audit('payrolls', id, 'delete', user, { ...sheet, payroll_lines: rows });
+    return true;
+  });
+}
+
 async function validatePayment(company, body) {
   const row = await db.get(`
     SELECT l.*, p.status FROM payroll_lines l JOIN payrolls p ON p.id = l.payroll_id AND p.company_id = l.company_id
@@ -312,4 +354,4 @@ async function carryForward() {
   });
 }
 
-module.exports = { router, protectRecords, prepareSheet, applyTransition, validatePayment, carryForward };
+module.exports = { router, protectRecords, prepareSheet, applyTransition, validatePayment, deleteSheet, carryForward };

@@ -751,38 +751,15 @@ router.post('/bulk', async (req, res) => {
 router.delete('/:id', async (req, res) => {
   const level = permissionLevel('delete', req.user.role);
   if (level === 'false') return res.status(403).json({ error: 'forbidden' });
-  {
-    const state = await lockedState(req.params.id);
-    if (state) return res.status(409).json({ error: `this payroll is ${state.replace(/_/g, ' ')}; it can no longer be deleted` });
-  }
-  const postUser = req.user;
-  const postCompany = req.company ? req.company.id : null;
+  if (level !== 'true') return res.status(403).json({ error: 'forbidden' });
+  const id = Number(req.params.id);
+  if (!Number.isSafeInteger(id) || id < 1) return res.sendStatus(404);
   try {
-    // Auditing a delete needs the row before it goes, so it is fetched
-    // even though nothing else on this path requires it.
-    const fetchParams = [req.params.id];
-    let fetchSql = `SELECT * FROM payrolls WHERE id = ?`;
-    if (req.company.id !== null) {
-      fetchSql += ` AND company_id = ?`;
-      fetchParams.push(req.company.id);
-    }
-    const oldRow = await db.get(fetchSql, fetchParams);
-    if (!oldRow) return res.status(404).json({ error: 'payrolls not found' });
-
-    const txn = async () => {
-    return db.tx(async () => {
-      const result = await db.run(DELETE_SQL, deleteParams(oldRow.id));
-      await recordAudit('payrolls', oldRow.id, 'delete', req.user, oldRow);
-      return result;
-    });
-  };
-    const info = await txn();
-    if (info.changes === 0) return res.status(404).json({ error: 'payrolls not found' });
-    res.status(204).end();
+    const removed = await payrollSheets.deleteSheet(req.company.id, id, req.user, recordAudit);
+    if (!removed) return res.status(404).json({ error: 'payroll sheet not found' });
+    return res.sendStatus(204);
   } catch (err) {
-    // Usually a foreign key: something still refers to this row.
-    res.status(409).json({ error: dbErrorMessage(err, 'delete') });
-
+    return res.status(err.status ?? 400).json({ error: err.message });
   }
 });
 

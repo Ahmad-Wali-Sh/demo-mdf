@@ -4,7 +4,7 @@ import { useMediaQuery } from '@mantine/hooks';
 import { IconCalendarDollar, IconPrinter } from '@tabler/icons-react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { apiGet, apiPost, apiPut } from '../../api/client.js';
+import { apiDelete, apiGet, apiPost, apiPut } from '../../api/client.js';
 import { useAuth } from '../../auth/AuthContext.jsx';
 import DateField from '../../components/DateField.jsx';
 import PageHeader, { PageActionsMenu, useBackNavigation } from '../../components/PageHeader.jsx';
@@ -54,6 +54,8 @@ function Editor({ id, isNew }) {
     ? user?.permissions?.payrolls?.create === 'true'
     : result?.status === 'draft' && user?.permissions?.payrolls?.update === 'true';
   const canTransition = !isNew && user?.permissions?.payrolls?.update === 'true' && !result?.carried;
+  const canDelete = !isNew && Boolean(result) && !result.carried && user?.permissions?.payrolls?.delete === 'true';
+  const hasPayments = rows.some((row) => Number(row.paid_amount) > 0);
 
   function changeRange(field, value) {
     setPeriod({ from_date: from ?? '', to_date: through ?? '', [field]: value ?? '' });
@@ -68,6 +70,13 @@ function Editor({ id, isNew }) {
     setError('');
     setBusy(true);
     try {
+      if (action === 'delete') {
+        await apiDelete(`/payrolls/${id}`);
+        await Promise.all(['payrolls', 'employees', 'worker_commissions', 'salary_advances']
+          .map((key) => client.invalidateQueries({ queryKey: [key] })));
+        navigate('/payrolls', { replace: true });
+        return;
+      }
       const payroll_lines = rows.map((row) => ({
         id: row.id, employee_id: row.employee_id, days: Number(row.days),
         bonus: Number(row.bonus), deduction: Number(row.deduction), advance_recovered: Number(row.advance_recovered),
@@ -130,8 +139,17 @@ function Editor({ id, isNew }) {
                     if (window.confirm(t('payroll.cancel_confirm', 'Cancel this draft payroll sheet?'))) run('cancelled');
                   }}>{t('payroll.cancel_sheet', 'Cancel sheet')}</Menu.Item>
                 )}
-                {canTransition && showPayments && !rows.some((row) => Number(row.paid_amount) > 0) && (
-                  <Menu.Item onClick={() => run('draft')}>{t('payroll.reopen_sheet', 'Undo approval')}</Menu.Item>
+                {canTransition && showPayments && !hasPayments && (
+                  <Menu.Item disabled={busy} onClick={() => run('draft')}>{t('payroll.reopen_sheet', 'Undo approval')}</Menu.Item>
+                )}
+                {canDelete && (
+                  <Menu.Item color="red" disabled={busy || hasPayments}
+                    title={hasPayments ? t('payroll.delete_paid', 'Correct recorded payments before deleting this sheet.') : undefined}
+                    onClick={() => {
+                      if (window.confirm(t('payroll.delete_confirm', 'Delete this payroll sheet? Its approval entries will be reversed.'))) run('delete');
+                    }}>
+                    {t('payroll.delete_sheet', 'Delete sheet')}
+                  </Menu.Item>
                 )}
               </PageActionsMenu>
             )}
