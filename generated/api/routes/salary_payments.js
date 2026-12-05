@@ -492,59 +492,15 @@ router.post('/', async (req, res) => {
 router.put('/:id', async (req, res) => {
   const level = permissionLevel('update', req.user.role);
   if (level === 'false') return res.status(403).json({ error: 'forbidden' });
-  const body = { ...req.body };
-  blanksToNull(body);
-  // Named so the document helpers and the handlers can share one
-  // postSteps template: a line inserted through insertLine is module
-  // scope and has no req.
-  const postUser = req.user;
-  const postCompany = req.company ? req.company.id : null;
-  // A record does not move between companies. Moving one would take its
-  // documents with it or leave them behind, and both are worse than
-  // refusing: delete it here and create it there.
-  delete body['company_id'];
-  {
-    const wrong = await crossCompany(body, req.company.id);
-    if (wrong) return res.status(400).json({ error: wrong });
-  }
-  const fields = WRITABLE_COLUMNS.filter((c) => body[c] !== undefined);
-  if (fields.length === 0) {
-    return res.status(400).json({ error: 'no writable fields provided' });
-  }
-  const assignments = fields.map((c) => `${c} = ?`).join(', ');
-  const values = fields.map((c) => toSQLite(body[c]));
+  if (level !== 'true') return res.status(403).json({ error: 'forbidden' });
+  const id = Number(req.params.id);
+  if (!Number.isSafeInteger(id) || id < 1) return res.sendStatus(404);
   try {
-    // Fetched with the same visibility a read would have (including any
-    // "own" restriction), so a row this role can't see 404s here rather
-    // than running guards/actions against data it was never allowed to
-    // touch.
-    const fetchParams = [req.params.id];
-    let fetchSql = `SELECT * FROM salary_payments WHERE id = ?`;
-    if (req.company.id !== null) {
-      fetchSql += ` AND company_id = ?`;
-      fetchParams.push(req.company.id);
-    }
-    const oldRow = await db.get(fetchSql, fetchParams);
-    if (!oldRow) return res.status(404).json({ error: 'salary_payments not found' });
-    let newRow = { ...oldRow, ...body };
-    if (!(((((newRow.amount === oldRow.amount) && (newRow.payroll_line_id === oldRow.payroll_line_id)) && (newRow.cash_account_id === oldRow.cash_account_id)) && (newRow.payment_date === oldRow.payment_date)))) {
-      throw new Error("To change a payment, delete it and enter it again.");
-    }
-    const txn = async () => {
-    return db.tx(async () => {
-      const info = await db.run(`UPDATE salary_payments SET ${assignments} WHERE id = ?`, [...values, req.params.id]);
-      await recordAudit('salary_payments', oldRow.id, 'update', req.user, diffFields(oldRow, body));
-      return info;
-    });
-  };
-    const info = await txn();
-    const row = await db.get(`${SELECT_SQL} WHERE id = ?`, [req.params.id]);
-    res.json(row);
+    const payment = await payrollSheets.changePayment(req.company.id, id, req.body ?? {}, req.user, recordAudit);
+    if (!payment) return res.status(404).json({ error: 'salary payment not found' });
+    return res.json(payment);
   } catch (err) {
-    // A constraint failure becomes the sentence the schema implies
-    // rather than SQLite quoting its own source text back at the user.
-    res.status(400).json({ error: dbErrorMessage(err, 'write') });
-
+    return res.status(err.status ?? 400).json({ error: err.message });
   }
 });
 
@@ -574,58 +530,15 @@ router.post('/bulk', async (req, res) => {
 router.delete('/:id', async (req, res) => {
   const level = permissionLevel('delete', req.user.role);
   if (level === 'false') return res.status(403).json({ error: 'forbidden' });
-  const postUser = req.user;
-  const postCompany = req.company ? req.company.id : null;
+  if (level !== 'true') return res.status(403).json({ error: 'forbidden' });
+  const id = Number(req.params.id);
+  if (!Number.isSafeInteger(id) || id < 1) return res.sendStatus(404);
   try {
-    const fetchParams = [req.params.id];
-    // Fetched with the full SELECT when an action reads a computed
-    // field: this is the last moment those values exist, and after the
-    // DELETE there is nothing left to compute them from.
-    let fetchSql = `SELECT * FROM salary_payments WHERE id = ?`;
-    if (req.company.id !== null) {
-      fetchSql += ` AND company_id = ?`;
-      fetchParams.push(req.company.id);
-    }
-    const oldRow = await db.get(fetchSql, fetchParams);
-    if (!oldRow) return res.status(404).json({ error: 'salary_payments not found' });
-    const cash_account = oldRow?.cash_account_id == null ? null : await db.get('SELECT * FROM cash_accounts WHERE id = ?', [oldRow.cash_account_id]);
-    const txn = async () => {
-    return db.tx(async () => {
-      const info = await db.run(DELETE_SQL, deleteParams(req.params.id));
-      await db.run("UPDATE payroll_lines SET paid_amount = (paid_amount - CAST(? AS DOUBLE PRECISION)), pay_status = (CASE WHEN (((CASE ((paid_amount - CAST(? AS DOUBLE PRECISION)) > 0.005) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) THEN 'partly_paid' ELSE 'unpaid' END) WHERE (((CASE (id = CAST(? AS INTEGER)) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0)", [oldRow.amount, oldRow.amount, oldRow.payroll_line_id]);
-      await db.run("INSERT INTO cash_book (amount_in, base_in, cash_account_id, description, doc_no, doc_type, entry_date, company_id) VALUES (CAST(? AS DOUBLE PRECISION), CAST(? AS DOUBLE PRECISION), CAST(? AS INTEGER), 'Salary payment deleted', CAST(? AS TEXT), 'reversal', to_char(CURRENT_DATE, 'YYYY-MM-DD'), ?)", [oldRow.amount, oldRow.amount, oldRow.cash_account_id, oldRow.payment_no, oldRow.company_id]);
-      await postEntry({
-        memo: ["Reversal of salary payment ", oldRow.payment_no].join(''),
-        sourceTable: "salary_payments",
-        sourceId: oldRow.id,
-        sourceLabel: oldRow.payment_no ?? null,
-        user: postUser,
-        // The books this posting belongs to are the books of the company
-        // the write happened in. A sale in the milk company posts to the
-        // milk company's ledger; nothing about the rule that raised it
-        // needs to know that.
-        company: postCompany,
-        // One side per line, exactly as the schema wrote it. The
-        // amounts are compiled expressions, not an evaluator reading
-        // strings - and post() refuses the whole entry if they do not
-        // balance, which rolls back the write that triggered it.
-        lines: [
-          { account: need(cash_account, "salary_payments", "cash_account").account_code, debit: oldRow.amount },
-          { account: "2100", credit: oldRow.amount },
-        ],
-      });
-      return info;
-    });
-  };
-    // The whole row, not a diff. What a deleted record contained IS the
-    // interesting thing about its deletion.
-    await recordAudit('salary_payments', oldRow.id, 'delete', req.user, oldRow);
-    await txn();
-    res.status(204).end();
+    const payment = await payrollSheets.changePayment(req.company.id, id, null, req.user, recordAudit);
+    if (!payment) return res.status(404).json({ error: 'salary payment not found' });
+    return res.sendStatus(204);
   } catch (err) {
-    // Usually a foreign key: something still refers to this row.
-    res.status(409).json({ error: dbErrorMessage(err, 'delete') });
-
+    return res.status(err.status ?? 400).json({ error: err.message });
   }
 });
 

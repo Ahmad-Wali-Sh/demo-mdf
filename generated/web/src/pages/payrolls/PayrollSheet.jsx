@@ -16,6 +16,12 @@ const gross = (row) => Math.round(Number(row.days) * Number(row.rate) / (row.per
 const total = (row) => gross(row) + Number(row.commission) + Number(row.bonus) - Number(row.deduction) - Number(row.advance_recovered);
 const statusColors = { draft: 'gray', approved: 'green', cancelled: 'red' };
 
+function refreshPayment(client, id) {
+  return Promise.all([
+    ['payroll-sheet', id], ['payrolls'], ['employees'], ['cash_accounts'], ['cash_book'], ['salary_payments'],
+  ].map((queryKey) => client.invalidateQueries({ queryKey })));
+}
+
 export default function PayrollSheet() {
   const { id } = useParams();
   const isNew = !id || id === 'new';
@@ -102,6 +108,20 @@ function Editor({ id, isNew }) {
         client.invalidateQueries({ queryKey: ['payroll-sheet', id] }),
         client.invalidateQueries({ queryKey: ['employees'] }),
       ]);
+    } catch (failure) {
+      setError(failure.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function removePayment(entry) {
+    if (!window.confirm(t('payroll.delete_payment_confirm', 'Delete this payment and reverse its accounting entries?'))) return;
+    setError('');
+    setBusy(true);
+    try {
+      await apiDelete(`/salary_payments/${entry.id}`);
+      await refreshPayment(client, id);
     } catch (failure) {
       setError(failure.message);
     } finally {
@@ -211,6 +231,7 @@ function Editor({ id, isNew }) {
                 <Table.Tbody>
                   {rows.map((row) => {
                     const owed = Math.max(0, Math.round((total(row) - Number(row.paid_amount ?? 0)) * 100) / 100);
+                    const entries = (result?.payments ?? []).filter((entry) => entry.payroll_line_id === row.id);
                     return (
                       <Table.Tr key={row.employee_id}>
                         <Table.Td data-title fw={600}>{row.employee_label}</Table.Td>
@@ -248,6 +269,32 @@ function Editor({ id, isNew }) {
                           <Table.Td data-label={t('payroll_lines.owed', 'Still owed')}>
                             <Text size="sm" fw={700}>{amount(owed)}</Text>
                             <Text size="xs" c="dimmed">{t('payroll_lines.paid_amount', 'Paid')} {amount(row.paid_amount)}</Text>
+                            {entries.length > 0 && (
+                              <details>
+                                <summary>{t('payroll.payment_history', 'Payment history')}</summary>
+                                <Stack gap="xs" my="xs">
+                                  {entries.map((entry) => (
+                                    <div key={entry.id}>
+                                      <Text size="xs" fw={600}>{entry.payment_no} · {amount(entry.amount)}</Text>
+                                      <Text size="xs">{formatValue(entry.payment_date, 'date')} · {entry.cash_account_name}</Text>
+                                      {entry.note && <Text size="xs">{entry.note}</Text>}
+                                      <Group gap={4}>
+                                        {result.can_edit_payment && (
+                                          <Button variant="subtle" size="compact-xs" disabled={busy}
+                                            onClick={() => setPayment({ row, entry, owed: Math.round((owed + Number(entry.amount)) * 100) / 100, key: entry.id })}>
+                                            {t('payroll.edit_payment', 'Edit payment')}
+                                          </Button>
+                                        )}
+                                        {result.can_delete_payment && (
+                                          <Button color="red" variant="subtle" size="compact-xs" disabled={busy}
+                                            onClick={() => removePayment(entry)}>{t('payroll.delete_payment', 'Delete payment')}</Button>
+                                        )}
+                                      </Group>
+                                    </div>
+                                  ))}
+                                </Stack>
+                              </details>
+                            )}
                           </Table.Td>
                         )}
                         {showPayments && result.can_pay && (
@@ -280,34 +327,42 @@ function Editor({ id, isNew }) {
 function Payment({ id, payment, accounts, close }) {
   const t = useT();
   const client = useQueryClient();
-  const [paid, setPaid] = useState(payment.owed);
-  const [account, setAccount] = useState(String(accounts[0].id));
+  const existing = payment.entry;
+  const [paid, setPaid] = useState(existing?.amount ?? payment.owed);
+  const [account, setAccount] = useState(String(existing?.cash_account_id ?? accounts[0]?.id ?? '') || null);
+  const [date, setDate] = useState(existing?.payment_date ?? null);
+  const [note, setNote] = useState(existing?.note ?? '');
+  const options = accounts.map((entry) => ({ value: String(entry.id), label: entry.name }));
+  if (existing?.cash_account_id && !options.some((entry) => entry.value === String(existing.cash_account_id))) {
+    options.push({ value: String(existing.cash_account_id), label: existing.cash_account_name ?? String(existing.cash_account_id) });
+  }
+  const enabled = account && Number(paid) > 0 && Number(paid) <= payment.owed && (!existing || date);
   const save = useMutation({
-    mutationFn: () => apiPost('/salary_payments', {
-      payroll_line_id: payment.row.id, cash_account_id: Number(account), amount: Number(paid), request_key: payment.key,
-    }),
+    mutationFn: () => {
+      const fields = { cash_account_id: Number(account), amount: Number(paid), note, payment_date: date || undefined };
+      return existing
+        ? apiPut(`/salary_payments/${existing.id}`, fields)
+        : apiPost('/salary_payments', { ...fields, payroll_line_id: payment.row.id, request_key: payment.key });
+    },
     onSuccess: async () => {
-      await Promise.all([
-        client.invalidateQueries({ queryKey: ['payroll-sheet', id] }),
-        client.invalidateQueries({ queryKey: ['payrolls'] }),
-        client.invalidateQueries({ queryKey: ['employees'] }),
-        client.invalidateQueries({ queryKey: ['cash_accounts'] }),
-        client.invalidateQueries({ queryKey: ['cash_book'] }),
-      ]);
+      await refreshPayment(client, id);
       close();
     },
   });
   return (
-    <Modal opened onClose={save.isPending ? () => {} : close} title={t('payroll.record_payment', 'Record payment')} size="sm">
-      <form onSubmit={(event) => { event.preventDefault(); if (!save.isPending && account && Number(paid) > 0 && Number(paid) <= payment.owed) save.mutate(); }}>
+    <Modal opened onClose={save.isPending ? () => {} : close}
+      title={existing ? t('payroll.edit_payment', 'Edit payment') : t('payroll.record_payment', 'Record payment')} size="sm">
+      <form onSubmit={(event) => { event.preventDefault(); if (!save.isPending && enabled) save.mutate(); }}>
         <Stack>
           <Text fw={700}>{payment.row.employee_label}</Text>
           <NumberInput label={t('ui.amount', 'Amount') + ' (AFN)'} required value={paid} min={0.01} max={payment.owed} decimalScale={2} onChange={setPaid} />
-          <Select label={t('payroll.choose_account', 'Cash account')} required value={account} onChange={setAccount}
-            data={accounts.map((entry) => ({ value: String(entry.id), label: entry.name }))} />
+          <Select label={t('payroll.choose_account', 'Cash account')} required value={account} onChange={setAccount} data={options} />
+          {existing && <DateField label={t('salary_payments.payment_date', 'Payment date')} value={date} onChange={setDate} />}
+          <Textarea label={t('salary_payments.note', 'Note')} value={note} maxLength={2000}
+            onChange={(event) => setNote(event.currentTarget.value)} />
           {save.isError && <Alert color="red">{save.error.message}</Alert>}
-          <Button type="submit" loading={save.isPending} disabled={!account || Number(paid) <= 0 || Number(paid) > payment.owed}>
-            {t('payroll.pay_employee', 'Pay')}
+          <Button type="submit" loading={save.isPending} disabled={!enabled}>
+            {existing ? t('ui.save', 'Save') : t('payroll.pay_employee', 'Pay')}
           </Button>
         </Stack>
       </form>

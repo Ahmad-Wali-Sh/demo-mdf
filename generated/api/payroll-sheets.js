@@ -1,6 +1,6 @@
 const express = require('express');
 const { db, today } = require('./db.js');
-const { post } = require('./ledger.js');
+const { post, reverseSource } = require('./ledger.js');
 const { levelFor } = require('./permissions.js');
 
 const router = express.Router();
@@ -249,18 +249,98 @@ async function deleteSheet(company, id, user, audit) {
   });
 }
 
-async function validatePayment(company, body) {
-  const row = await db.get(`
+function netPay(row) {
+  return cents(row.days * row.rate / (row.period_days ?? 1)) + cents(row.bonus) +
+    cents(row.commission) - cents(row.deduction) - cents(row.advance_recovered);
+}
+
+async function paymentLine(company, lineId) {
+  return db.get(`
     SELECT l.*, p.status FROM payroll_lines l JOIN payrolls p ON p.id = l.payroll_id AND p.company_id = l.company_id
-    WHERE l.company_id = ? AND l.id = ?`, [company, body.payroll_line_id]);
-  const account = await db.get("SELECT id FROM cash_accounts WHERE id = ? AND company_id = ? AND active = 1 AND currency = 'AFN'", [body.cash_account_id, company]);
-  if (!account || row?.status !== 'approved') throw new Error('Select an active AFN cash account and an approved salary.');
-  const owed = cents(row.days * row.rate / (row.period_days ?? 1)) + cents(row.bonus) + cents(row.commission) -
-    cents(row.deduction) - cents(row.advance_recovered) - cents(row.paid_amount);
-  if (!Number.isFinite(Number(body.amount)) || cents(body.amount) <= 0 ||
-      Math.abs(cents(body.amount) / 100 - Number(body.amount)) > 0.000001 || cents(body.amount) > owed) {
+    WHERE l.company_id = ? AND l.id = ?`, [company, lineId]);
+}
+
+function paymentAmount(value, limit) {
+  const numeric = Number(value);
+  const amount = cents(value);
+  if (!Number.isFinite(numeric) || amount <= 0 ||
+      Math.abs(amount / 100 - numeric) > 0.000001 || amount > limit) {
     throw new Error('The payment must be positive and cannot exceed what is still owed.');
   }
+  return amount;
+}
+
+async function validatePayment(company, body) {
+  const row = await paymentLine(company, body.payroll_line_id);
+  const account = await db.get("SELECT id FROM cash_accounts WHERE id = ? AND company_id = ? AND active = 1 AND currency = 'AFN'", [body.cash_account_id, company]);
+  if (!account || row?.status !== 'approved') throw new Error('Select an active AFN cash account and an approved salary.');
+  paymentAmount(body.amount, netPay(row) - cents(row.paid_amount));
+}
+
+async function changePayment(company, id, patch, user, audit) {
+  if (!company) throw Object.assign(new Error('Choose a company first.'), { status: 400 });
+  return db.tx(async () => {
+    const old = await db.get('SELECT * FROM salary_payments WHERE company_id = ? AND id = ?', [company, id]);
+    if (!old) return null;
+    const line = await paymentLine(company, old.payroll_line_id);
+    if (line?.status !== 'approved') throw new Error('The salary payment must belong to an approved sheet.');
+    const deleting = patch === null;
+    const currentPaid = cents(line.paid_amount) - cents(old.amount);
+    if (currentPaid < 0) throw new Error('This payment does not match the recorded payroll balance.');
+    const total = netPay(line);
+    const next = deleting ? null : {
+      amount: money(paymentAmount(patch.amount ?? old.amount, total - currentPaid)),
+      payment_date: patch.payment_date ?? old.payment_date,
+      cash_account_id: Number(patch.cash_account_id ?? old.cash_account_id),
+      note: patch.note === undefined ? old.note : patch.note,
+    };
+    if (next && (!validDate(next.payment_date) || !Number.isSafeInteger(next.cash_account_id) || next.cash_account_id < 1 ||
+        (next.note !== null && (typeof next.note !== 'string' || next.note.length > 2000)))) {
+      throw new Error('Enter a valid payment date, cash account and note.');
+    }
+    const cashChanged = deleting || next.amount !== Number(old.amount) || next.cash_account_id !== old.cash_account_id ||
+      next.payment_date !== old.payment_date;
+    if (cashChanged) {
+      const account = next && await db.get(
+        "SELECT account_code FROM cash_accounts WHERE company_id = ? AND id = ? AND currency = 'AFN' AND (active = 1 OR id = ?)",
+        [company, next.cash_account_id, old.cash_account_id]);
+      if (next && !account) throw new Error('Select an active AFN cash account.');
+      const memo = `${deleting ? 'Deleted salary payment' : 'Corrected salary payment'} · ${old.payment_no}`;
+      const source = { sourceTable: 'salary_payments', sourceId: id, user: user.id, company };
+      const count = await reverseSource({ ...source, memo });
+      if (count !== 1) throw new Error('The original journal entry could not be matched to this payment.');
+      await db.run(`
+        INSERT INTO cash_book (company_id, cash_account_id, entry_date, doc_type, doc_no, description, amount_in, base_in)
+        VALUES (?, ?, ?, 'reversal', ?, ?, ?, ?)`, [company, old.cash_account_id, old.payment_date, old.payment_no, memo, old.amount, old.amount]);
+      if (next) {
+        const description = `Salary payment · ${old.payment_no}`;
+        await db.run(`
+          INSERT INTO cash_book (company_id, cash_account_id, entry_date, doc_type, doc_no, description, amount_out, base_out)
+          VALUES (?, ?, ?, 'salary', ?, ?, ?, ?)`,
+        [company, next.cash_account_id, next.payment_date, old.payment_no, description, next.amount, next.amount]);
+        await post({ ...source, date: next.payment_date, memo: description, sourceLabel: old.payment_no,
+          lines: [{ account: '2100', debit: next.amount }, { account: account.account_code, credit: next.amount }] });
+      }
+      const paid = currentPaid + (next ? cents(next.amount) : 0);
+      const status = paid >= total ? 'paid' : paid > 0 ? 'partly_paid' : 'unpaid';
+      await db.run('UPDATE payroll_lines SET paid_amount = ?, pay_status = ? WHERE company_id = ? AND id = ?',
+        [money(paid), status, company, line.id]);
+    }
+    if (deleting) {
+      await db.run('DELETE FROM salary_payments WHERE company_id = ? AND id = ?', [company, id]);
+      if (audit) await audit('salary_payments', id, 'delete', user, old);
+      return old;
+    }
+    await db.run(`
+      UPDATE salary_payments SET amount = ?, cash_account_id = ?, payment_date = ?, note = ?
+      WHERE company_id = ? AND id = ?`, [next.amount, next.cash_account_id, next.payment_date, next.note, company, id]);
+    if (audit) {
+      const changes = Object.fromEntries(Object.entries(next).filter(([key, value]) => old[key] !== value)
+        .map(([key, value]) => [key, [old[key], value]]));
+      if (Object.keys(changes).length) await audit('salary_payments', id, 'update', user, changes);
+    }
+    return { ...old, ...next };
+  });
 }
 
 router.get('/preview', async (req, res) => {
@@ -294,12 +374,21 @@ router.get('/:id', async (req, res) => {
     const details = withJobs(row, jobs, advances);
     return { ...details, commission: sheet.status === 'draft' ? details.commission : row.commission };
   });
+  const canReadPayments = permits(req, 'salary_payments', 'read');
   const canPay = permits(req, 'salary_payments', 'create') && permits(req, 'cash_accounts', 'read');
-  const accounts = canPay ? await db.all(
+  const canEdit = canReadPayments && permits(req, 'salary_payments', 'update') && permits(req, 'cash_accounts', 'read');
+  const canDelete = canReadPayments && permits(req, 'salary_payments', 'delete');
+  const accounts = canPay || canEdit ? await db.all(
     "SELECT id, name FROM cash_accounts WHERE company_id = ? AND currency = 'AFN' AND active = 1 ORDER BY is_default DESC, name",
     [company]
   ) : [];
-  return res.json({ ...sheet, rows, accounts, carried: sheet.payroll_no === openingNumber, can_pay: canPay });
+  const payments = canReadPayments ? await db.all(`
+    SELECT s.id,s.payroll_line_id,s.payment_no,s.payment_date,s.amount,s.note,s.cash_account_id,c.name AS cash_account_name
+    FROM salary_payments s JOIN payroll_lines l ON l.id = s.payroll_line_id AND l.company_id = s.company_id
+    LEFT JOIN cash_accounts c ON c.id = s.cash_account_id AND c.company_id = s.company_id
+    WHERE s.company_id = ? AND l.payroll_id = ? ORDER BY s.payment_date DESC,s.id DESC`, [company, sheet.id]) : [];
+  return res.json({ ...sheet, rows, accounts, payments, carried: sheet.payroll_no === openingNumber,
+    can_pay: canPay, can_edit_payment: canEdit, can_delete_payment: canDelete });
 });
 
 const systemTables = /^\/(?:stock_items|payroll_terms|payroll_events|payroll_lines|worker_commissions)(?:\/|$)/;
@@ -354,4 +443,4 @@ async function carryForward() {
   });
 }
 
-module.exports = { router, protectRecords, prepareSheet, applyTransition, validatePayment, deleteSheet, carryForward };
+module.exports = { router, protectRecords, prepareSheet, applyTransition, validatePayment, changePayment, deleteSheet, carryForward };

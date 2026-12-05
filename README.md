@@ -1,6 +1,6 @@
 # MDF Trading demo
 
-The public app is [mdf.sharifylabs.com](https://mdf.sharifylabs.com). Edit `app.yaml` and regenerate with the AppGen version pinned in `.appgen-version`. The AppGen source for this release is in the `mdf-payroll-delete` branch at `/opt/appgen/mdf-release`. Its licensed MDF example keeps its own installation header.
+The public app is [mdf.sharifylabs.com](https://mdf.sharifylabs.com). Edit `app.yaml` and regenerate with the AppGen version pinned in `.appgen-version`. The AppGen source for this release is in the `mdf-payroll-payment-corrections` branch at `/opt/appgen/mdf-release`. Its licensed MDF example keeps its own installation header.
 
 ```bash
 appgen="/opt/appgen/bin/appgen-$(cat .appgen-version)"
@@ -15,7 +15,7 @@ The `demo/persistent` marker excludes MDF from the shared hourly reset. Normal d
 
 Payroll has separate Employees, Payroll Sheets and Salary Advances pages. A new sheet starts with the current daily, weekly or Afghan Solar Hijri monthly period. It pulls in active employees on that cycle and their posted service work for the selected dates. Adjust paid days, bonuses, deductions and advance recovery before approving the sheet. Use **Pay** on an approved sheet to record the employee's payment.
 
-Use **Delete sheet** in a sheet’s actions menu to remove an approved sheet before payments are recorded. Deletion reverses approval entries and releases linked work and recovered advances. Correct recorded payments before deleting a paid sheet.
+Use **Delete sheet** in a sheet’s actions menu to remove an approved sheet before payments are recorded. Deletion reverses approval entries and releases linked work and recovered advances. Correct recorded payments in the employee’s **Payment history**. Changes to amount, date or account reverse the previous financial posting and write the corrected payment. Deleting a payment reverses it and restores the amount owed.
 
 Migration 007 keeps previous sheets and payments. The upgrade creates a payable opening sheet when the earlier payroll screen already posted an outstanding balance. Days and commissions already accounted for are excluded from new salary charges.
 

@@ -119,6 +119,10 @@ i18n:
     "payroll.delete_sheet": { en: "Delete sheet", fa: "حذف ورق معاش", ps: "د معاش پاڼه ړنګه کړئ" }
     "payroll.delete_confirm": { en: "Delete this payroll sheet? Its approval entries will be reversed.", fa: "ورق معاش حذف شود؟ ثبت‌های تأیید آن معکوس می‌شوند.", ps: "د معاش پاڼه ړنګه شي؟ د تایید ثبتونه به بېرته وګرځول شي." }
     "payroll.delete_paid": { en: "Correct recorded payments before deleting this sheet.", fa: "قبل از حذف ورق، پرداخت‌های ثبت‌شده را اصلاح کنید.", ps: "د پاڼې له ړنګولو مخکې ثبت شوې تادیې سمې کړئ." }
+    "payroll.payment_history": { en: "Payment history", fa: "سابقهٔ پرداخت", ps: "د تادیې تاریخچه" }
+    "payroll.edit_payment": { en: "Edit payment", fa: "ویرایش پرداخت", ps: "تادیه سمه کړئ" }
+    "payroll.delete_payment": { en: "Delete payment", fa: "حذف پرداخت", ps: "تادیه ړنګه کړئ" }
+    "payroll.delete_payment_confirm": { en: "Delete this payment and reverse its accounting entries?", fa: "پرداخت حذف و ثبت‌های حسابداری آن معکوس شود؟", ps: "تادیه ړنګه او حسابي ثبتونه یې بېرته وګرځول شي؟" }
     "payroll.reopen_sheet": { en: "Undo approval", fa: "لغو تأیید", ps: "تایید بېرته واخلئ" }
     "payroll.cancel_confirm": { en: "Cancel this draft payroll sheet?", fa: "این پیش‌نویس ورق معاش لغو شود؟", ps: "د معاش دا مسوده لغوه شي؟" }
     "payrolls.pay_basis.daily": { en: "Daily", fa: "روزانه", ps: "ورځنی" }
