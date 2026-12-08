@@ -42,6 +42,7 @@ const META_1 = [
   { key: "purchase_no", labelKey: "purchases.purchase_no", label: "Purchase No", kind: "sequence" },
   { key: "purchase_date", labelKey: "purchases.purchase_date", label: "Purchase Date", kind: "date" },
   { key: "supplier_label", labelKey: "purchases.supplier", label: "Supplier", kind: "string" },
+  { key: "warehouse_label", labelKey: "purchases.warehouse", label: "Warehouse", kind: "string" },
   { key: "bill_no", labelKey: "purchases.bill_no", label: "Bill No", kind: "string" },
   { key: "currency", labelKey: "purchases.currency", label: "Currency", kind: "enum" },
   { key: "exchange_rate", labelKey: "purchases.exchange_rate", label: "Exchange Rate", kind: "decimal" },

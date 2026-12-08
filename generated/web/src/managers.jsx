@@ -54,6 +54,8 @@ import ProductsList from './pages/products/List.jsx';
 import ProductsForm from './pages/products/Form.jsx';
 import SalaryAdvancesList from './pages/salary_advances/List.jsx';
 import SalaryAdvancesForm from './pages/salary_advances/Form.jsx';
+import StockItemsList from './pages/stock_items/List.jsx';
+import StockItemsForm from './pages/stock_items/Form.jsx';
 import StockMovesList from './pages/stock_moves/List.jsx';
 import StockMovesForm from './pages/stock_moves/Form.jsx';
 import SupplierLedgerList from './pages/supplier_ledger/List.jsx';
@@ -154,6 +156,12 @@ export const MANAGERS = {
     List: SalaryAdvancesList,
     Form: SalaryAdvancesForm,
   },
+  stock_items: {
+    title: "Stock Items",
+    titleKey: "stock_items",
+    List: StockItemsList,
+    Form: StockItemsForm,
+  },
   stock_moves: {
     title: "Stock Moves",
     titleKey: "stock_moves",
@@ -203,7 +211,7 @@ export function canManage(table, permissions) {
   return p.create === 'true' || p.update === 'true' || p.update === 'own' || p.update === 'scope';
 }
 
-export default function RelationManager({ table, opened, onClose, onPicked }) {
+export default function RelationManager({ table, opened, onClose, onPicked, createDefaults }) {
   const t = useT();
   const depth = useContext(DepthContext);
   const queryClient = useQueryClient();
@@ -263,7 +271,7 @@ export default function RelationManager({ table, opened, onClose, onPicked }) {
         <List embedded onOpen={(row) => setEditing(String(row.id))} onNew={() => setEditing('new')} />
       ) : (
         <Stack gap="sm">
-          <Form id={editing} embedded onDone={done} />
+          <Form id={editing} embedded onDone={done} createDefaults={createDefaults} />
           <Group>
             <Button variant="subtle" color="gray" onClick={() => setEditing(null)}>
               {t('ui.back_to_list', 'Back to the list')}
@@ -285,7 +293,7 @@ export default function RelationManager({ table, opened, onClose, onPicked }) {
 // a forty-line invoice. The button is still there and still clickable -
 // it is the KEYBOARD that skips it, because the keyboard already has
 // somewhere better to be.
-export function ManageButton({ table, onPicked, disabled, keyboardSkip = false }) {
+export function ManageButton({ table, onPicked, disabled, keyboardSkip = false, createDefaults }) {
   const t = useT();
   const [opened, setOpened] = useState(false);
   return (
@@ -307,7 +315,7 @@ export function ManageButton({ table, onPicked, disabled, keyboardSkip = false }
       >
         <IconPlus size={14} />
       </Button>
-      <RelationManager table={table} opened={opened} onClose={() => setOpened(false)} onPicked={onPicked} />
+      <RelationManager table={table} opened={opened} onClose={() => setOpened(false)} onPicked={onPicked} createDefaults={createDefaults} />
     </>
   );
 }

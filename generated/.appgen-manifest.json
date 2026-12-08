@@ -1,5 +1,5 @@
 {
-  "generator": "v2.29.2-mdf.4",
+  "generator": "v2.29.2-mdf.5",
   "files": [
     ".gitignore",
     "api/.env.example",
@@ -24,6 +24,7 @@
     "api/migrations/005_add_column_settings_money_decimals_and_2_more.sql",
     "api/migrations/006_create_table_payroll_events_and_10_more.sql",
     "api/migrations/007_add_column_payroll_lines_eligible_days_and_7_more.sql",
+    "api/migrations/008_add_column_purchases_warehouse_id_and_3_more.sql",
     "api/migrations/schema.snapshot.json",
     "api/notifications.js",
     "api/package.json",

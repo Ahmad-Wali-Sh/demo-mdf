@@ -30,6 +30,7 @@ import {
 import { useDebouncedValue } from '@mantine/hooks';
 import { IconAlertTriangle, IconArrowsSort, IconBox, IconChevronDown, IconChevronUp, IconFileExport, IconFileSpreadsheet, IconFileTypeCsv, IconFilter, IconPlus, IconPrinter, IconRefresh, IconSearch, IconX } from '@tabler/icons-react';
 import { apiGet, apiPost, apiPut, apiDownload, fileUrl } from '../../api/client.js';
+import ImportButton from '../../components/ImportButton.jsx';
 import { notifications } from '@mantine/notifications';
 import { useListDefaults } from '../../hooks/useFieldDefaults.js';
 import FilterBar from '../../components/FilterBar.jsx';
@@ -276,11 +277,23 @@ function activeView(state) {
 // inside the "manage this list" modal: following a route from in there
 // would take the operator out of the form they were in the middle of, so
 // the link column and the New button become callbacks instead.
+// What an imported row may fill, and how each cell is read: the same
+// fields the form offers.
+const IMPORT_FIELDS = [
+  { key: "product_id", label: "Product", labelKey: "stock_items.product", kind: "relation", required: false, table: "products", targetLabel: "display_name" },
+  { key: "warehouse_id", label: "Warehouse", labelKey: "stock_items.warehouse", kind: "relation", required: false, table: "warehouses", targetLabel: "name" },
+  { key: "sheet_item_id", label: "Sheet Item", labelKey: "stock_items.sheet_item", kind: "relation", required: false, table: "stock_items", targetLabel: "title" },
+  { key: "quantity", label: "Quantity", labelKey: "stock_items.quantity", kind: "decimal", required: false },
+  { key: "cost_price", label: "Cost Price", labelKey: "stock_items.cost_price", kind: "decimal", required: false },
+  { key: "pieces", label: "Pieces", labelKey: "stock_items.pieces", kind: "int", required: false },
+  { key: "sheet_product_id", label: "Sheet Product", labelKey: "stock_items.sheet_product", kind: "relation", required: false, table: "products", targetLabel: "display_name" },
+];
+
 export default function StockItemsList({ embedded = false, onOpen, onNew } = {}) {
   const t = useT();
   const navigate = useNavigate();
   const { user } = useAuth();
-  const canCreate = false; // ui.new: false
+  const canCreate = user?.permissions?.stock_items?.create === 'true';
   const canUpdate = user?.permissions?.stock_items?.update !== 'false';
   // The URL is the single source of truth for page, size, sort, search,
   // and filters - so a view survives a refresh, works as a shared link,
@@ -295,6 +308,7 @@ export default function StockItemsList({ embedded = false, onOpen, onNew } = {})
   // Selection exists only where this list does something to several rows
   // at once. A checkbox column with no use is a column asking to be given
   // one.
+  const [importOpen, setImportOpen] = useState(false);
   const queryClient = useQueryClient();
   const [bulkAction,setBulkAction] = useState(null);
   const [bulkBusy,setBulkBusy] = useState(false);
@@ -540,6 +554,7 @@ export default function StockItemsList({ embedded = false, onOpen, onNew } = {})
                 <Menu.Item onClick={() => setSelected([])}>{t('ui.clear_selection', 'Clear selection')}</Menu.Item>
                 <Menu.Divider />
               </>}
+              {canCreate && !embedded && <Menu.Item leftSection={<ImportActionIcon size={16} />} onClick={() => setImportOpen(true)}>{t('ui.import', 'Import')}</Menu.Item>}
               <Menu.Item leftSection={<IconPrinter size={16} />} component={Link} to={`/stock_items/print?${printParams(searchParams)}`} target="_blank" disabled={total === 0}>{t('ui.print', 'Print')}</Menu.Item>
               <Menu.Divider />
               <Menu.Label>{t('ui.export', 'Export')}{exporting ? '…' : ''}</Menu.Label>
@@ -565,6 +580,7 @@ export default function StockItemsList({ embedded = false, onOpen, onNew } = {})
           </>
         }
       />
+      <ImportButton table="stock_items" fields={IMPORT_FIELDS} opened={importOpen} onClose={() => setImportOpen(false)} hideTrigger />
 
       {(!phone || searchOpen || search) && (
       <TextInput

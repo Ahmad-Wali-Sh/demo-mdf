@@ -20,3 +20,10 @@ Use **Delete sheet** in a sheet’s actions menu to remove an approved sheet bef
 Migration 007 keeps previous sheets and payments. The upgrade creates a payable opening sheet when the earlier payroll screen already posted an outstanding balance. Days and commissions already accounted for are excluded from new salary charges.
 
 The combined sales report uses posted sale lines and can be filtered by the sale date. An MDF factor receipt reduces the worker balance when the receipt selects that sale or uses its exact posted factor number. An external factor number continues to post as a sales department collection.
+
+Stock Entries and Purchases use one warehouse per document. The line
+picker lists stock cards in that warehouse. Use the plus button beside
+the picker to open a stock card for a product there for the first time.
+Migration 008 fills the warehouse on older documents when every line
+used the same warehouse. Delivery Worker Settlements show the worker's
+outstanding balance in AFN below the worker picker.

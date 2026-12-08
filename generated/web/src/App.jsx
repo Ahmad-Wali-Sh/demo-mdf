@@ -1077,7 +1077,6 @@ function Shell() {
             <Route path="/stock_entries" element={<StockEntriesList />} />
             <Route path="/stock_entries/:id" element={<StockEntriesDocument />} />
             <Route path="/stock_items" element={<StockItemsList />} />
-            <Route path="/stock_items/new" element={<Navigate to="/stock_items" replace />} />
             <Route path="/stock_items/:id" element={<StockItemsForm />} />
             <Route path="/stock_moves" element={<StockMovesList />} />
             <Route path="/stock_moves/:id" element={<StockMovesForm />} />

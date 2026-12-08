@@ -202,7 +202,7 @@ api.use('/backup', backupRoutes);
 api.use('/print-layouts', printLayoutRoutes);
 api.use('/field-defaults', fieldDefaultRoutes);
 // Spreadsheet rows, each handed to its table's own router below.
-api.use('/import', importRoutes({ account_transfers: accountTransfersRouter, brands: brandsRouter, cash_accounts: cashAccountsRouter, cities: citiesRouter, customer_ledger: customerLedgerRouter, customer_payments: customerPaymentsRouter, customers: customersRouter, employees: employeesRouter, expense_heads: expenseHeadsRouter, factor_payments: factorPaymentsRouter, product_categories: productCategoriesRouter, products: productsRouter, salary_advances: salaryAdvancesRouter, stock_moves: stockMovesRouter, supplier_ledger: supplierLedgerRouter, supplier_payments: supplierPaymentsRouter, suppliers: suppliersRouter, units: unitsRouter, warehouses: warehousesRouter, }));
+api.use('/import', importRoutes({ account_transfers: accountTransfersRouter, brands: brandsRouter, cash_accounts: cashAccountsRouter, cities: citiesRouter, customer_ledger: customerLedgerRouter, customer_payments: customerPaymentsRouter, customers: customersRouter, employees: employeesRouter, expense_heads: expenseHeadsRouter, factor_payments: factorPaymentsRouter, product_categories: productCategoriesRouter, products: productsRouter, salary_advances: salaryAdvancesRouter, stock_items: stockItemsRouter, stock_moves: stockMovesRouter, supplier_ledger: supplierLedgerRouter, supplier_payments: supplierPaymentsRouter, suppliers: suppliersRouter, units: unitsRouter, warehouses: warehousesRouter, }));
 api.use('/notifications', notificationRoutes);
 
 api.use('/account_transfers', accountTransfersRouter);

@@ -393,6 +393,9 @@ router.get('/:id', async (req, res) => {
 
 const systemTables = /^\/(?:stock_items|payroll_terms|payroll_events|payroll_lines|worker_commissions)(?:\/|$)/;
 function protectRecords(req, res, next) {
+  // Receiving can open a card. Its create guard requires zero quantity
+  // and cost, with all subsequent stock changes coming from documents.
+  if (req.method === 'POST' && /^\/stock_items\/?$/.test(req.path)) return next();
   if (systemTables.test(req.path) && !['GET', 'HEAD', 'OPTIONS'].includes(req.method)) {
     return res.status(405).json({ error: 'This record is managed through its source document.' });
   }

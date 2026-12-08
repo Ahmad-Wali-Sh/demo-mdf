@@ -81,7 +81,7 @@ function validate(values, t) {
 // modal is a different frame around the same component, not a second,
 // smaller editor that drifts from it.
 
-export default function SalaryAdvancesForm({ id: idProp, onDone, embedded = false } = {}) {
+export default function SalaryAdvancesForm({ id: idProp, onDone, embedded = false, createDefaults } = {}) {
   const t = useT();
   const params = useParams();
   const [searchParams] = useSearchParams();
@@ -151,7 +151,7 @@ export default function SalaryAdvancesForm({ id: idProp, onDone, embedded = fals
   return (
     <SalaryAdvancesFormInner
       key={id}
-      initial={isNew ? { ...DEFAULT_VALUES, ...defaultsFor(fieldDefaults, "salary_advances") } : { ...DEFAULT_VALUES, ...data }}
+      initial={isNew ? { ...DEFAULT_VALUES, ...defaultsFor(fieldDefaults, "salary_advances"), ...createDefaults } : { ...DEFAULT_VALUES, ...data }}
       record={data}
       isNew={isNew}
       id={id}

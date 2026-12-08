@@ -144,7 +144,7 @@ function mapFields(fields, row) {
 // modal is a different frame around the same component, not a second,
 // smaller editor that drifts from it.
 
-export default function SupplierPaymentsForm({ id: idProp, onDone, embedded = false } = {}) {
+export default function SupplierPaymentsForm({ id: idProp, onDone, embedded = false, createDefaults } = {}) {
   const t = useT();
   const params = useParams();
   const [searchParams] = useSearchParams();
@@ -246,7 +246,7 @@ export default function SupplierPaymentsForm({ id: idProp, onDone, embedded = fa
       key={`${id}:${searchParams.get('from') ?? ''}`}
       initial={
         isNew
-          ? { ...DEFAULT_VALUES, ...defaultsFor(fieldDefaults, "supplier_payments"), ...(from ? mapFields(PREFILL[from.table].fields, sourceRow) : {}) }
+          ? { ...DEFAULT_VALUES, ...defaultsFor(fieldDefaults, "supplier_payments"), ...(from ? mapFields(PREFILL[from.table].fields, sourceRow) : {}), ...createDefaults }
           : { ...DEFAULT_VALUES, ...data }
       }
       record={data}

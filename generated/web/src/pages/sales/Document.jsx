@@ -913,7 +913,11 @@ function SalesDocumentInner({ record, isNew, id, navigate, queryClient, prefillH
         ? await apiPost('/sales', payload)
         : await apiPut(`/sales/${id}`, payload);
       queryClient.invalidateQueries({ queryKey: ["sales"] });
-      // The lines' pickers show what this save changed (a card's stock).
+      // Refresh the balances and quantities shown under pickers.
+      queryClient.invalidateQueries({ queryKey: ["customers", 'options'] });
+      // Refresh the balances and quantities shown under pickers.
+      queryClient.invalidateQueries({ queryKey: ["cash_accounts", 'options'] });
+      // Refresh the balances and quantities shown under pickers.
       queryClient.invalidateQueries({ queryKey: ["stock_items", 'options'] });
       if (isNew) runPrintAfter(saved?.id, 'create');
       notifications.show({
@@ -963,6 +967,8 @@ function SalesDocumentInner({ record, isNew, id, navigate, queryClient, prefillH
     try {
       await apiDelete(`/sales/${id}`);
       queryClient.invalidateQueries({ queryKey: ["sales"] });
+      queryClient.invalidateQueries({ queryKey: ["customers", 'options'] });
+      queryClient.invalidateQueries({ queryKey: ["cash_accounts", 'options'] });
       queryClient.invalidateQueries({ queryKey: ["stock_items", 'options'] });
       notifications.show({ color: 'teal', message: 'Sale deleted' });
       navigate('/sales');
@@ -1847,15 +1853,17 @@ function applyAutoFill(line, relationKey, value, row, queryClient) {
 }
 
 // A picked row's info: fields as one line: "Can sell: 12 · Cost: 1,500.00".
-function RelationSelect({ table, labelKey, label, required, value, onChange, onKeyDown, compact, ariaLabel, defaultFlag, fillDefault, only = '', info }) {
+function RelationSelect({ table, labelKey, label, required, value, onChange, onKeyDown, compact, ariaLabel, defaultFlag, fillDefault, only = '', info, scope, scopeValue, disabled = false }) {
   const t = useT();
   const { user } = useAuth();
   // `only` narrows the picker to the rows a relation's only: selects -
   // the delivery workers among the employees - through the target's own
   // declared filters; the unnarrowed list keeps its cache key.
+  const filters = scopeValue == null ? only : `${only}&f[${scope}]=${encodeURIComponent(scopeValue)}`;
   const { data, isLoading } = useQuery({
-    queryKey: only ? [table, 'options', only] : [table, 'options'],
-    queryFn: () => apiGet(`/${table}?per_page=${OPTION_LIMIT}${only}`),
+    queryKey: filters ? [table, 'options', filters] : [table, 'options'],
+    queryFn: () => apiGet(`/${table}?per_page=${OPTION_LIMIT}${filters}`),
+    enabled: !disabled || value != null,
   });
   const rows = data?.data ?? [];
   // What the picked row says about itself under the picker: a customer's
@@ -1904,6 +1912,7 @@ function RelationSelect({ table, labelKey, label, required, value, onChange, onK
       label={label}
       aria-label={ariaLabel}
       required={required}
+      disabled={disabled}
       data={options}
       value={value != null ? String(value) : null}
       // The whole row goes back to the caller, not just the id, so a line
@@ -1938,7 +1947,11 @@ function RelationSelect({ table, labelKey, label, required, value, onChange, onK
       <ManageButton
         table={table}
         keyboardSkip={compact}
-        onPicked={(row) => onChange(row.id, row)}
+        disabled={disabled || (scope && scopeValue == null)}
+        createDefaults={scopeValue == null ? undefined : { [`${scope}_id`]: scopeValue }}
+        onPicked={(row) => {
+          if (scopeValue == null || String(row[`${scope}_id`]) === String(scopeValue)) onChange(row.id, row);
+        }}
       />
     </Group>
   );

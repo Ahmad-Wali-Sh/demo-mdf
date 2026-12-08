@@ -96,6 +96,17 @@ const COLUMNS = [
     fit: "name",
   },
   {
+    key: "warehouse_label",
+    // labelKey is what a translation overrides; label is the English
+    // text the schema produced, used when there is no translation.
+    labelKey: "purchases.warehouse",
+    label: "Warehouse",
+    kind: "string",
+    numeric: false,
+    isLink: false,
+    fit: "name",
+  },
+  {
     key: "bill_no",
     // labelKey is what a translation overrides; label is the English
     // text the schema produced, used when there is no translation.
@@ -176,7 +187,7 @@ const CARD = {
   subtitle: { key: "purchase_no", labelKey: "purchases.purchase_no", label: "Purchase No", kind: "sequence" },
   amount: { key: "net_total_base", labelKey: "purchases.net_total_base", label: "Net Total Base", kind: "decimal" },
   badge: { key: "pay_status", labelKey: "purchases.pay_status", label: "Pay Status", kind: "enum", enumValues: ["not_posted", "unpaid", "partly_paid", "paid"], colors: { "not_posted": "gray", "paid": "green", "partly_paid": "yellow", "unpaid": "red" } },
-  meta: [{ key: "purchase_date", labelKey: "purchases.purchase_date", label: "Purchase Date", kind: "date" }, { key: "bill_no", labelKey: "purchases.bill_no", label: "Bill No", kind: "string" }, { key: "remaining_base", labelKey: "purchases.remaining_base", label: "Remaining Base", kind: "decimal" }],
+  meta: [{ key: "purchase_date", labelKey: "purchases.purchase_date", label: "Purchase Date", kind: "date" }, { key: "warehouse_label", labelKey: "purchases.warehouse", label: "Warehouse", kind: "string" }, { key: "bill_no", labelKey: "purchases.bill_no", label: "Bill No", kind: "string" }, { key: "remaining_base", labelKey: "purchases.remaining_base", label: "Remaining Base", kind: "decimal" }],
 };
 
 function SkeletonCards() {
@@ -187,6 +198,14 @@ function SkeletonCards() {
 // Compiled from this table's ui.filters. The FilterBar renders these; the
 // API independently rejects any filter key not declared here.
 const FILTERS = [
+  {
+    field: "warehouse",
+    labelKey: "purchases.warehouse",
+    label: "Warehouse",
+    type: "select",
+    optionsTable: "warehouses",
+    optionsLabelKey: "name",
+  },
   {
     field: "supplier",
     labelKey: "purchases.supplier",

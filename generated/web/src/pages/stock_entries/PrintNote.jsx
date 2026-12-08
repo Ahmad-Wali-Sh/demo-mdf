@@ -41,6 +41,7 @@ const VIEW_KEY = 'stock_entries.note';
 const META_1 = [
   { key: "entry_no", labelKey: "stock_entries.entry_no", label: "Entry No", kind: "sequence" },
   { key: "entry_date", labelKey: "stock_entries.entry_date", label: "Entry Date", kind: "date" },
+  { key: "warehouse_label", labelKey: "stock_entries.warehouse", label: "Warehouse", kind: "string" },
   { key: "direction", labelKey: "stock_entries.direction", label: "Direction", kind: "enum" },
   { key: "reason", labelKey: "stock_entries.reason", label: "Reason", kind: "enum" },
   { key: "status", labelKey: "stock_entries.status", label: "Status", kind: "enum" },

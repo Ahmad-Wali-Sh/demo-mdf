@@ -36,6 +36,7 @@ const COLUMNS = [
   { key: "purchase_no", labelKey: "purchases.purchase_no", label: "Purchase No", kind: "sequence", numeric: false },
   { key: "purchase_date", labelKey: "purchases.purchase_date", label: "Purchase Date", kind: "date", numeric: false },
   { key: "supplier_label", labelKey: "purchases.supplier", label: "Supplier", kind: "string", numeric: false },
+  { key: "warehouse_label", labelKey: "purchases.warehouse", label: "Warehouse", kind: "string", numeric: false },
   { key: "bill_no", labelKey: "purchases.bill_no", label: "Bill No", kind: "string", numeric: false },
   { key: "net_total_base", labelKey: "purchases.net_total_base", label: "Net Total Base", kind: "decimal", numeric: true },
   { key: "paid_base", labelKey: "purchases.paid_base", label: "Paid Base", kind: "decimal", numeric: true },
@@ -45,6 +46,7 @@ const COLUMNS = [
 ];
 
 const FILTERS = [
+  { field: "warehouse", labelKey: "purchases.warehouse", label: "Warehouse", type: "select" },
   { field: "supplier", labelKey: "purchases.supplier", label: "Supplier", type: "select" },
   { field: "status", labelKey: "purchases.status", label: "Status", type: "select" },
   { field: "pay_status", labelKey: "purchases.pay_status", label: "Pay Status", type: "select" },

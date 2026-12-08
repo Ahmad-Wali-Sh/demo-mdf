@@ -345,6 +345,7 @@ const TABLES = [
       { key: "discount_amount", labelKey: "purchases.discount_amount", label: "Discount Amount", kind: "decimal" },
       { key: "freight", labelKey: "purchases.freight", label: "Freight", kind: "decimal" },
       { key: "posted_total", labelKey: "purchases.posted_total", label: "Posted Total", kind: "decimal" },
+      { key: "warehouse_id", labelKey: "purchases.warehouse", label: "Warehouse", kind: "relation", table: "warehouses", targetLabel: "name" },
       { key: "supplier_id", labelKey: "purchases.supplier", label: "Supplier", kind: "relation", table: "suppliers", targetLabel: "name" },
     ],
   },
@@ -473,6 +474,7 @@ const TABLES = [
       { key: "direction", labelKey: "stock_entries.direction", label: "Direction", kind: "enum", values: ["stock_in", "stock_out"] },
       { key: "reason", labelKey: "stock_entries.reason", label: "Reason", kind: "enum", values: ["opening", "count_difference", "customer_return", "damage", "other"] },
       { key: "posted_value", labelKey: "stock_entries.posted_value", label: "Posted Value", kind: "decimal" },
+      { key: "warehouse_id", labelKey: "stock_entries.warehouse", label: "Warehouse", kind: "relation", table: "warehouses", targetLabel: "name" },
     ],
   },
   {

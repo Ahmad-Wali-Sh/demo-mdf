@@ -82,6 +82,17 @@ const COLUMNS = [
     fit: "nowrap",
   },
   {
+    key: "warehouse_label",
+    // labelKey is what a translation overrides; label is the English
+    // text the schema produced, used when there is no translation.
+    labelKey: "stock_entries.warehouse",
+    label: "Warehouse",
+    kind: "string",
+    numeric: false,
+    isLink: false,
+    fit: "name",
+  },
+  {
     key: "direction",
     // labelKey is what a translation overrides; label is the English
     // text the schema produced, used when there is no translation.
@@ -160,7 +171,7 @@ const CARD = {
   subtitle: { key: "entry_no", labelKey: "stock_entries.entry_no", label: "Entry No", kind: "sequence" },
   amount: { key: "total_value", labelKey: "stock_entries.total_value", label: "Total Value", kind: "decimal" },
   badge: { key: "direction", labelKey: "stock_entries.direction", label: "Direction", kind: "enum", enumValues: ["stock_in", "stock_out"], colors: { "stock_in": "green", "stock_out": "red" } },
-  meta: [{ key: "entry_date", labelKey: "stock_entries.entry_date", label: "Entry Date", kind: "date" }, { key: "total_qty", labelKey: "stock_entries.total_qty", label: "Total Qty", kind: "decimal" }, { key: "status", labelKey: "stock_entries.status", label: "Status", kind: "enum", enumValues: ["draft", "posted", "cancelled"], colors: { "cancelled": "red", "draft": "gray", "posted": "green" } }],
+  meta: [{ key: "entry_date", labelKey: "stock_entries.entry_date", label: "Entry Date", kind: "date" }, { key: "warehouse_label", labelKey: "stock_entries.warehouse", label: "Warehouse", kind: "string" }, { key: "total_qty", labelKey: "stock_entries.total_qty", label: "Total Qty", kind: "decimal" }, { key: "status", labelKey: "stock_entries.status", label: "Status", kind: "enum", enumValues: ["draft", "posted", "cancelled"], colors: { "cancelled": "red", "draft": "gray", "posted": "green" } }],
 };
 
 function SkeletonCards() {
@@ -171,6 +182,14 @@ function SkeletonCards() {
 // Compiled from this table's ui.filters. The FilterBar renders these; the
 // API independently rejects any filter key not declared here.
 const FILTERS = [
+  {
+    field: "warehouse",
+    labelKey: "stock_entries.warehouse",
+    label: "Warehouse",
+    type: "select",
+    optionsTable: "warehouses",
+    optionsLabelKey: "name",
+  },
   {
     field: "direction",
     labelKey: "stock_entries.direction",

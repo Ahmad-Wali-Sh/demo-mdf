@@ -430,6 +430,9 @@ router.post('/', async (req, res) => {
     const newRow = body;
     const product = newRow?.product_id == null ? null : await db.get('SELECT * FROM products WHERE id = ?', [newRow.product_id]);
     const sheet_item = newRow?.sheet_item_id == null ? null : await db.get('SELECT * FROM stock_items WHERE id = ?', [newRow.sheet_item_id]);
+    if (!((((((newRow.product_id != null) && (newRow.warehouse_id != null)) && (!need(product, "stock_items", "product").is_service)) && (newRow.quantity === 0)) && (newRow.cost_price === 0)))) {
+      throw new Error("Choose a product and warehouse to open an empty stock card.");
+    }
     if (!(((need(product, "stock_items", "product").cut === "sheet") || (((newRow.sheet_item_id != null) && (need(sheet_item, "stock_items", "sheet_item").product_id === need(product, "stock_items", "product").sheet_id)) && (need(sheet_item, "stock_items", "sheet_item").warehouse_id === newRow.warehouse_id))))) {
       throw new Error("A half or third card is cut from its sheet's card in the same warehouse: choose that card as its sheet card.");
     }

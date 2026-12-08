@@ -57,6 +57,7 @@ const OPTION_LIMIT = 200;
 // required enum whose column declares `default: open` has to arrive as
 // 'open', or saving it unchanged trips the column's CHECK constraint.
 const EMPTY_HEADER = {
+  warehouse_id: null,
   supplier_id: null,
   purchase_date: new Date().toLocaleDateString('en-CA'),
   bill_no: '',
@@ -299,7 +300,7 @@ function lineAmount(line) {
 // thing.
 const PREFILL = {
   purchases: {
-    fields: [["bill_no", "bill_no"], ["currency", "currency"], ["discount_amount", "discount_amount"], ["discount_percent", "discount_percent"], ["exchange_rate", "exchange_rate"], ["freight", "freight"], ["note", "note"], ["posted_total", "posted_total"], ["purchase_date", "purchase_date"], ["supplier_id", "supplier_id"]],
+    fields: [["bill_no", "bill_no"], ["currency", "currency"], ["discount_amount", "discount_amount"], ["discount_percent", "discount_percent"], ["exchange_rate", "exchange_rate"], ["freight", "freight"], ["note", "note"], ["posted_total", "posted_total"], ["purchase_date", "purchase_date"], ["supplier_id", "supplier_id"], ["warehouse_id", "warehouse_id"]],
     lines: {
       from: "purchase_lines",
       fields: [["price", "price"], ["quantity", "quantity"], ["stock_item_id", "stock_item_id"]],
@@ -825,7 +826,9 @@ function PurchasesDocumentInner({ record, isNew, id, navigate, queryClient, pref
         ? await apiPost('/purchases', payload)
         : await apiPut(`/purchases/${id}`, payload);
       queryClient.invalidateQueries({ queryKey: ["purchases"] });
-      // The lines' pickers show what this save changed (a card's stock).
+      // Refresh the balances and quantities shown under pickers.
+      queryClient.invalidateQueries({ queryKey: ["suppliers", 'options'] });
+      // Refresh the balances and quantities shown under pickers.
       queryClient.invalidateQueries({ queryKey: ["stock_items", 'options'] });
       if (isNew) runPrintAfter(saved?.id, 'create');
       notifications.show({
@@ -875,6 +878,7 @@ function PurchasesDocumentInner({ record, isNew, id, navigate, queryClient, pref
     try {
       await apiDelete(`/purchases/${id}`);
       queryClient.invalidateQueries({ queryKey: ["purchases"] });
+      queryClient.invalidateQueries({ queryKey: ["suppliers", 'options'] });
       queryClient.invalidateQueries({ queryKey: ["stock_items", 'options'] });
       notifications.show({ color: 'teal', message: 'Purchase deleted' });
       navigate('/purchases');
@@ -907,6 +911,7 @@ function PurchasesDocumentInner({ record, isNew, id, navigate, queryClient, pref
         <article className="transaction-preview">
           <h2>{heading}</h2>
           <dl>
+            <div><dt>{t("purchases.warehouse", "Warehouse")}</dt><dd>{queryClient.getQueriesData({queryKey:["warehouses",'options']}).flatMap(([,d])=>d?.data||[]).find(r=>String(r.id)===String(header["warehouse_id"]))?.["name"] || header["warehouse_id".replace(/_id$/, '_label')] || '—'}</dd></div>
             <div><dt>{t("purchases.supplier", "Supplier")}</dt><dd>{queryClient.getQueriesData({queryKey:["suppliers",'options']}).flatMap(([,d])=>d?.data||[]).find(r=>String(r.id)===String(header["supplier_id"]))?.["name"] || header["supplier_id".replace(/_id$/, '_label')] || '—'}</dd></div>
             <div><dt>{t("purchases.purchase_date", "Purchase Date")}</dt><dd>{String(header["purchase_date"] ?? '—')}</dd></div>
             <div><dt>{t("purchases.bill_no", "Bill No")}</dt><dd>{String(header["bill_no"] ?? '—')}</dd></div>
@@ -1023,6 +1028,17 @@ function PurchasesDocumentInner({ record, isNew, id, navigate, queryClient, pref
           generate time; this page draws two lists. */}
       <Card {...styleTokens.surface} className="transaction-header">
         <SimpleGrid cols={{ base: 1, sm: 2, lg: 3 }} spacing="md">
+          <RelationSelect
+            table="warehouses"
+            labelKey="name"
+            label={t("purchases.warehouse", "Warehouse")}
+            required={ false }
+            value={header.warehouse_id}
+            disabled={lines.some(line => line.id || line.stock_item_id != null)}
+            onChange={(v, row) => setHeader((h) => ({ ...h, ...headerPick("warehouse_id", v, row, queryClient) }))}
+            defaultFlag="is_default"
+            fillDefault={isNew}
+          />
           <RelationSelect
             table="suppliers"
             labelKey="name"
@@ -1159,6 +1175,7 @@ function PurchasesDocumentInner({ record, isNew, id, navigate, queryClient, pref
                 <LineRow
                   key={line._key}
                   line={line}
+                  header={header}
                   index={index}
                   setLine={setLine}
                   removeLine={removeLine}
@@ -1375,7 +1392,7 @@ function PurchasesDocumentInner({ record, isNew, id, navigate, queryClient, pref
 // smooth, not fast" this grid is meant to be. It holds only because
 // every callback it takes is a stable useCallback and every line carries
 // a stable _key.
-const LineRow = memo(function LineRow({ line, index, setLine, removeLine, duplicateLine, onKeyDown, registerRow, bad, dupOf, mergeInto }) {
+const LineRow = memo(function LineRow({ line, header, index, setLine, removeLine, duplicateLine, onKeyDown, registerRow, bad, dupOf, mergeInto }) {
   const t = useT();
   // The refused required cell, while it is still empty.
   const need = (i) => bad === i && isBlankValue(line[LINE_KEYS[i]]);
@@ -1387,6 +1404,9 @@ const LineRow = memo(function LineRow({ line, index, setLine, removeLine, duplic
           table="stock_items"
           labelKey="title"
           only="&f[is_service]=false"
+          scope="warehouse"
+          scopeValue={header.warehouse_id}
+          disabled={header.warehouse_id == null && !line.id}
           value={line.stock_item_id}
           onChange={(v, row) => setLine(index, applyAutoFill(line, "stock_item_id", v, row))}
           onKeyDown={(e) => onKeyDown(e, index, 0)}
@@ -1543,15 +1563,17 @@ function applyAutoFill(line, relationKey, value, row) {
 }
 
 // A picked row's info: fields as one line: "Can sell: 12 · Cost: 1,500.00".
-function RelationSelect({ table, labelKey, label, required, value, onChange, onKeyDown, compact, ariaLabel, defaultFlag, fillDefault, only = '', info }) {
+function RelationSelect({ table, labelKey, label, required, value, onChange, onKeyDown, compact, ariaLabel, defaultFlag, fillDefault, only = '', info, scope, scopeValue, disabled = false }) {
   const t = useT();
   const { user } = useAuth();
   // `only` narrows the picker to the rows a relation's only: selects -
   // the delivery workers among the employees - through the target's own
   // declared filters; the unnarrowed list keeps its cache key.
+  const filters = scopeValue == null ? only : `${only}&f[${scope}]=${encodeURIComponent(scopeValue)}`;
   const { data, isLoading } = useQuery({
-    queryKey: only ? [table, 'options', only] : [table, 'options'],
-    queryFn: () => apiGet(`/${table}?per_page=${OPTION_LIMIT}${only}`),
+    queryKey: filters ? [table, 'options', filters] : [table, 'options'],
+    queryFn: () => apiGet(`/${table}?per_page=${OPTION_LIMIT}${filters}`),
+    enabled: !disabled || value != null,
   });
   const rows = data?.data ?? [];
   // What the picked row says about itself under the picker: a customer's
@@ -1600,6 +1622,7 @@ function RelationSelect({ table, labelKey, label, required, value, onChange, onK
       label={label}
       aria-label={ariaLabel}
       required={required}
+      disabled={disabled}
       data={options}
       value={value != null ? String(value) : null}
       // The whole row goes back to the caller, not just the id, so a line
@@ -1634,7 +1657,11 @@ function RelationSelect({ table, labelKey, label, required, value, onChange, onK
       <ManageButton
         table={table}
         keyboardSkip={compact}
-        onPicked={(row) => onChange(row.id, row)}
+        disabled={disabled || (scope && scopeValue == null)}
+        createDefaults={scopeValue == null ? undefined : { [`${scope}_id`]: scopeValue }}
+        onPicked={(row) => {
+          if (scopeValue == null || String(row[`${scope}_id`]) === String(scopeValue)) onChange(row.id, row);
+        }}
       />
     </Group>
   );

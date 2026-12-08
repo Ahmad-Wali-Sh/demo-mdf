@@ -39,8 +39,8 @@ function need(row, table, relation) {
 
 const router = express.Router();
 
-const SELECT_COLUMNS = ["id", "bill_no", "currency", "discount_amount", "discount_percent", "exchange_rate", "freight", "note", "posted_total", "purchase_date", "purchase_no", "status", "company_id", "supplier_id", "created_at", "updated_at", "((CAST((COALESCE((SELECT SUM(((purchase_lines.quantity * purchase_lines.price))) FROM purchase_lines WHERE purchase_lines.purchase_id = purchases.id), 0) * purchases.discount_percent) AS DOUBLE PRECISION) / 100) + purchases.discount_amount) AS discount_total", "COALESCE((SELECT SUM(((purchase_lines.quantity * purchase_lines.price))) FROM purchase_lines WHERE purchase_lines.purchase_id = purchases.id), 0) AS gross_total", "(SELECT COUNT(*) FROM purchase_lines WHERE purchase_lines.purchase_id = purchases.id) AS item_count", "(((COALESCE((SELECT SUM(((purchase_lines.quantity * purchase_lines.price))) FROM purchase_lines WHERE purchase_lines.purchase_id = purchases.id), 0) * (1 - (CAST(purchases.discount_percent AS DOUBLE PRECISION) / 100))) - purchases.discount_amount) + purchases.freight) AS net_total", "((((COALESCE((SELECT SUM(((purchase_lines.quantity * purchase_lines.price))) FROM purchase_lines WHERE purchase_lines.purchase_id = purchases.id), 0) * (1 - (CAST(purchases.discount_percent AS DOUBLE PRECISION) / 100))) - purchases.discount_amount) + purchases.freight) * purchases.exchange_rate) AS net_total_base", "(CASE ((((CASE (purchases.status = 'posted') WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) AND (((CASE ((purchases.posted_total - COALESCE((SELECT SUM(supplier_payments.amount_base) FROM supplier_payments WHERE supplier_payments.purchase_id = purchases.id), 0)) > 0.005) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0)) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END) AS owing", "COALESCE((SELECT SUM(supplier_payments.amount_base) FROM supplier_payments WHERE supplier_payments.purchase_id = purchases.id), 0) AS paid_base", "(CASE WHEN (((CASE (purchases.status <> 'posted') WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) THEN 'not_posted' ELSE (CASE WHEN (((CASE ((purchases.posted_total - COALESCE((SELECT SUM(supplier_payments.amount_base) FROM supplier_payments WHERE supplier_payments.purchase_id = purchases.id), 0)) <= 0.005) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) THEN 'paid' ELSE (CASE WHEN (((CASE (COALESCE((SELECT SUM(supplier_payments.amount_base) FROM supplier_payments WHERE supplier_payments.purchase_id = purchases.id), 0) > 0.005) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) THEN 'partly_paid' ELSE 'unpaid' END) END) END) AS pay_status", "(CASE WHEN (((CASE ((((CASE (purchases.status = 'posted') WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) AND (((CASE ((purchases.posted_total - COALESCE((SELECT SUM(supplier_payments.amount_base) FROM supplier_payments WHERE supplier_payments.purchase_id = purchases.id), 0)) > 0.005) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0)) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) THEN (purchases.posted_total - COALESCE((SELECT SUM(supplier_payments.amount_base) FROM supplier_payments WHERE supplier_payments.purchase_id = purchases.id), 0)) ELSE 0 END) AS remaining_base", "(COALESCE(CAST(purchases.purchase_no AS TEXT), '') || COALESCE(CAST(' - ' AS TEXT), '') || COALESCE(CAST((SELECT suppliers.name FROM suppliers WHERE suppliers.id = purchases.supplier_id) AS TEXT), '')) AS title", "COALESCE((SELECT SUM(purchase_lines.quantity) FROM purchase_lines WHERE purchase_lines.purchase_id = purchases.id), 0) AS total_qty", "(SELECT suppliers.name FROM suppliers WHERE suppliers.id = purchases.supplier_id) AS supplier_label"];
-const WRITABLE_COLUMNS = ["bill_no", "currency", "discount_amount", "discount_percent", "exchange_rate", "freight", "note", "posted_total", "purchase_date", "status", "supplier_id"];
+const SELECT_COLUMNS = ["id", "bill_no", "currency", "discount_amount", "discount_percent", "exchange_rate", "freight", "note", "posted_total", "purchase_date", "purchase_no", "status", "company_id", "supplier_id", "warehouse_id", "created_at", "updated_at", "((CAST((COALESCE((SELECT SUM(((purchase_lines.quantity * purchase_lines.price))) FROM purchase_lines WHERE purchase_lines.purchase_id = purchases.id), 0) * purchases.discount_percent) AS DOUBLE PRECISION) / 100) + purchases.discount_amount) AS discount_total", "COALESCE((SELECT SUM(((purchase_lines.quantity * purchase_lines.price))) FROM purchase_lines WHERE purchase_lines.purchase_id = purchases.id), 0) AS gross_total", "(SELECT COUNT(*) FROM purchase_lines WHERE purchase_lines.purchase_id = purchases.id) AS item_count", "(((COALESCE((SELECT SUM(((purchase_lines.quantity * purchase_lines.price))) FROM purchase_lines WHERE purchase_lines.purchase_id = purchases.id), 0) * (1 - (CAST(purchases.discount_percent AS DOUBLE PRECISION) / 100))) - purchases.discount_amount) + purchases.freight) AS net_total", "((((COALESCE((SELECT SUM(((purchase_lines.quantity * purchase_lines.price))) FROM purchase_lines WHERE purchase_lines.purchase_id = purchases.id), 0) * (1 - (CAST(purchases.discount_percent AS DOUBLE PRECISION) / 100))) - purchases.discount_amount) + purchases.freight) * purchases.exchange_rate) AS net_total_base", "(CASE ((((CASE (purchases.status = 'posted') WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) AND (((CASE ((purchases.posted_total - COALESCE((SELECT SUM(supplier_payments.amount_base) FROM supplier_payments WHERE supplier_payments.purchase_id = purchases.id), 0)) > 0.005) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0)) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END) AS owing", "COALESCE((SELECT SUM(supplier_payments.amount_base) FROM supplier_payments WHERE supplier_payments.purchase_id = purchases.id), 0) AS paid_base", "(CASE WHEN (((CASE (purchases.status <> 'posted') WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) THEN 'not_posted' ELSE (CASE WHEN (((CASE ((purchases.posted_total - COALESCE((SELECT SUM(supplier_payments.amount_base) FROM supplier_payments WHERE supplier_payments.purchase_id = purchases.id), 0)) <= 0.005) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) THEN 'paid' ELSE (CASE WHEN (((CASE (COALESCE((SELECT SUM(supplier_payments.amount_base) FROM supplier_payments WHERE supplier_payments.purchase_id = purchases.id), 0) > 0.005) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) THEN 'partly_paid' ELSE 'unpaid' END) END) END) AS pay_status", "(CASE WHEN (((CASE ((((CASE (purchases.status = 'posted') WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) AND (((CASE ((purchases.posted_total - COALESCE((SELECT SUM(supplier_payments.amount_base) FROM supplier_payments WHERE supplier_payments.purchase_id = purchases.id), 0)) > 0.005) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0)) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) THEN (purchases.posted_total - COALESCE((SELECT SUM(supplier_payments.amount_base) FROM supplier_payments WHERE supplier_payments.purchase_id = purchases.id), 0)) ELSE 0 END) AS remaining_base", "(COALESCE(CAST(purchases.purchase_no AS TEXT), '') || COALESCE(CAST(' - ' AS TEXT), '') || COALESCE(CAST((SELECT suppliers.name FROM suppliers WHERE suppliers.id = purchases.supplier_id) AS TEXT), '')) AS title", "COALESCE((SELECT SUM(purchase_lines.quantity) FROM purchase_lines WHERE purchase_lines.purchase_id = purchases.id), 0) AS total_qty", "(SELECT suppliers.name FROM suppliers WHERE suppliers.id = purchases.supplier_id) AS supplier_label", "(SELECT warehouses.name FROM warehouses WHERE warehouses.id = purchases.warehouse_id) AS warehouse_label"];
+const WRITABLE_COLUMNS = ["bill_no", "currency", "discount_amount", "discount_percent", "exchange_rate", "freight", "note", "posted_total", "purchase_date", "status", "supplier_id", "warehouse_id"];
 
 // Optional text an untouched input sent as "" is stored as NULL: "" is a
 // value, and two records without a phone would otherwise collide on a
@@ -49,6 +49,41 @@ const BLANK_IS_NULL = ["bill_no", "note"];
 function blanksToNull(body) {
   for (const c of BLANK_IS_NULL) {
     if (typeof body[c] === 'string' && body[c].trim() === '') body[c] = null;
+  }
+}
+
+// The schema's own defaults, compiled.
+//
+// They already reach SQLite through each column's DEFAULT clause, so
+// this is not about what gets STORED - it is about what an action
+// READS. A create where the client sent no discount left `new.discount`
+// undefined, and `amount + undefined` is NaN, which a posting rule
+// reported as "amount is not a number" three frames away from the
+// column that caused it. Filling them in first means the row the
+// actions see is the row that is about to be written.
+const COLUMN_DEFAULTS = {
+  currency: "AFN",
+  discount_amount: 0,
+  discount_percent: 0,
+  exchange_rate: 1,
+  freight: 0,
+  posted_total: 0,
+  status: "draft",
+};
+
+function applyDefaults(row) {
+  for (const [column, value] of Object.entries(COLUMN_DEFAULTS)) {
+    if (row[column] === undefined || row[column] === null) row[column] = value;
+  }
+}
+
+// A relation that arrived empty starts from its table's default row -
+// the usual cash box, the walk-in customer. Only an EMPTY one: a choice
+// somebody made is never overruled.
+async function fillDefaultRows(row, companyId) {
+  if (row.warehouse_id === undefined || row.warehouse_id === null || row.warehouse_id === '') {
+    const found = await db.get("SELECT id FROM warehouses WHERE is_default = 1 AND company_id = ? ORDER BY id LIMIT 1", [companyId ?? null]);
+    if (found) row.warehouse_id = found.id;
   }
 }
 // Set by the route from the session, so it is not writable by a client -
@@ -66,7 +101,7 @@ const SEQUENCE_COLUMNS = ["purchase_no"];
 // Every name a row in the list response can be keyed by: real columns,
 // computed aliases, and joined <relation>_label columns alike. This is
 // the only set ?sort= is allowed to name.
-const SORTABLE_KEYS = new Set(["id", "bill_no", "currency", "discount_amount", "discount_percent", "exchange_rate", "freight", "note", "posted_total", "purchase_date", "purchase_no", "status", "company_id", "supplier_id", "created_at", "updated_at", "discount_total", "gross_total", "item_count", "net_total", "net_total_base", "owing", "paid_base", "pay_status", "remaining_base", "title", "total_qty", "supplier_label"]);
+const SORTABLE_KEYS = new Set(["id", "bill_no", "currency", "discount_amount", "discount_percent", "exchange_rate", "freight", "note", "posted_total", "purchase_date", "purchase_no", "status", "company_id", "supplier_id", "warehouse_id", "created_at", "updated_at", "discount_total", "gross_total", "item_count", "net_total", "net_total_base", "owing", "paid_base", "pay_status", "remaining_base", "title", "total_qty", "supplier_label", "warehouse_label"]);
 const SEARCH_COLUMNS = ["purchase_no", "bill_no", "note", "supplier_label"];
 const DEFAULT_SORT = "purchase_date";
 const DEFAULT_DIR = "desc";
@@ -75,7 +110,7 @@ const DEFAULT_DIR = "desc";
 // rather than a no-op, so a typo'd filter never silently returns
 // unfiltered data. A table that declares no filters accepts no ?f[...]
 // at all - the empty set is a rule, not an absence of one.
-const FILTER_FIELDS = new Set(["supplier", "status", "pay_status", "owing", "purchase_date", "currency", "bill_no"]);
+const FILTER_FIELDS = new Set(["warehouse", "supplier", "status", "pay_status", "owing", "purchase_date", "currency", "bill_no"]);
 const { writingCompany } = require('../companies.js');
 
 // Every read of this table is inside one company, and every write lands
@@ -105,6 +140,13 @@ async function crossCompany(body, companyId) {
     if (!row) return 'that Supplier no longer exists';
     if (row.company_id !== companyId) {
       return 'that Supplier belongs to another company and cannot be used here';
+    }
+  }
+  if (body.warehouse_id !== undefined && body.warehouse_id !== null) {
+    const row = await db.get('SELECT company_id FROM warehouses WHERE id = ?', [body.warehouse_id]);
+    if (!row) return 'that Warehouse no longer exists';
+    if (row.company_id !== companyId) {
+      return 'that Warehouse belongs to another company and cannot be used here';
     }
   }
   return null;
@@ -242,6 +284,9 @@ async function insertLine(parentId, line, postUser, postCompany) {
   const newRow = body;
   const purchase = newRow?.purchase_id == null ? null : await db.get('SELECT * FROM purchases WHERE id = ?', [newRow.purchase_id]);
   const stock_item = newRow?.stock_item_id == null ? null : await db.get("SELECT id, cost_price, pieces, quantity, company_id, product_id, sheet_item_id, sheet_product_id, warehouse_id, created_at, updated_at, (CASE WHEN (((SELECT products.is_service FROM products WHERE products.id = stock_items.product_id)) <> 0) THEN NULL ELSE (stock_items.quantity + (CASE WHEN (((CASE (stock_items.pieces > 1) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) THEN (COALESCE((SELECT stock_items_sheet_item.quantity FROM stock_items AS stock_items_sheet_item WHERE stock_items_sheet_item.id = stock_items.sheet_item_id), 0) * stock_items.pieces) ELSE 0 END)) END) AS available, (CASE (stock_items.quantity < 0) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END) AS below_zero, (SELECT products.commission_percent FROM products WHERE products.id = stock_items.product_id) AS commission_percent, (CASE WHEN (((CASE (stock_items.pieces = 2) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) THEN stock_items.quantity ELSE 0 END) AS half_qty, (SELECT products.is_service FROM products WHERE products.id = stock_items.product_id) AS is_service, COALESCE((SELECT products.color FROM products WHERE products.id = stock_items.sheet_product_id), (SELECT products.color FROM products WHERE products.id = stock_items.product_id)) AS picker_color, COALESCE((SELECT products.photo FROM products WHERE products.id = stock_items.sheet_product_id), (SELECT products.photo FROM products WHERE products.id = stock_items.product_id)) AS picker_photo, (SELECT products.sale_price FROM products WHERE products.id = stock_items.product_id) AS sale_price, ROUND(CAST((CAST(stock_items.quantity AS DOUBLE PRECISION) / stock_items.pieces) AS NUMERIC), 4) AS sheet_equiv, (CASE WHEN (((CASE (stock_items.pieces > 1) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) THEN COALESCE((SELECT stock_items_sheet_item.quantity FROM stock_items AS stock_items_sheet_item WHERE stock_items_sheet_item.id = stock_items.sheet_item_id), 0) ELSE 0 END) AS sheet_stock, (stock_items.quantity * (CASE WHEN (((CASE ((((CASE (stock_items.pieces > 1) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) AND (((CASE (stock_items.cost_price <= 0) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0)) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) THEN ROUND(CAST((CAST(COALESCE((SELECT stock_items_sheet_item.cost_price FROM stock_items AS stock_items_sheet_item WHERE stock_items_sheet_item.id = stock_items.sheet_item_id), 0) AS DOUBLE PRECISION) / stock_items.pieces) AS NUMERIC), 2) ELSE stock_items.cost_price END)) AS stock_value, (CASE WHEN (((CASE (stock_items.pieces = 3) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) THEN stock_items.quantity ELSE 0 END) AS third_qty, (CASE WHEN (((SELECT products.is_service FROM products WHERE products.id = stock_items.product_id)) <> 0) THEN (SELECT products.name FROM products WHERE products.id = stock_items.product_id) ELSE (COALESCE(CAST((SELECT products.name FROM products WHERE products.id = stock_items.product_id) AS TEXT), '') || COALESCE(CAST((CASE WHEN (((CASE ((((CASE (COALESCE((SELECT products.color FROM products WHERE products.id = stock_items.sheet_product_id), (SELECT products.color FROM products WHERE products.id = stock_items.product_id)) IS NOT NULL) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) AND (((CASE (COALESCE((SELECT products.color FROM products WHERE products.id = stock_items.sheet_product_id), (SELECT products.color FROM products WHERE products.id = stock_items.product_id)) <> '') WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0)) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) THEN (COALESCE(CAST(' · ' AS TEXT), '') || COALESCE(CAST(COALESCE((SELECT products.color FROM products WHERE products.id = stock_items.sheet_product_id), (SELECT products.color FROM products WHERE products.id = stock_items.product_id)) AS TEXT), '')) ELSE '' END) AS TEXT), '') || COALESCE(CAST(' - ' AS TEXT), '') || COALESCE(CAST((SELECT warehouses.name FROM warehouses WHERE warehouses.id = stock_items.warehouse_id) AS TEXT), '')) END) AS title, (CASE WHEN (((CASE ((((CASE (stock_items.pieces > 1) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) AND (((CASE (stock_items.cost_price <= 0) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0)) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) THEN ROUND(CAST((CAST(COALESCE((SELECT stock_items_sheet_item.cost_price FROM stock_items AS stock_items_sheet_item WHERE stock_items_sheet_item.id = stock_items.sheet_item_id), 0) AS DOUBLE PRECISION) / stock_items.pieces) AS NUMERIC), 2) ELSE stock_items.cost_price END) AS unit_cost, (SELECT ((CASE WHEN (((CASE ((((CASE (COALESCE((SELECT products_sheet.color FROM products AS products_sheet WHERE products_sheet.id = products.sheet_id), products.color) IS NOT NULL) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) AND (((CASE (COALESCE((SELECT products_sheet.color FROM products AS products_sheet WHERE products_sheet.id = products.sheet_id), products.color) <> '') WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0)) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) THEN (COALESCE(CAST(products.name AS TEXT), '') || COALESCE(CAST(' · ' AS TEXT), '') || COALESCE(CAST(COALESCE((SELECT products_sheet.color FROM products AS products_sheet WHERE products_sheet.id = products.sheet_id), products.color) AS TEXT), '')) ELSE products.name END)) FROM products WHERE products.id = stock_items.product_id) AS product_label, (SELECT ((CASE WHEN (((SELECT products.is_service FROM products WHERE products.id = stock_items_sheet_item.product_id)) <> 0) THEN (SELECT products.name FROM products WHERE products.id = stock_items_sheet_item.product_id) ELSE (COALESCE(CAST((SELECT products.name FROM products WHERE products.id = stock_items_sheet_item.product_id) AS TEXT), '') || COALESCE(CAST((CASE WHEN (((CASE ((((CASE (COALESCE((SELECT products.color FROM products WHERE products.id = stock_items_sheet_item.sheet_product_id), (SELECT products.color FROM products WHERE products.id = stock_items_sheet_item.product_id)) IS NOT NULL) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) AND (((CASE (COALESCE((SELECT products.color FROM products WHERE products.id = stock_items_sheet_item.sheet_product_id), (SELECT products.color FROM products WHERE products.id = stock_items_sheet_item.product_id)) <> '') WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0)) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) THEN (COALESCE(CAST(' · ' AS TEXT), '') || COALESCE(CAST(COALESCE((SELECT products.color FROM products WHERE products.id = stock_items_sheet_item.sheet_product_id), (SELECT products.color FROM products WHERE products.id = stock_items_sheet_item.product_id)) AS TEXT), '')) ELSE '' END) AS TEXT), '') || COALESCE(CAST(' - ' AS TEXT), '') || COALESCE(CAST((SELECT warehouses.name FROM warehouses WHERE warehouses.id = stock_items_sheet_item.warehouse_id) AS TEXT), '')) END)) FROM stock_items AS stock_items_sheet_item WHERE stock_items_sheet_item.id = stock_items.sheet_item_id) AS sheet_item_label, (SELECT ((CASE WHEN (((CASE ((((CASE (COALESCE((SELECT products_sheet.color FROM products AS products_sheet WHERE products_sheet.id = products.sheet_id), products.color) IS NOT NULL) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) AND (((CASE (COALESCE((SELECT products_sheet.color FROM products AS products_sheet WHERE products_sheet.id = products.sheet_id), products.color) <> '') WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0)) WHEN TRUE THEN 1 WHEN FALSE THEN 0 END)) <> 0) THEN (COALESCE(CAST(products.name AS TEXT), '') || COALESCE(CAST(' · ' AS TEXT), '') || COALESCE(CAST(COALESCE((SELECT products_sheet.color FROM products AS products_sheet WHERE products_sheet.id = products.sheet_id), products.color) AS TEXT), '')) ELSE products.name END)) FROM products WHERE products.id = stock_items.sheet_product_id) AS sheet_product_label, (SELECT warehouses.name FROM warehouses WHERE warehouses.id = stock_items.warehouse_id) AS warehouse_label FROM stock_items WHERE id = ?", [newRow.stock_item_id]);
+  if (!(((need(purchase, "purchase_lines", "purchase").warehouse_id != null) && (need(stock_item, "purchase_lines", "stock_item").warehouse_id === need(purchase, "purchase_lines", "purchase").warehouse_id)))) {
+    throw new Error("Choose a stock card in the selected warehouse.");
+  }
   if (!((!need(stock_item, "purchase_lines", "stock_item").is_service))) {
     throw new Error("A service has no stock: it is sold on the sale factor only.");
   }
@@ -281,7 +326,11 @@ async function updateLine(oldRow, line, postUser, postCompany) {
   if (fields.length === 0) return;
 
   const newRow = { ...oldRow, ...body };
+  const purchase = newRow?.purchase_id == null ? null : await db.get('SELECT * FROM purchases WHERE id = ?', [newRow.purchase_id]);
   const stock_item = newRow?.stock_item_id == null ? null : await db.get('SELECT * FROM stock_items WHERE id = ?', [newRow.stock_item_id]);
+  if (!(((newRow.purchase_id === oldRow.purchase_id) && ((need(purchase, "purchase_lines", "purchase").warehouse_id == null) ? (newRow.stock_item_id === oldRow.stock_item_id) : (need(stock_item, "purchase_lines", "stock_item").warehouse_id === need(purchase, "purchase_lines", "purchase").warehouse_id))))) {
+    throw new Error("Choose a stock card in the selected warehouse.");
+  }
   if (!((newRow.stock_item_id === oldRow.stock_item_id))) {
     throw new Error("To buy a different product, remove this line and add a new one.");
   }
@@ -385,6 +434,10 @@ function buildListQuery(req, level) {
     }
 
     const f = filterKeys(req.query, FILTER_FIELDS);
+    if (present(f['warehouse'])) {
+      where.push('warehouse_id = ?');
+      whereParams.push(numberValue(f['warehouse'], 'warehouse'));
+    }
     if (present(f['supplier'])) {
       where.push('supplier_id = ?');
       whereParams.push(numberValue(f['supplier'], 'supplier'));
@@ -466,6 +519,7 @@ const EXPORT_COLUMNS = [
   { key: "purchase_no", label: "Purchase No", kind: "sequence" },
   { key: "purchase_date", label: "Purchase Date", kind: "date" },
   { key: "supplier_label", label: "Supplier", kind: "string" },
+  { key: "warehouse_label", label: "Warehouse", kind: "string" },
   { key: "bill_no", label: "Bill No", kind: "string" },
   { key: "net_total_base", label: "Net Total Base", kind: "decimal" },
   { key: "paid_base", label: "Paid Base", kind: "decimal" },
@@ -616,6 +670,7 @@ router.post('/', async (req, res) => {
     const wrong = await crossCompany(body, req.company.id);
     if (wrong) return res.status(400).json({ error: wrong });
   }
+  await fillDefaultRows(body, req.company ? req.company.id : null);
   // The day the record is entered, when nobody chose another.
   if (body.purchase_date === undefined || body.purchase_date === null || body.purchase_date === '') body.purchase_date = new Date().toLocaleDateString('en-CA');
   let lines;
@@ -651,6 +706,17 @@ router.post('/', async (req, res) => {
   }
 
   try {
+    // "new" is the incoming record itself - on_create has no existing
+    // row to read back, so guards and actions see exactly what's about
+    // to be written, not a re-fetched copy.
+    // Which means the defaults have to be in it before a guard reads
+    // one: a guard runs before the write it is guarding, so it cannot
+    // wait for insertRow() to fill them.
+    applyDefaults(body);
+    const newRow = body;
+    if (!((newRow.warehouse_id != null))) {
+      throw new Error("Choose a warehouse.");
+    }
     const txn = async () => {
     return db.tx(async () => {
       // Allocated here, inside the transaction, so a failure anywhere
@@ -667,6 +733,13 @@ router.post('/', async (req, res) => {
         body.purchase_no = `PF-${d.getFullYear()}-${String(n).padStart(5, '0')}`;
       }
       const info = await insertRow();
+      // The row now has an id, and its own actions are entitled to it:
+      // a register entry that points back at the line that wrote it, or
+      // a notification that links to the record just created, is one of
+      // the commonest things an on_create step does. Without this,
+      // `new.id` is undefined and the write it feeds silently addresses
+      // no row at all.
+      newRow.id = info.lastInsertRowid;
       // The lines are part of the record being created, so they land
       // before any of the header's own actions fire - and inside the same
       // transaction, so a guard on line three unwinds lines one and two
@@ -747,7 +820,7 @@ router.put('/:id', async (req, res) => {
     // "own" restriction), so a document this role cannot see 404s here
     // rather than having its lines rewritten.
     const fetchParams = [req.params.id];
-    let fetchSql = `SELECT * FROM purchases WHERE id = ?`;
+    let fetchSql = `${SELECT_SQL} WHERE id = ?`;
     if (req.company.id !== null) {
       fetchSql += ` AND company_id = ?`;
       fetchParams.push(req.company.id);
@@ -758,6 +831,9 @@ router.put('/:id', async (req, res) => {
     const supplier = newRow?.supplier_id == null ? null : await db.get('SELECT * FROM suppliers WHERE id = ?', [newRow.supplier_id]);
     if (!(((oldRow.status === "draft") || (newRow.status !== oldRow.status)))) {
       throw new Error("A posted purchase is locked. Unpost it first to change it.");
+    }
+    if (!(((newRow.warehouse_id === oldRow.warehouse_id) || ((newRow.warehouse_id != null) && (oldRow.item_count === 0))))) {
+      throw new Error("Remove the lines before changing the warehouse.");
     }
     // Header and lines move together or not at all.
     const txn = async () => {
@@ -1003,11 +1079,14 @@ router.post('/:id/transition', async (req, res) => {
     // that only exists as an aggregate - is written from exactly here,
     // and a SELECT * would hand it an undefined total that `?? 0`
     // quietly turns into zero.
-    const oldRow = await db.get(`SELECT * FROM purchases WHERE id = ?`, [req.params.id]);
+    const oldRow = await db.get(`${SELECT_SQL} WHERE id = ?`, [req.params.id]);
     let newRow = { ...oldRow, ...values, status: to };
     const supplier = newRow?.supplier_id == null ? null : await db.get('SELECT * FROM suppliers WHERE id = ?', [newRow.supplier_id]);
     if (!(((oldRow.status === "draft") || (newRow.status !== oldRow.status)))) {
       throw new Error("A posted purchase is locked. Unpost it first to change it.");
+    }
+    if (!(((newRow.warehouse_id === oldRow.warehouse_id) || ((newRow.warehouse_id != null) && (oldRow.item_count === 0))))) {
+      throw new Error("Remove the lines before changing the warehouse.");
     }
     const txn = async () => {
     return db.tx(async () => {

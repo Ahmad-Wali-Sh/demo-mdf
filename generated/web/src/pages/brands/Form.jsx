@@ -67,7 +67,7 @@ function validate(values, t) {
 // modal is a different frame around the same component, not a second,
 // smaller editor that drifts from it.
 
-export default function BrandsForm({ id: idProp, onDone, embedded = false } = {}) {
+export default function BrandsForm({ id: idProp, onDone, embedded = false, createDefaults } = {}) {
   const t = useT();
   const params = useParams();
   const [searchParams] = useSearchParams();
@@ -137,7 +137,7 @@ export default function BrandsForm({ id: idProp, onDone, embedded = false } = {}
   return (
     <BrandsFormInner
       key={id}
-      initial={isNew ? { ...DEFAULT_VALUES, ...defaultsFor(fieldDefaults, "brands") } : { ...DEFAULT_VALUES, ...data }}
+      initial={isNew ? { ...DEFAULT_VALUES, ...defaultsFor(fieldDefaults, "brands"), ...createDefaults } : { ...DEFAULT_VALUES, ...data }}
       record={data}
       isNew={isNew}
       id={id}

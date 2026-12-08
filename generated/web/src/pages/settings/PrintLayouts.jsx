@@ -358,7 +358,7 @@ const VIEWS = [
         index: 1,
         labelKey: "ui.print_block_meta",
         label: "Details",
-        fields: [{ key: "purchase_no", labelKey: "purchases.purchase_no", label: "Purchase No" }, { key: "purchase_date", labelKey: "purchases.purchase_date", label: "Purchase Date" }, { key: "supplier_label", labelKey: "purchases.supplier", label: "Supplier" }, { key: "bill_no", labelKey: "purchases.bill_no", label: "Bill No" }, { key: "currency", labelKey: "purchases.currency", label: "Currency" }, { key: "exchange_rate", labelKey: "purchases.exchange_rate", label: "Exchange Rate" }, { key: "status", labelKey: "purchases.status", label: "Status" }],
+        fields: [{ key: "purchase_no", labelKey: "purchases.purchase_no", label: "Purchase No" }, { key: "purchase_date", labelKey: "purchases.purchase_date", label: "Purchase Date" }, { key: "supplier_label", labelKey: "purchases.supplier", label: "Supplier" }, { key: "warehouse_label", labelKey: "purchases.warehouse", label: "Warehouse" }, { key: "bill_no", labelKey: "purchases.bill_no", label: "Bill No" }, { key: "currency", labelKey: "purchases.currency", label: "Currency" }, { key: "exchange_rate", labelKey: "purchases.exchange_rate", label: "Exchange Rate" }, { key: "status", labelKey: "purchases.status", label: "Status" }],
       },
       {
         index: 2,
@@ -726,7 +726,7 @@ const VIEWS = [
         index: 1,
         labelKey: "ui.print_block_meta",
         label: "Details",
-        fields: [{ key: "entry_no", labelKey: "stock_entries.entry_no", label: "Entry No" }, { key: "entry_date", labelKey: "stock_entries.entry_date", label: "Entry Date" }, { key: "direction", labelKey: "stock_entries.direction", label: "Direction" }, { key: "reason", labelKey: "stock_entries.reason", label: "Reason" }, { key: "status", labelKey: "stock_entries.status", label: "Status" }],
+        fields: [{ key: "entry_no", labelKey: "stock_entries.entry_no", label: "Entry No" }, { key: "entry_date", labelKey: "stock_entries.entry_date", label: "Entry Date" }, { key: "warehouse_label", labelKey: "stock_entries.warehouse", label: "Warehouse" }, { key: "direction", labelKey: "stock_entries.direction", label: "Direction" }, { key: "reason", labelKey: "stock_entries.reason", label: "Reason" }, { key: "status", labelKey: "stock_entries.status", label: "Status" }],
       },
       {
         index: 2,

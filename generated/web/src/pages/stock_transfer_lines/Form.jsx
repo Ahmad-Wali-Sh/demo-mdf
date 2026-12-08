@@ -77,7 +77,7 @@ function validate(values, t) {
 // modal is a different frame around the same component, not a second,
 // smaller editor that drifts from it.
 
-export default function StockTransferLinesForm({ id: idProp, onDone, embedded = false } = {}) {
+export default function StockTransferLinesForm({ id: idProp, onDone, embedded = false, createDefaults } = {}) {
   const t = useT();
   const params = useParams();
   const [searchParams] = useSearchParams();
@@ -147,7 +147,7 @@ export default function StockTransferLinesForm({ id: idProp, onDone, embedded = 
   return (
     <StockTransferLinesFormInner
       key={id}
-      initial={isNew ? { ...DEFAULT_VALUES, ...defaultsFor(fieldDefaults, "stock_transfer_lines") } : { ...DEFAULT_VALUES, ...data }}
+      initial={isNew ? { ...DEFAULT_VALUES, ...defaultsFor(fieldDefaults, "stock_transfer_lines"), ...createDefaults } : { ...DEFAULT_VALUES, ...data }}
       record={data}
       isNew={isNew}
       id={id}

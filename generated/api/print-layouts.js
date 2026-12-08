@@ -67,7 +67,7 @@ const VIEWS = {
   ],
   "purchases.purchase": [
     [],
-    ["purchase_no", "purchase_date", "supplier_label", "bill_no", "currency", "exchange_rate", "status"],
+    ["purchase_no", "purchase_date", "supplier_label", "warehouse_label", "bill_no", "currency", "exchange_rate", "status"],
     ["stock_item_label", "quantity", "price"],
     ["gross_total", "discount_total", "freight", "net_total", "net_total_base"],
     [],
@@ -126,7 +126,7 @@ const VIEWS = {
   ],
   "stock_entries.note": [
     [],
-    ["entry_no", "entry_date", "direction", "reason", "status"],
+    ["entry_no", "entry_date", "warehouse_label", "direction", "reason", "status"],
     ["stock_item_label", "quantity", "cost_price", "memo"],
     ["total_qty", "total_value"],
     [],

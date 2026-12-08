@@ -205,7 +205,15 @@ i18n:
     "supplier_payments.bill_no": { en: "Company's factor no.", fa: "شماره فاکتور کمپنی", ps: "د کمپنۍ د بل شمېره" }
     "error.That purchase factor belongs to a different company.": { en: "That purchase factor belongs to a different company.", fa: "این فاکتور خرید از کمپنی دیگری است.", ps: "دا د پیرود بل د بلې کمپنۍ دی." }
     "error.Post the purchase factor before paying it.": { en: "Post the purchase factor before paying it.", fa: "اول فاکتور خرید را در حسابات ثبت کنید، بعد پرداخت کنید.", ps: "لومړی د پیرود بل په حساباتو کې ثبت کړئ، بیا یې ورکړئ." }
-    # Stock transfer: warehouses on the header
+    # Stock documents and settlement pickers
+    "stock_entries.warehouse": { en: "Warehouse", fa: "گدام", ps: "ګدام" }
+    "purchases.warehouse": { en: "Warehouse", fa: "گدام", ps: "ګدام" }
+    "employees.delivery_balance": { en: "Outstanding balance (AFN)", fa: "بیلانس باقی‌مانده (افغانی)", ps: "پاتې بیلانس (افغانۍ)" }
+    "error.Choose a warehouse.": { en: "Choose a warehouse.", fa: "یک گدام انتخاب کنید.", ps: "یو ګدام وټاکئ." }
+    "error.Remove the lines before changing the warehouse.": { en: "Remove the lines before changing the warehouse.", fa: "قبل از تغییر گدام، اقلام را حذف کنید.", ps: "د ګدام له بدلولو مخکې قلمونه لرې کړئ." }
+    "error.Choose a stock card in the selected warehouse.": { en: "Choose a stock card in the selected warehouse.", fa: "کارت موجودی را از گدام انتخاب‌شده بگیرید.", ps: "د ټاکل شوي ګدام د موجودۍ کارت وټاکئ." }
+    "error.Remove the lines before changing the stock direction.": { en: "Remove the lines before changing the stock direction.", fa: "قبل از تغییر نوع ورود یا خروج، اقلام را حذف کنید.", ps: "د موجودۍ د لوري له بدلولو مخکې قلمونه لرې کړئ." }
+    "error.Choose a product and warehouse to open an empty stock card.": { en: "Choose a product and warehouse to open an empty stock card.", fa: "برای باز کردن کارت موجودی خالی، جنس و گدام را انتخاب کنید.", ps: "د خالي موجودۍ کارت د پرانیستلو لپاره توکی او ګدام وټاکئ." }
     "stock_transfers.from_warehouse": { en: "From warehouse", fa: "از گدام", ps: "له ګدامه" }
     "stock_transfers.to_warehouse": { en: "To warehouse", fa: "به گدام", ps: "ګدام ته" }
     "error.Choose two different warehouses.": { en: "Choose two different warehouses.", fa: "دو گدام مختلف انتخاب کنید.", ps: "دوه بېل ګدامونه وټاکئ." }
@@ -2064,6 +2072,8 @@ tables:
       sheet_equiv: { expr: "round(quantity / pieces, 4)", type: decimal }
     actions:
       on_create:
+        - guard: "new.product_id != null && new.warehouse_id != null && !product.is_service && new.quantity == 0 && new.cost_price == 0"
+          error: "Choose a product and warehouse to open an empty stock card."
         - guard: "product.cut == 'sheet' || (new.sheet_item_id != null && sheet_item.product_id == product.sheet_id && sheet_item.warehouse_id == new.warehouse_id)"
           error: "A half or third card is cut from its sheet's card in the same warehouse: choose that card as its sheet card."
         - do: update
@@ -2096,7 +2106,6 @@ tables:
             sheet_item_id:    "new.id"
             sheet_product_id: "new.product_id"
     ui:
-      new: false
       icon: box
       color: yellow
       label: title
@@ -2165,6 +2174,7 @@ tables:
       posted_value: { type: decimal, default: 0 }
       note:         { type: text }
     relations:
+      warehouse: { type: belongs_to, table: warehouses }
       stock_entry_lines: { type: has_many, table: stock_entry_lines, foreign_key: stock_entry_id }
     computed:
       item_count:  { expr: "count(stock_entry_lines)", type: int }
@@ -2172,9 +2182,10 @@ tables:
       total_value: { expr: "coalesce(sum(stock_entry_lines.line_value), 0)", type: decimal }
     document:
       lines: stock_entry_lines
-      header: [entry_date, direction, reason, note]
+      header: [warehouse, entry_date, direction, reason, note]
       totals: [item_count, total_qty, total_value]
       line_fields: [stock_item, quantity, cost_price, memo]
+      line_scope: { stock_item: warehouse }
       line_total: line_value
     workflow:
       field: status
@@ -2187,9 +2198,16 @@ tables:
         - { from: draft,  to: cancelled, label: "Cancel", icon: circle-x, color: red, confirm: true,
             guard: "item_count == 0", error: "Remove the lines and save first - that is what puts the stock back." }
     actions:
+      on_create:
+        - guard: "new.warehouse_id != null"
+          error: "Choose a warehouse."
       on_update:
         - guard: "old.status == 'draft' || new.status != old.status"
           error: "A posted stock entry is locked. Unpost it first to change it."
+        - guard: "new.warehouse_id == old.warehouse_id || (new.warehouse_id != null && old.item_count == 0)"
+          error: "Remove the lines before changing the warehouse."
+        - guard: "new.direction == old.direction || old.item_count == 0"
+          error: "Remove the lines before changing the stock direction."
         - when: "new.status == 'posted' && old.status == 'draft'"
           do: update
           table: stock_entries
@@ -2237,7 +2255,7 @@ tables:
         title: "Stock Entry"
         blocks:
           - { block: letterhead }
-          - { block: meta, fields: [entry_no, entry_date, direction, reason, status] }
+          - { block: meta, fields: [entry_no, entry_date, warehouse, direction, reason, status] }
           - { block: lines, columns: [stock_item, quantity, cost_price, memo], numbered: true }
           - { block: totals, fields: [total_qty, total_value] }
           - { block: notes, field: note }
@@ -2246,14 +2264,15 @@ tables:
       icon: package
       color: lime
       label: entry_no
-      list: [entry_no, entry_date, direction, reason, item_count, total_qty, total_value, status]
-      card: { title: reason, subtitle: entry_no, amount: total_value, badge: direction, meta: [entry_date, total_qty, status] }
+      list: [entry_no, entry_date, warehouse, direction, reason, item_count, total_qty, total_value, status]
+      card: { title: reason, subtitle: entry_no, amount: total_value, badge: direction, meta: [entry_date, warehouse, total_qty, status] }
       badges:
         direction: { stock_in: green, stock_out: red }
         status:    { draft: gray, posted: green, cancelled: red }
       search: [entry_no, note]
       sort: -entry_date
       filters:
+        - { field: warehouse,     type: select }
         - { field: direction,  type: select }
         - { field: reason,     type: select }
         - { field: status,     type: select }
@@ -2272,6 +2291,8 @@ tables:
       line_value: { expr: "quantity * cost_price", type: decimal }
     actions:
       on_create:
+        - guard: "stock_entry.warehouse_id != null && stock_item.warehouse_id == stock_entry.warehouse_id"
+          error: "Choose a stock card in the selected warehouse."
         - guard: "!stock_item.is_service"
           error: "A service has no stock: it is sold on the sale factor only."
         - guard: "new.quantity > 0"
@@ -2298,6 +2319,8 @@ tables:
             out_qty:       "stock_entry.direction == 'stock_out' ? new.quantity : 0"
             rate:          "new.cost_price"
       on_update:
+        - guard: "new.stock_entry_id == old.stock_entry_id && (stock_entry.warehouse_id == null ? new.stock_item_id == old.stock_item_id : stock_item.warehouse_id == stock_entry.warehouse_id)"
+          error: "Choose a stock card in the selected warehouse."
         - do: update
           table: stock_items
           where: "id == old.stock_item_id"
@@ -2766,6 +2789,7 @@ tables:
       posted_total:     { type: decimal, default: 0 }
       note:             { type: text }
     relations:
+      warehouse: { type: belongs_to, table: warehouses }
       supplier:       { type: belongs_to, table: suppliers, info: [balance] }
       purchase_lines: { type: has_many, table: purchase_lines, foreign_key: purchase_id }
       # Supplier payments made against this factor.
@@ -2787,10 +2811,11 @@ tables:
       pay_status:     { expr: "status != 'posted' ? 'not_posted' : (posted_total - coalesce(sum(payments.amount_base), 0) <= 0.005 ? 'paid' : (coalesce(sum(payments.amount_base), 0) > 0.005 ? 'partly_paid' : 'unpaid'))", type: enum, values: [not_posted, unpaid, partly_paid, paid] }
     document:
       lines: purchase_lines
-      header: [supplier, purchase_date, bill_no, discount_percent, discount_amount, freight, currency, exchange_rate, note]
-      header_summary: [supplier, purchase_date, bill_no]
+      header: [warehouse, supplier, purchase_date, bill_no, discount_percent, discount_amount, freight, currency, exchange_rate, note]
+      header_summary: [warehouse, supplier, purchase_date, bill_no]
       totals: [gross_total, discount_total, net_total, net_total_base]
       line_fields: [stock_item, quantity, price]
+      line_scope: { stock_item: warehouse }
       line_total: line_total
     convert:
       - to: supplier_payments
@@ -2813,9 +2838,14 @@ tables:
         - { from: draft,  to: cancelled, label: "Cancel", icon: circle-x, color: red, confirm: true,
             guard: "item_count == 0", error: "Remove the lines and save first - that is what takes the stock back out." }
     actions:
+      on_create:
+        - guard: "new.warehouse_id != null"
+          error: "Choose a warehouse."
       on_update:
         - guard: "old.status == 'draft' || new.status != old.status"
           error: "A posted purchase is locked. Unpost it first to change it."
+        - guard: "new.warehouse_id == old.warehouse_id || (new.warehouse_id != null && old.item_count == 0)"
+          error: "Remove the lines before changing the warehouse."
         - when: "new.status == 'posted' && old.status == 'draft'"
           do: update
           table: purchases
@@ -2861,7 +2891,7 @@ tables:
         title: "Purchase Factor"
         blocks:
           - { block: letterhead }
-          - { block: meta, fields: [purchase_no, purchase_date, supplier, bill_no, currency, exchange_rate, status] }
+          - { block: meta, fields: [purchase_no, purchase_date, supplier, warehouse, bill_no, currency, exchange_rate, status] }
           - { block: lines, columns: [stock_item, quantity, price], numbered: true }
           - { block: totals, fields: [gross_total, discount_total, freight, net_total, net_total_base] }
           - { block: amount_in_words, of: net_total_base }
@@ -2872,8 +2902,8 @@ tables:
       color: indigo
       label: title
       amount_in_words: net_total_base
-      list: [purchase_no, purchase_date, supplier, bill_no, net_total_base, paid_base, remaining_base, pay_status, status]
-      card: { title: supplier, subtitle: purchase_no, amount: net_total_base, badge: pay_status, meta: [purchase_date, bill_no, remaining_base] }
+      list: [purchase_no, purchase_date, supplier, warehouse, bill_no, net_total_base, paid_base, remaining_base, pay_status, status]
+      card: { title: supplier, subtitle: purchase_no, amount: net_total_base, badge: pay_status, meta: [purchase_date, warehouse, bill_no, remaining_base] }
       badges:
         status:     { draft: gray, posted: green, cancelled: red }
         pay_status: { not_posted: gray, unpaid: red, partly_paid: yellow, paid: green }
@@ -2881,6 +2911,7 @@ tables:
       sort: -purchase_date
       quick: [pay_status]
       filters:
+        - { field: warehouse,     type: select }
         - { field: supplier,       type: select }
         - { field: status,         type: select }
         - { field: pay_status,     type: select }
@@ -2907,6 +2938,8 @@ tables:
       line_total_base: { expr: "quantity * price_base", type: decimal }
     actions:
       on_create:
+        - guard: "purchase.warehouse_id != null && stock_item.warehouse_id == purchase.warehouse_id"
+          error: "Choose a stock card in the selected warehouse."
         - guard: "!stock_item.is_service"
           error: "A service has no stock: it is sold on the sale factor only."
         - guard: "new.quantity > 0"
@@ -2938,6 +2971,8 @@ tables:
             out_qty:       "0"
             rate:          "new.price_base"
       on_update:
+        - guard: "new.purchase_id == old.purchase_id && (purchase.warehouse_id == null ? new.stock_item_id == old.stock_item_id : stock_item.warehouse_id == purchase.warehouse_id)"
+          error: "Choose a stock card in the selected warehouse."
         - guard: "new.stock_item_id == old.stock_item_id"
           error: "To buy a different product, remove this line and add a new one."
         - guard: "new.quantity > 0 && (stock_item.pieces == 1 || new.quantity == round(new.quantity, 0))"
@@ -3993,7 +4028,7 @@ tables:
       exchange_rate:   { type: decimal, default: 1, min: 0 }
       note:            { type: text }
     relations:
-      delivery_worker:          { type: belongs_to, table: employees, only: { is_delivery_worker: true } }
+      delivery_worker:          { type: belongs_to, table: employees, only: { is_delivery_worker: true }, info: [delivery_balance] }
       cash_account:             { type: belongs_to, table: cash_accounts, info: [balance] }
       worker_settlement_lines:  { type: has_many, table: worker_settlement_lines, foreign_key: worker_settlement_id }
     computed:
@@ -5230,6 +5265,7 @@ tables:
       delivered_sales: { type: has_many, table: sales, foreign_key: delivery_worker_id }
       work_done: { type: has_many, table: worker_commissions, foreign_key: employee_id }
     computed:
+      delivery_balance: { expr: "coalesce(sum(delivered_sales.worker_pending), 0)", type: decimal }
       # What one day (or, for an hourly employee, one hour) is worth - what
       # a payroll line starts from. A month is counted as 30 days.
       day_rate:        { expr: "pay_basis == 'monthly' ? round(pay_rate / 30.0, 2) : pay_basis == 'weekly' ? round(pay_rate / 7.0, 2) : pay_rate", type: decimal }

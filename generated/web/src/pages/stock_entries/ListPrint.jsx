@@ -35,6 +35,7 @@ const SUMMARY = {
 const COLUMNS = [
   { key: "entry_no", labelKey: "stock_entries.entry_no", label: "Entry No", kind: "sequence", numeric: false },
   { key: "entry_date", labelKey: "stock_entries.entry_date", label: "Entry Date", kind: "date", numeric: false },
+  { key: "warehouse_label", labelKey: "stock_entries.warehouse", label: "Warehouse", kind: "string", numeric: false },
   { key: "direction", labelKey: "stock_entries.direction", label: "Direction", kind: "enum", numeric: false },
   { key: "reason", labelKey: "stock_entries.reason", label: "Reason", kind: "enum", numeric: false },
   { key: "item_count", labelKey: "stock_entries.item_count", label: "Item Count", kind: "int", numeric: true },
@@ -44,6 +45,7 @@ const COLUMNS = [
 ];
 
 const FILTERS = [
+  { field: "warehouse", labelKey: "stock_entries.warehouse", label: "Warehouse", type: "select" },
   { field: "direction", labelKey: "stock_entries.direction", label: "Direction", type: "select" },
   { field: "reason", labelKey: "stock_entries.reason", label: "Reason", type: "select" },
   { field: "status", labelKey: "stock_entries.status", label: "Status", type: "select" },

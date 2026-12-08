@@ -580,6 +580,10 @@ function WorkerSettlementsDocumentInner({ record, isNew, id, navigate, queryClie
         ? await apiPost('/worker_settlements', payload)
         : await apiPut(`/worker_settlements/${id}`, payload);
       queryClient.invalidateQueries({ queryKey: ["worker_settlements"] });
+      // Refresh the balances and quantities shown under pickers.
+      queryClient.invalidateQueries({ queryKey: ["employees", 'options'] });
+      // Refresh the balances and quantities shown under pickers.
+      queryClient.invalidateQueries({ queryKey: ["cash_accounts", 'options'] });
       if (isNew) runPrintAfter(saved?.id, 'create');
       notifications.show({
         color: 'teal',
@@ -627,6 +631,8 @@ function WorkerSettlementsDocumentInner({ record, isNew, id, navigate, queryClie
     try {
       await apiDelete(`/worker_settlements/${id}`);
       queryClient.invalidateQueries({ queryKey: ["worker_settlements"] });
+      queryClient.invalidateQueries({ queryKey: ["employees", 'options'] });
+      queryClient.invalidateQueries({ queryKey: ["cash_accounts", 'options'] });
       notifications.show({ color: 'teal', message: 'Worker Settlement deleted' });
       navigate('/worker_settlements');
     } catch (err) {
@@ -713,6 +719,7 @@ function WorkerSettlementsDocumentInner({ record, isNew, id, navigate, queryClie
             value={header.delivery_worker_id}
             onChange={(v, row) => setHeader((h) => ({ ...h, ...headerPick("delivery_worker_id", v, row, queryClient) }))}
             only="&f[is_delivery_worker]=true"
+            info={[{ key: "delivery_balance", labelKey: "employees.delivery_balance", label: "Delivery Balance", kind: "decimal" }]}
           />
           <DateField
             label={t("worker_settlements.settlement_date", "Settlement Date")}
@@ -1161,15 +1168,17 @@ function applyAutoFill(line, relationKey, value, row) {
 }
 
 // A picked row's info: fields as one line: "Can sell: 12 · Cost: 1,500.00".
-function RelationSelect({ table, labelKey, label, required, value, onChange, onKeyDown, compact, ariaLabel, defaultFlag, fillDefault, only = '', info }) {
+function RelationSelect({ table, labelKey, label, required, value, onChange, onKeyDown, compact, ariaLabel, defaultFlag, fillDefault, only = '', info, scope, scopeValue, disabled = false }) {
   const t = useT();
   const { user } = useAuth();
   // `only` narrows the picker to the rows a relation's only: selects -
   // the delivery workers among the employees - through the target's own
   // declared filters; the unnarrowed list keeps its cache key.
+  const filters = scopeValue == null ? only : `${only}&f[${scope}]=${encodeURIComponent(scopeValue)}`;
   const { data, isLoading } = useQuery({
-    queryKey: only ? [table, 'options', only] : [table, 'options'],
-    queryFn: () => apiGet(`/${table}?per_page=${OPTION_LIMIT}${only}`),
+    queryKey: filters ? [table, 'options', filters] : [table, 'options'],
+    queryFn: () => apiGet(`/${table}?per_page=${OPTION_LIMIT}${filters}`),
+    enabled: !disabled || value != null,
   });
   const rows = data?.data ?? [];
   // What the picked row says about itself under the picker: a customer's
@@ -1218,6 +1227,7 @@ function RelationSelect({ table, labelKey, label, required, value, onChange, onK
       label={label}
       aria-label={ariaLabel}
       required={required}
+      disabled={disabled}
       data={options}
       value={value != null ? String(value) : null}
       // The whole row goes back to the caller, not just the id, so a line
@@ -1252,7 +1262,11 @@ function RelationSelect({ table, labelKey, label, required, value, onChange, onK
       <ManageButton
         table={table}
         keyboardSkip={compact}
-        onPicked={(row) => onChange(row.id, row)}
+        disabled={disabled || (scope && scopeValue == null)}
+        createDefaults={scopeValue == null ? undefined : { [`${scope}_id`]: scopeValue }}
+        onPicked={(row) => {
+          if (scopeValue == null || String(row[`${scope}_id`]) === String(scopeValue)) onChange(row.id, row);
+        }}
       />
     </Group>
   );

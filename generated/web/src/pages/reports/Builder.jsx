@@ -374,7 +374,7 @@ const TABLES = [
       { key: "active", label: "Active", kind: "boolean" },
     ],
     exportable: ["name", "position", "pay_basis", "pay_rate", "salary_owed", "advance_balance", "is_delivery_worker", "active"],
-    sortKeys: ["id", "active", "code", "father_name", "hire_date", "is_delivery_worker", "name", "note", "pay_basis", "pay_rate", "phone", "position", "company_id", "created_at", "updated_at", "advance_balance", "advances_given", "commission_due", "commission_earned", "day_rate", "owes_salary", "salary_owed", "total_earned", "total_paid", "unpaid_sheets", "usual_days"],
+    sortKeys: ["id", "active", "code", "father_name", "hire_date", "is_delivery_worker", "name", "note", "pay_basis", "pay_rate", "phone", "position", "company_id", "created_at", "updated_at", "advance_balance", "advances_given", "commission_due", "commission_earned", "day_rate", "delivery_balance", "owes_salary", "salary_owed", "total_earned", "total_paid", "unpaid_sheets", "usual_days"],
     searchable: true,
     filters: [
       {
@@ -854,6 +854,7 @@ const TABLES = [
       { key: "purchase_no", label: "Purchase No", kind: "sequence" },
       { key: "purchase_date", label: "Purchase Date", kind: "date" },
       { key: "supplier_label", label: "Supplier", kind: "string" },
+      { key: "warehouse_label", label: "Warehouse", kind: "string" },
       { key: "bill_no", label: "Bill No", kind: "string" },
       { key: "net_total_base", label: "Net Total Base", kind: "decimal" },
       { key: "paid_base", label: "Paid Base", kind: "decimal" },
@@ -861,10 +862,17 @@ const TABLES = [
       { key: "pay_status", label: "Pay Status", kind: "enum" },
       { key: "status", label: "Status", kind: "enum" },
     ],
-    exportable: ["purchase_no", "purchase_date", "supplier_label", "bill_no", "net_total_base", "paid_base", "remaining_base", "pay_status", "status"],
-    sortKeys: ["id", "bill_no", "currency", "discount_amount", "discount_percent", "exchange_rate", "freight", "note", "posted_total", "purchase_date", "purchase_no", "status", "company_id", "supplier_id", "created_at", "updated_at", "discount_total", "gross_total", "item_count", "net_total", "net_total_base", "owing", "paid_base", "pay_status", "remaining_base", "title", "total_qty", "supplier_label"],
+    exportable: ["purchase_no", "purchase_date", "supplier_label", "warehouse_label", "bill_no", "net_total_base", "paid_base", "remaining_base", "pay_status", "status"],
+    sortKeys: ["id", "bill_no", "currency", "discount_amount", "discount_percent", "exchange_rate", "freight", "note", "posted_total", "purchase_date", "purchase_no", "status", "company_id", "supplier_id", "warehouse_id", "created_at", "updated_at", "discount_total", "gross_total", "item_count", "net_total", "net_total_base", "owing", "paid_base", "pay_status", "remaining_base", "title", "total_qty", "supplier_label", "warehouse_label"],
     searchable: true,
     filters: [
+      {
+        field: "warehouse",
+        label: "Warehouse",
+        type: "select",
+        optionsTable: "warehouses",
+        optionsLabelKey: "name",
+      },
       {
         field: "supplier",
         label: "Supplier",
@@ -1248,6 +1256,7 @@ const TABLES = [
     columns: [
       { key: "entry_no", label: "Entry No", kind: "sequence" },
       { key: "entry_date", label: "Entry Date", kind: "date" },
+      { key: "warehouse_label", label: "Warehouse", kind: "string" },
       { key: "direction", label: "Direction", kind: "enum" },
       { key: "reason", label: "Reason", kind: "enum" },
       { key: "item_count", label: "Item Count", kind: "int" },
@@ -1255,10 +1264,17 @@ const TABLES = [
       { key: "total_value", label: "Total Value", kind: "decimal" },
       { key: "status", label: "Status", kind: "enum" },
     ],
-    exportable: ["entry_no", "entry_date", "direction", "reason", "item_count", "total_qty", "total_value", "status"],
-    sortKeys: ["id", "direction", "entry_date", "entry_no", "note", "posted_value", "reason", "status", "company_id", "created_at", "updated_at", "item_count", "total_qty", "total_value"],
+    exportable: ["entry_no", "entry_date", "warehouse_label", "direction", "reason", "item_count", "total_qty", "total_value", "status"],
+    sortKeys: ["id", "direction", "entry_date", "entry_no", "note", "posted_value", "reason", "status", "company_id", "warehouse_id", "created_at", "updated_at", "item_count", "total_qty", "total_value", "warehouse_label"],
     searchable: true,
     filters: [
+      {
+        field: "warehouse",
+        label: "Warehouse",
+        type: "select",
+        optionsTable: "warehouses",
+        optionsLabelKey: "name",
+      },
       {
         field: "direction",
         label: "Direction",

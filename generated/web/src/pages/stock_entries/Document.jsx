@@ -15,6 +15,7 @@ import {
   Button,
   Card,
   Checkbox,
+  Collapse,
   Divider,
   Group,
   Loader,
@@ -56,6 +57,7 @@ const OPTION_LIMIT = 200;
 // required enum whose column declares `default: open` has to arrive as
 // 'open', or saving it unchanged trips the column's CHECK constraint.
 const EMPTY_HEADER = {
+  warehouse_id: null,
   entry_date: new Date().toLocaleDateString('en-CA'),
   direction: "stock_in",
   reason: "opening",
@@ -280,6 +282,23 @@ function StockEntriesDocumentInner({ record, isNew, id, navigate, queryClient, h
   // through a ref when it works a line out.
   const headerRef = useRef(header);
   headerRef.current = header;
+  // Open on an empty new document - you are filling the header in - and
+  // shut once there is a line, because from then on the header is
+  // something you refer to rather than something you are writing. A
+  // manual toggle wins from then on: a screen that keeps re-deciding
+  // what the operator already decided is worse than one that never
+  // decides anything.
+  const [detailsOpen, setDetailsOpen] = useState(isNew);
+  const detailsTouched = useRef(false);
+  const toggleDetails = useCallback(() => {
+    detailsTouched.current = true;
+    setDetailsOpen((open) => !open);
+  }, []);
+  const hasLines = lines.some(isFilledLine);
+  useEffect(() => {
+    if (detailsTouched.current || !hasLines) return;
+    setDetailsOpen(false);
+  }, [hasLines]);
   const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
@@ -585,7 +604,7 @@ function StockEntriesDocumentInner({ record, isNew, id, navigate, queryClient, h
         ? await apiPost('/stock_entries', payload)
         : await apiPut(`/stock_entries/${id}`, payload);
       queryClient.invalidateQueries({ queryKey: ["stock_entries"] });
-      // The lines' pickers show what this save changed (a card's stock).
+      // Refresh the balances and quantities shown under pickers.
       queryClient.invalidateQueries({ queryKey: ["stock_items", 'options'] });
       if (isNew) runPrintAfter(saved?.id, 'create');
       notifications.show({
@@ -667,10 +686,9 @@ function StockEntriesDocumentInner({ record, isNew, id, navigate, queryClient, h
         <article className="transaction-preview">
           <h2>{heading}</h2>
           <dl>
+            <div><dt>{t("stock_entries.warehouse", "Warehouse")}</dt><dd>{queryClient.getQueriesData({queryKey:["warehouses",'options']}).flatMap(([,d])=>d?.data||[]).find(r=>String(r.id)===String(header["warehouse_id"]))?.["name"] || header["warehouse_id".replace(/_id$/, '_label')] || '—'}</dd></div>
             <div><dt>{t("stock_entries.entry_date", "Entry Date")}</dt><dd>{String(header["entry_date"] ?? '—')}</dd></div>
             <div><dt>{t("stock_entries.direction", "Direction")}</dt><dd>{String(header["direction"] ?? '—')}</dd></div>
-            <div><dt>{t("stock_entries.reason", "Reason")}</dt><dd>{String(header["reason"] ?? '—')}</dd></div>
-            <div><dt>{t("stock_entries.note", "Note")}</dt><dd>{String(header["note"] ?? '—')}</dd></div>
           </dl>
           <ol>{lines.filter(isFilledLine).map((line) => <li key={line._key}>
             <span>{String(line.description || line.item_label || line.item_id || t('ui.lines', 'Lines'))}</span>
@@ -753,6 +771,17 @@ function StockEntriesDocumentInner({ record, isNew, id, navigate, queryClient, h
           generate time; this page draws two lists. */}
       <Card {...styleTokens.surface} className="transaction-header">
         <SimpleGrid cols={{ base: 1, sm: 2, lg: 3 }} spacing="md">
+          <RelationSelect
+            table="warehouses"
+            labelKey="name"
+            label={t("stock_entries.warehouse", "Warehouse")}
+            required={ false }
+            value={header.warehouse_id}
+            disabled={lines.some(line => line.id || line.stock_item_id != null)}
+            onChange={(v, row) => setHeader((h) => ({ ...h, ...headerPick("warehouse_id", v, row, queryClient) }))}
+            defaultFlag="is_default"
+            fillDefault={isNew}
+          />
           <DateField
             label={t("stock_entries.entry_date", "Entry Date")}
             required={ true }
@@ -767,6 +796,10 @@ function StockEntriesDocumentInner({ record, isNew, id, navigate, queryClient, h
             onChange={(v) => setHeader((h) => ({ ...h, direction: v ?? '' }))}
             allowDeselect={ false }
           />
+        </SimpleGrid>
+
+        <Collapse in={detailsOpen}>
+          <SimpleGrid cols={{ base: 1, sm: 2, lg: 3 }} spacing="md" mt="md">
           <Select
             label={t("stock_entries.reason", "Reason")}
             required={ true }
@@ -783,7 +816,22 @@ function StockEntriesDocumentInner({ record, isNew, id, navigate, queryClient, h
             value={header.note ?? ''}
             onChange={(e) => { const value = e.currentTarget.value; setHeader((h) => ({ ...h, note: value })); }}
           />
-        </SimpleGrid>
+          </SimpleGrid>
+        </Collapse>
+
+        <Group justify="flex-end" mt={detailsOpen ? 'sm' : 'xs'}>
+          <Button
+            variant="subtle"
+            color="gray"
+            size="compact-sm"
+            onClick={toggleDetails}
+            rightSection={detailsOpen ? <IconChevronUp size={14} /> : <IconChevronDown size={14} />}
+          >
+            {detailsOpen
+              ? t('ui.hide_details', 'Hide details')
+              : t('ui.more_fields', '{count} more fields', { count: 2 })}
+          </Button>
+        </Group>
       </Card>
 
       <Card {...styleTokens.surface} className="transaction-lines">
@@ -832,6 +880,7 @@ function StockEntriesDocumentInner({ record, isNew, id, navigate, queryClient, h
                 <LineRow
                   key={line._key}
                   line={line}
+                  header={header}
                   index={index}
                   setLine={setLine}
                   removeLine={removeLine}
@@ -1039,7 +1088,7 @@ function StockEntriesDocumentInner({ record, isNew, id, navigate, queryClient, h
 // smooth, not fast" this grid is meant to be. It holds only because
 // every callback it takes is a stable useCallback and every line carries
 // a stable _key.
-const LineRow = memo(function LineRow({ line, index, setLine, removeLine, onKeyDown, registerRow, bad, dupOf, mergeInto }) {
+const LineRow = memo(function LineRow({ line, header, index, setLine, removeLine, onKeyDown, registerRow, bad, dupOf, mergeInto }) {
   // The pickers' own loaded lists, which a fill that sets one relation
   // from another reads the second row out of.
   const queryClient = useQueryClient();
@@ -1054,6 +1103,9 @@ const LineRow = memo(function LineRow({ line, index, setLine, removeLine, onKeyD
           table="stock_items"
           labelKey="title"
           only="&f[is_service]=false"
+          scope="warehouse"
+          scopeValue={header.warehouse_id}
+          disabled={header.warehouse_id == null && !line.id}
           value={line.stock_item_id}
           onChange={(v, row) => setLine(index, applyAutoFill(line, "stock_item_id", v, row, queryClient))}
           onKeyDown={(e) => onKeyDown(e, index, 0)}
@@ -1264,15 +1316,17 @@ function applyAutoFill(line, relationKey, value, row, queryClient) {
 }
 
 // A picked row's info: fields as one line: "Can sell: 12 · Cost: 1,500.00".
-function RelationSelect({ table, labelKey, label, required, value, onChange, onKeyDown, compact, ariaLabel, defaultFlag, fillDefault, only = '', info }) {
+function RelationSelect({ table, labelKey, label, required, value, onChange, onKeyDown, compact, ariaLabel, defaultFlag, fillDefault, only = '', info, scope, scopeValue, disabled = false }) {
   const t = useT();
   const { user } = useAuth();
   // `only` narrows the picker to the rows a relation's only: selects -
   // the delivery workers among the employees - through the target's own
   // declared filters; the unnarrowed list keeps its cache key.
+  const filters = scopeValue == null ? only : `${only}&f[${scope}]=${encodeURIComponent(scopeValue)}`;
   const { data, isLoading } = useQuery({
-    queryKey: only ? [table, 'options', only] : [table, 'options'],
-    queryFn: () => apiGet(`/${table}?per_page=${OPTION_LIMIT}${only}`),
+    queryKey: filters ? [table, 'options', filters] : [table, 'options'],
+    queryFn: () => apiGet(`/${table}?per_page=${OPTION_LIMIT}${filters}`),
+    enabled: !disabled || value != null,
   });
   const rows = data?.data ?? [];
   // What the picked row says about itself under the picker: a customer's
@@ -1321,6 +1375,7 @@ function RelationSelect({ table, labelKey, label, required, value, onChange, onK
       label={label}
       aria-label={ariaLabel}
       required={required}
+      disabled={disabled}
       data={options}
       value={value != null ? String(value) : null}
       // The whole row goes back to the caller, not just the id, so a line
@@ -1355,7 +1410,11 @@ function RelationSelect({ table, labelKey, label, required, value, onChange, onK
       <ManageButton
         table={table}
         keyboardSkip={compact}
-        onPicked={(row) => onChange(row.id, row)}
+        disabled={disabled || (scope && scopeValue == null)}
+        createDefaults={scopeValue == null ? undefined : { [`${scope}_id`]: scopeValue }}
+        onPicked={(row) => {
+          if (scopeValue == null || String(row[`${scope}_id`]) === String(scopeValue)) onChange(row.id, row);
+        }}
       />
     </Group>
   );
